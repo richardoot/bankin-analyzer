@@ -57,6 +57,33 @@ export class SubcategoryAverageDto {
 
   /** Slices of smoothed purchases falling in the period. Same presence rule. */
   amortizedAmount?: number
+
+  /**
+   * Monthly amounts over the period, matching `monthLabels`. Only with the
+   * monthly breakdown. A category's `monthlyAmounts` are the sum of its
+   * lines', month by month, so a page reading one month or a few adds the
+   * lines up to their category.
+   */
+  monthlyAmounts?: number[]
+
+  /** Transactions per month, same indexes. Same presence rule. */
+  monthlyCounts?: number[]
+
+  /**
+   * Everyday counterpart of `monthlyAmounts`: exceptional rows out, smoothed
+   * purchases traded for their slices. Expenses only, and only on a line
+   * where it can differ from `monthlyAmounts`; read that one otherwise.
+   */
+  everydayMonthlyAmounts?: number[]
+
+  /** Transactions not tagged exceptional, per month. Same presence rule. */
+  everydayMonthlyCounts?: number[]
+
+  /**
+   * Slices of smoothed purchases per month, same indexes. Only on a line a
+   * smoothed purchase touches.
+   */
+  amortizedMonthlyAmounts?: number[]
 }
 
 /**

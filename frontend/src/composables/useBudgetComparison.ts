@@ -4,6 +4,10 @@ import type {
   BudgetStatisticsDto,
   CategoryAverageDto,
 } from '@/lib/api'
+import {
+  readSubcategories,
+  type SubcategoryReading,
+} from '@/lib/budgetSubcategories'
 
 /** What the user picked in the "Comparer avec…" selector. */
 export type ComparisonPreset =
@@ -235,6 +239,11 @@ export function useBudgetComparison({
       : completePlanIndices.value
   )
 
+  /** The `YYYY-MM` behind `actualIndices`, chronological. */
+  const actualMonths = computed<string[]>(() =>
+    actualIndices.value.map(i => monthLabels.value[i] ?? '').filter(Boolean)
+  )
+
   /**
    * The `YYYY-MM` behind `startedPlanIndices`, in the same order: the plan
    * months that have begun, the running one included. What a row's
@@ -311,6 +320,19 @@ export function useBudgetComparison({
    */
   function planActualAverage(cat: CategoryAverageDto): number {
     return avgOverIndices(seriesFor(cat), actualIndices.value)
+  }
+
+  /**
+   * A category's subcategory lines over the months its « Réel » reads, in
+   * the active mode: they add up to it.
+   */
+  function subcategoriesFor(cat: CategoryAverageDto): SubcategoryReading[] {
+    return readSubcategories(cat, {
+      indices: actualIndices.value,
+      monthLabels: monthLabels.value,
+      mode: mode.value,
+      purchases: statistics.value?.amortizedPurchases,
+    })
   }
 
   /** Per-category average over the comparison months. */
@@ -515,12 +537,14 @@ export function useBudgetComparison({
     startedPlanMonths,
     selectedMonthIndex,
     actualIndices,
+    actualMonths,
     selectableMonths,
     selectedMonthProgress,
     seriesFor,
     planAverage,
     planActualAverage,
     comparisonAverage,
+    subcategoriesFor,
     planActualExceptionalAverage,
     hasPlanExceptional,
     exceptionalSeriesFor,
