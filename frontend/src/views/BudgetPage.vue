@@ -595,13 +595,27 @@
     )
   }
 
-  /** The whole window the statistics cover, behind the subcategory lines. */
-  const breakdownWindow = computed(() => {
-    const range = referenceDateRange.value
-    if (!range) return null
+  /**
+   * The months the subcategory lines read — those of « Réel »: the one
+   * isolated, or the plan's complete months. Their links open them; null
+   * when no month is read yet.
+   */
+  const subcategoryWindow = computed(() => {
+    const months = comparison.actualMonths.value
+    const first = months[0]
+    const last = months[months.length - 1]
+    if (!first || !last) return null
+    const from = monthWindow(first)
+    const to = monthWindow(last)
+    if (!from || !to) return null
+    const name = (ym: string) =>
+      formatMonth(ym, { style: 'long', capitalize: false })
     return {
-      from: range.startDate.slice(0, 10),
-      to: range.endDate.slice(0, 10),
+      from: from.from,
+      to: to.to,
+      months: months.length,
+      label:
+        months.length === 1 ? name(first) : `${months.length} mois complets`,
     }
   })
 
@@ -1732,7 +1746,8 @@
               :historical-window="historicalWindow"
               :actual-window="actualWindow"
               :month-keys="statistics?.monthLabels ?? []"
-              :breakdown-window="breakdownWindow"
+              :subcategory-lines="comparison.subcategoriesFor(cat)"
+              :subcategory-window="subcategoryWindow"
               :amortized-average="
                 breakdownMode === 'everyday'
                   ? comparison.planActualAmortizedAverage(cat)

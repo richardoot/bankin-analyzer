@@ -1,11 +1,8 @@
 <script setup lang="ts">
   import { computed } from 'vue'
-  import type {
-    AmortizedPurchaseDto,
-    CategoryAverageDto,
-    SubcategoryAverageDto,
-  } from '@/lib/api'
-  import { isAmortizationCarrier, smoothedSourceIds } from '@/lib/amortization'
+  import type { AmortizedPurchaseDto, CategoryAverageDto } from '@/lib/api'
+  import { smoothedSourceIds } from '@/lib/amortization'
+  import type { SubcategoryReading } from '@/lib/budgetSubcategories'
   import {
     formatCompactCurrency,
     formatCurrency,
@@ -93,10 +90,20 @@
     /** The `YYYY-MM` behind each bar of the drill-down chart. */
     monthKeys?: string[] | undefined
     /**
-     * The whole window the statistics cover — what the subcategory lines
-     * of the drill-down add up.
+     * The drill-down's subcategory lines, read over the months « Réel »
+     * reads and in the active mode: they add up to the category.
      */
-    breakdownWindow?: { from: string; to: string } | null
+    subcategoryLines?: SubcategoryReading[] | undefined
+    /**
+     * Those months, for the lines' links and their label (« octobre 2026 »,
+     * « 3 mois complets »); null while no month is read.
+     */
+    subcategoryWindow?: {
+      from: string
+      to: string
+      months: number
+      label: string
+    } | null
     /**
      * Read « Vie courante »: the slices of smoothed purchases in « Réel »
      * — the « dont X € lissés ». 0 otherwise.
@@ -155,42 +162,22 @@
     })
   }
 
-  function subcategoryName(sub: SubcategoryAverageDto): string {
+  function subcategoryName(sub: SubcategoryReading): string {
     return sub.subcategory || 'sans sous-catégorie'
   }
 
-  /**
-   * Whether a line reads « Vie courante »: only a line a smoothed purchase
-   * touches carries its own everyday figures; every other line keeps the
-   * one it always had, events included.
-   */
-  function readsEveryday(sub: SubcategoryAverageDto): boolean {
-    return (
-      props.breakdownMode === 'everyday' && sub.everydayAmount !== undefined
-    )
-  }
-
-  /**
-   * The lines shown: in the real reading, not the ones the backend added for
-   * slices alone — that reading must look as it did before smoothing.
-   */
-  const subcategoryLines = computed(() =>
-    (props.category.subcategories ?? []).filter(
-      sub => props.breakdownMode !== 'real' || !isAmortizationCarrier(sub)
-    )
-  )
+  const subcategoryLines = computed(() => props.subcategoryLines ?? [])
 
   /**
    * A subcategory line opens the rows it sums, by the subcategory's id —
-   * `none` for the rows filed under none. Its figure counts every row,
-   * events included, so the link never narrows on them — unless the line
-   * reads « Vie courante », when it leaves the events out and adds the
-   * smoothed purchases whose slices it counts, like its figure.
+   * `none` for the rows filed under none — over the months it reads. Read
+   * « Vie courante », it leaves the events out and adds the smoothed
+   * purchases whose slices it counts, like its figure.
    */
-  function subcategoryLink(sub: SubcategoryAverageDto) {
-    const window = props.breakdownWindow
+  function subcategoryLink(sub: SubcategoryReading) {
+    const window = props.subcategoryWindow
     if (!window) return null
-    const everyday = readsEveryday(sub)
+    const everyday = props.breakdownMode === 'everyday'
     return transactionsLink({
       type: 'EXPENSE',
       categoryId: props.category.categoryId,
@@ -207,7 +194,7 @@
           })
         : undefined,
       gross: true,
-      label: `${props.category.categoryName} · ${subcategoryName(sub)}`,
+      label: `${props.category.categoryName} · ${subcategoryName(sub)} · ${window.label}`,
     })
   }
   /** Below a cent, a month is not « above » its envelope — as on the chart. */
@@ -806,9 +793,18 @@
         </li>
       </ul>
 
-      <!-- Subcategories -->
+      <!-- Subcategories, over the months « Réel » reads: they add up to it. -->
       <div v-if="subcategoryLines.length > 0">
-        <SectionLabel as="h3" class="mb-2"> Sous-catégories </SectionLabel>
+        <div class="mb-2 flex items-baseline gap-2">
+          <SectionLabel as="h3"> Sous-catégories </SectionLabel>
+          <span
+            v-if="subcategoryWindow"
+            class="text-xs text-gray-500 dark:text-gray-400"
+            data-testid="budget-subcategory-window"
+          >
+            {{ subcategoryWindow.label }}
+          </span>
+        </div>
         <div class="space-y-1">
           <div
             v-for="sub in subcategoryLines"
@@ -820,6 +816,7 @@
             </span>
             <span
               class="hidden text-xs text-gray-500 tabular-nums shrink-0 sm:inline dark:text-gray-400"
+              :data-testid="`budget-subcategory-count-${category.categoryName}-${sub.subcategory || 'none'}`"
             >
               {{ sub.transactionCount }} tx
             </span>
@@ -827,30 +824,22 @@
               class="font-medium text-gray-900 dark:text-gray-100 tabular-nums shrink-0 text-right"
               :data-testid="`budget-subcategory-amount-${category.categoryName}-${sub.subcategory || 'none'}`"
             >
-              {{
-                formatCurrency(
-                  readsEveryday(sub)
-                    ? (sub.everydayAmount ?? sub.totalAmount)
-                    : sub.totalAmount
-                )
-              }}
+              {{ formatCurrency(sub.amount) }}
               <span
-                v-if="readsEveryday(sub) && (sub.amortizedAmount ?? 0) > 0.005"
+                v-if="sub.amortizedAmount > 0.005"
                 class="block text-[10px] font-normal text-gray-500 dark:text-gray-400"
               >
-                dont {{ formatCurrency(sub.amortizedAmount ?? 0) }} lissés
+                dont {{ formatCurrency(sub.amortizedAmount) }} lissés
               </span>
             </span>
+            <!-- Over several months, the share of « Réel » per month: these
+                 add up to the category's figure. One month: the amount is it. -->
             <span
+              v-if="(subcategoryWindow?.months ?? 0) > 1"
               class="text-xs text-gray-500 dark:text-gray-400 tabular-nums shrink-0 hidden sm:inline"
+              :data-testid="`budget-subcategory-average-${category.categoryName}-${sub.subcategory || 'none'}`"
             >
-              {{
-                formatCurrency(
-                  readsEveryday(sub)
-                    ? (sub.everydayAveragePerMonth ?? sub.averagePerMonth)
-                    : sub.averagePerMonth
-                )
-              }}/mois
+              {{ formatCurrency(sub.averagePerMonth) }}/mois
             </span>
             <TransactionsLink
               v-if="subcategoryLink(sub)"

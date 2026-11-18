@@ -425,6 +425,8 @@ describe('BudgetPage', () => {
                 totalAmount: 250,
                 transactionCount: 4,
                 averagePerMonth: 250,
+                monthlyAmounts: [250],
+                monthlyCounts: [4],
               },
             ],
           },
@@ -2879,44 +2881,76 @@ describe('BudgetPage', () => {
       })
     })
 
-    it('links each subcategory line to its rows over the statistics window, « none » included', async () => {
-      vi.mocked(api.getBudgetStatistics).mockResolvedValue({
-        ...sampleStatistics,
-        periodMonths: 7,
-        monthLabels: ['2026-06', '2026-07', '2026-08'],
-        expensesByCategory: [
-          {
-            categoryId: 'cat-food',
-            categoryName: 'Alimentation',
-            totalAmount: 900,
-            transactionCount: 12,
-            averagePerMonth: 128,
-            subcategories: [
-              {
-                subcategoryId: 'sub-courses',
-                subcategory: 'Courses',
-                totalAmount: 800,
-                transactionCount: 10,
-                averagePerMonth: 114,
-              },
-              {
-                subcategoryId: null,
-                subcategory: '',
-                totalAmount: 100,
-                transactionCount: 2,
-                averagePerMonth: 14,
-              },
-            ],
-          },
-        ],
-      })
-      const wrapper = mount(BudgetPage)
-      await flushPromises()
+    /**
+     * Alimentation over June–August: 500 / 170 / 200, of which 320 € of
+     * events in June, all on Courses; the lines add up to the category
+     * month by month, in both readings.
+     */
+    const foodWithLines = {
+      ...sampleStatistics,
+      periodMonths: 7,
+      monthLabels: ['2026-06', '2026-07', '2026-08'],
+      expensesByCategory: [
+        {
+          categoryId: 'cat-food',
+          categoryName: 'Alimentation',
+          totalAmount: 900,
+          transactionCount: 12,
+          averagePerMonth: 128,
+          monthlyAmounts: [500, 170, 200],
+          everydayMonthlyAmounts: [180, 170, 200],
+          subcategories: [
+            {
+              subcategoryId: 'sub-courses',
+              subcategory: 'Courses',
+              totalAmount: 800,
+              transactionCount: 10,
+              averagePerMonth: 114,
+              monthlyAmounts: [450, 170, 180],
+              monthlyCounts: [5, 3, 2],
+              everydayMonthlyAmounts: [130, 170, 180],
+              everydayMonthlyCounts: [4, 3, 2],
+            },
+            {
+              subcategoryId: null,
+              subcategory: '',
+              totalAmount: 100,
+              transactionCount: 2,
+              averagePerMonth: 14,
+              monthlyAmounts: [50, 0, 20],
+              monthlyCounts: [1, 0, 1],
+            },
+          ],
+        },
+      ],
+    }
+
+    async function openFood(wrapper: ReturnType<typeof mount>) {
       await wrapper
         .get('[data-testid="budget-row-Alimentation"]')
         .find('button')
         .trigger('click')
+    }
 
+    const lineText = (
+      wrapper: ReturnType<typeof mount>,
+      what: 'amount' | 'count',
+      line: string
+    ) =>
+      wrapper
+        .get(`[data-testid="budget-subcategory-${what}-Alimentation-${line}"]`)
+        .text()
+
+    it('links each subcategory line to its rows over the month read, « none » included', async () => {
+      vi.mocked(api.getBudgetStatistics).mockResolvedValue(foodWithLines)
+      const wrapper = mount(BudgetPage)
+      await flushPromises()
+      await openFood(wrapper)
+
+      // The running month, read by default.
+      expect(
+        wrapper.get('[data-testid="budget-subcategory-window"]').text()
+      ).toBe('août 2026')
       const named = wrapper.get(
         '[data-testid="budget-subcategory-link-Alimentation-Courses"]'
       )
@@ -2926,9 +2960,10 @@ describe('BudgetPage', () => {
           type: 'EXPENSE',
           category: 'cat-food',
           subcategory: 'sub-courses',
-          from: '2026-06-01',
-          to: '2026-12-31',
-          label: 'Alimentation · Courses',
+          from: '2026-08-01',
+          to: '2026-08-31',
+          exceptional: 'exclude',
+          label: 'Alimentation · Courses · août 2026',
           gross: '1',
         },
       })
@@ -2939,8 +2974,60 @@ describe('BudgetPage', () => {
         JSON.parse(none.attributes('data-to') ?? '{}').query
       ).toMatchObject({
         subcategory: 'none',
-        label: 'Alimentation · sans sous-catégorie',
+        label: 'Alimentation · sans sous-catégorie · août 2026',
       })
+    })
+
+    it('reads the subcategory lines over the month read and in the reading, adding up to the category', async () => {
+      vi.mocked(api.getBudgetStatistics).mockResolvedValue(foodWithLines)
+      const wrapper = mount(BudgetPage)
+      await flushPromises()
+
+      // June, « Vie courante » (the default): the events are out.
+      await wrapper.get('[data-testid="budget-month-2026-06"]').trigger('click')
+      await openFood(wrapper)
+      expect(lineText(wrapper, 'amount', 'Courses')).toMatch(/130/)
+      expect(lineText(wrapper, 'count', 'Courses')).toBe('4 tx')
+      expect(lineText(wrapper, 'amount', 'none')).toMatch(/50/)
+      // 130 + 50 = 180, the category's everyday June.
+
+      // « Tout »: the events are back, 450 + 50 = 500.
+      await readAll(wrapper)
+      expect(lineText(wrapper, 'amount', 'Courses')).toMatch(/450/)
+      expect(lineText(wrapper, 'count', 'Courses')).toBe('5 tx')
+
+      // July: a line with nothing that month is left out.
+      await wrapper.get('[data-testid="budget-month-2026-07"]').trigger('click')
+      expect(lineText(wrapper, 'amount', 'Courses')).toMatch(/170/)
+      expect(lineText(wrapper, 'count', 'Courses')).toBe('3 tx')
+      expect(
+        wrapper
+          .find('[data-testid="budget-subcategory-amount-Alimentation-none"]')
+          .exists()
+      ).toBe(false)
+      // One month: no « /mois ».
+      expect(
+        wrapper
+          .find(
+            '[data-testid="budget-subcategory-average-Alimentation-Courses"]'
+          )
+          .exists()
+      ).toBe(false)
+
+      // The plan's average: June and July, the complete months.
+      await readAverage(wrapper)
+      expect(
+        wrapper.get('[data-testid="budget-subcategory-window"]').text()
+      ).toBe('2 mois complets')
+      expect(lineText(wrapper, 'amount', 'Courses')).toMatch(/620/)
+      expect(lineText(wrapper, 'count', 'Courses')).toBe('8 tx')
+      expect(
+        wrapper
+          .get(
+            '[data-testid="budget-subcategory-average-Alimentation-Courses"]'
+          )
+          .text()
+      ).toMatch(/310/)
     })
 
     it('in the real reading, counts everything; the events’ share opens them alone', async () => {

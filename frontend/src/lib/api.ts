@@ -1325,6 +1325,22 @@ export interface SubcategoryAverageDto {
   everydayAveragePerMonth?: number
   /** Slices of smoothed purchases falling in the period. Same presence rule. */
   amortizedAmount?: number
+  /**
+   * Per month, matching `monthLabels` (monthly breakdown only). The
+   * category's `monthlyAmounts` are the sum of its lines', month by month.
+   */
+  monthlyAmounts?: number[]
+  /** Transactions per month. Same presence rule. */
+  monthlyCounts?: number[]
+  /**
+   * Everyday counterpart of `monthlyAmounts`; only where it can differ —
+   * read `monthlyAmounts` otherwise.
+   */
+  everydayMonthlyAmounts?: number[]
+  /** Transactions not tagged exceptional, per month. Same presence rule. */
+  everydayMonthlyCounts?: number[]
+  /** Slices of smoothed purchases per month; only where one touches the line. */
+  amortizedMonthlyAmounts?: number[]
 }
 
 /**
