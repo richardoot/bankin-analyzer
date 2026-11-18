@@ -1119,6 +1119,99 @@ describe('BudgetsService', () => {
       expect(cat.everydayMonthlyAmounts).toEqual([100, 100, 0])
     })
 
+    it('breaks each subcategory down by month, the lines adding up to their category', async () => {
+      mockPrismaService.$queryRaw
+        .mockResolvedValueOnce([
+          createRow({ subcategory: 'Courses', total_amount: 200.01 }),
+          createRow({
+            subcategory: 'Courses',
+            total_amount: 100,
+            is_exceptional: true,
+          }),
+          createRow({ subcategory: '', total_amount: 33.335 }),
+        ])
+        .mockResolvedValueOnce([
+          {
+            category_id: 'cat-1',
+            type: 'EXPENSE',
+            subcategory_id: 'sub-Courses',
+            year_month: '2024-01',
+            is_exceptional: false,
+            transaction_count: 2,
+            monthly_amount: 200.01,
+          },
+          {
+            category_id: 'cat-1',
+            type: 'EXPENSE',
+            subcategory_id: 'sub-Courses',
+            year_month: '2024-02',
+            is_exceptional: true,
+            transaction_count: 1,
+            monthly_amount: 100,
+          },
+          {
+            category_id: 'cat-1',
+            type: 'EXPENSE',
+            subcategory_id: null,
+            year_month: '2024-01',
+            is_exceptional: false,
+            transaction_count: 1,
+            monthly_amount: 33.335,
+          },
+        ])
+
+      const result = await service.getStatistics(mockUserId, {
+        startDate: '2024-01-01',
+        endDate: '2024-02-29',
+        includeMonthlyBreakdown: true,
+      })
+
+      const cat = result.expensesByCategory[0]!
+      const courses = cat.subcategories!.find(s => s.subcategory === 'Courses')
+      const none = cat.subcategories!.find(s => s.subcategory === '')
+      expect(courses).toMatchObject({
+        monthlyAmounts: [200.01, 100],
+        monthlyCounts: [2, 1],
+        everydayMonthlyAmounts: [200.01, 0],
+        everydayMonthlyCounts: [2, 0],
+      })
+      // No event on the line: its everyday series is its real one.
+      expect(none).toMatchObject({
+        monthlyAmounts: [33.34, 0],
+        monthlyCounts: [1, 0],
+      })
+      expect(none).not.toHaveProperty('everydayMonthlyAmounts')
+      // The category is the sum of its rounded lines, to the cent.
+      expect(cat.monthlyAmounts).toEqual([233.35, 100])
+      expect(cat.everydayMonthlyAmounts).toEqual([233.35, 0])
+    })
+
+    it('spreads a smoothed purchase on its own line, month by month', async () => {
+      mockAmortizedSlices.read.mockResolvedValue([
+        smoothedRow({
+          slices: [
+            { month: '2026-07', amount: 54.17 },
+            { month: '2026-08', amount: 54.17 },
+          ],
+        }),
+      ])
+
+      const result = await service.getStatistics(mockUserId, {
+        startDate: '2026-07-01',
+        endDate: '2026-08-31',
+        includeMonthlyBreakdown: true,
+      })
+
+      const line = result.expensesByCategory[0]!.subcategories![0]!
+      expect(line).toMatchObject({
+        subcategoryId: 'sub-Telephone',
+        monthlyAmounts: [0, 0],
+        monthlyCounts: [0, 0],
+        everydayMonthlyAmounts: [54.17, 54.17],
+        amortizedMonthlyAmounts: [54.17, 54.17],
+      })
+    })
+
     it('scopes the exceptional CTE to the user', async () => {
       mockPrismaService.$queryRaw.mockResolvedValue([])
 

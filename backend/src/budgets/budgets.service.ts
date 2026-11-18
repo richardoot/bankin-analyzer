@@ -82,12 +82,13 @@ interface EverydayShift {
   shift: number
   /** Slices falling in the window — the « dont X € lissés ». */
   slices: number
-}
-
-/** The same, per category, month by month too. */
-interface CategoryEverydayShift extends EverydayShift {
+  /** The same two, month by month (`YYYY-MM`). */
   shiftByMonth: Map<string, number>
   slicesByMonth: Map<string, number>
+}
+
+/** The same, per category, then per breakdown line. */
+interface CategoryEverydayShift extends EverydayShift {
   subcategories: Map<string, EverydayShift>
 }
 
@@ -100,9 +101,42 @@ interface OutOfPeriodPendingRow {
 interface MonthlyBreakdownRow {
   category_id: string
   type: string
+  /** The breakdown line: a subcategory, or null for none. */
+  subcategory_id: string | null
   year_month: string
   is_exceptional: boolean
+  transaction_count: number
   monthly_amount: number
+}
+
+/**
+ * One breakdown line of a category, month by month (`YYYY-MM` keys), net of
+ * whichever deductions the filters asked for.
+ */
+interface LineMonths {
+  amount: Map<string, number>
+  /** Share of `amount` carried by exceptional transactions. */
+  exceptional: Map<string, number>
+  count: Map<string, number>
+  /** Transactions not tagged exceptional: what « Vie courante » lists. */
+  everydayCount: Map<string, number>
+}
+
+/** A line's monthly series, matching `monthLabels`. */
+interface LineSeries {
+  real: number[]
+  everyday: number[]
+  counts: number[]
+  everydayCounts: number[]
+  /** Slices per month; only on a line a smoothed purchase touches. */
+  slices?: number[]
+  /** Whether the everyday series can differ from the real one. */
+  splits: boolean
+}
+
+/** Add `value` to the `key` entry of `map`. */
+function addTo(map: Map<string, number>, key: string, value: number): void {
+  map.set(key, (map.get(key) ?? 0) + value)
 }
 
 @Injectable()
@@ -197,8 +231,12 @@ export class BudgetsService {
             SELECT
               t.category_id,
               t.type::text AS type,
+              -- Per breakdown line, so a subcategory reads the month the
+              -- page reads, and the category is the sum of its lines.
+              t.subcategory_id,
               TO_CHAR(t.date, 'YYYY-MM') AS year_month,
               (et.transaction_id IS NOT NULL) AS is_exceptional,
+              COUNT(*)::int AS transaction_count,
               SUM(${netAmount})::float AS monthly_amount
             FROM app.transactions t
             JOIN app.categories c ON c.id = t.category_id
@@ -211,7 +249,7 @@ export class BudgetsService {
               AND t.category_id IS NOT NULL
               AND t.type IN ('EXPENSE', 'INCOME')
               AND COALESCE(a.is_excluded_from_budget, false) = false
-            GROUP BY t.category_id, t.type, TO_CHAR(t.date, 'YYYY-MM'), (et.transaction_id IS NOT NULL)
+            GROUP BY t.category_id, t.type, t.subcategory_id, TO_CHAR(t.date, 'YYYY-MM'), (et.transaction_id IS NOT NULL)
             ORDER BY t.category_id, TO_CHAR(t.date, 'YYYY-MM')
           `)
           : Promise.resolve([]),
@@ -402,10 +440,13 @@ export class BudgetsService {
       }
     }
 
-    // Build monthly breakdown maps (keyed by category_id → sorted monthly amounts)
-    // Deductions from reimbursements and pending are applied per-month to match the toggles.
-    const monthlyByCategory = new Map<string, number[]>()
-    const everydayMonthlyByCategory = new Map<string, number[]>()
+    // The monthly breakdown, per breakdown line: `type:category_id` → line
+    // key (the subcategory's id, '' for none) → months. The rows are already
+    // net — the same per-transaction credit the totals used — so there is
+    // nothing left to subtract, and no `Math.max(0, …)` to swallow a month
+    // where a delayed refund exceeds what was spent. A category's months are
+    // the sum of its lines' (see `seriesOf`), so the lines add up to it.
+    const monthlyByLine = new Map<string, Map<string, LineMonths>>()
     const allMonths: string[] = []
     if (shouldIncludeMonthly) {
       // Generate all year-month keys in the period. UTC throughout, to match
@@ -420,62 +461,114 @@ export class BudgetsService {
         cursor.setUTCMonth(cursor.getUTCMonth() + 1)
       }
 
-      // Group monthly rows by type:category_id → month → amount. Rows are now
-      // also split on `is_exceptional`, so months must be accumulated.
-      const rawMap = new Map<string, Map<string, number>>()
-      const rawExceptionalMap = new Map<string, Map<string, number>>()
+      // Rows are split on `is_exceptional`, so months must be accumulated.
       for (const row of monthlyRows) {
-        const key = `${row.type}:${row.category_id}`
-        if (!rawMap.has(key)) {
-          rawMap.set(key, new Map())
+        const categoryKey = `${row.type}:${row.category_id}`
+        let lines = monthlyByLine.get(categoryKey)
+        if (!lines) {
+          lines = new Map()
+          monthlyByLine.set(categoryKey, lines)
         }
-        const target = rawMap.get(key)!
-        target.set(
-          row.year_month,
-          (target.get(row.year_month) ?? 0) + row.monthly_amount
-        )
-
-        if (row.type === 'EXPENSE' && row.is_exceptional) {
-          if (!rawExceptionalMap.has(key)) {
-            rawExceptionalMap.set(key, new Map())
+        const lineKey = row.subcategory_id ?? ''
+        let line = lines.get(lineKey)
+        if (!line) {
+          line = {
+            amount: new Map(),
+            exceptional: new Map(),
+            count: new Map(),
+            everydayCount: new Map(),
           }
-          const exceptional = rawExceptionalMap.get(key)!
-          exceptional.set(
-            row.year_month,
-            (exceptional.get(row.year_month) ?? 0) + row.monthly_amount
-          )
+          lines.set(lineKey, line)
+        }
+        const ym = row.year_month
+        const count = row.transaction_count ?? 0
+        addTo(line.amount, ym, row.monthly_amount)
+        addTo(line.count, ym, count)
+        if (row.type === 'EXPENSE' && row.is_exceptional) {
+          addTo(line.exceptional, ym, row.monthly_amount)
+        } else {
+          addTo(line.everydayCount, ym, count)
         }
       }
+    }
 
-      // The monthly rows are already net — the same per-transaction credit the
-      // category totals used — so there is nothing left to subtract here, and
-      // no `Math.max(0, …)` to swallow a month where a delayed refund exceeds
-      // what was spent.
-      for (const [key, monthMap] of rawMap) {
-        if (!key.startsWith('EXPENSE:')) continue
-        const catId = key.split(':')[1] ?? key
-        const exceptionalMonths = rawExceptionalMap.get(key)
-
-        const amounts: number[] = []
-        const everydayAmounts: number[] = []
-        for (const m of allMonths) {
-          const net = monthMap.get(m) ?? 0
-          amounts.push(this.round(net))
-          // Exact, not pro rata: the exceptional share is the sum of the
-          // netted exceptional transactions of that month.
-          everydayAmounts.push(
-            this.round(net - (exceptionalMonths?.get(m) ?? 0))
+    /**
+     * A line's series over `allMonths`. Everyday: exceptional rows out
+     * (exact, not pro rata), smoothed purchases traded for their slices.
+     */
+    const lineSeries = (
+      months: LineMonths | undefined,
+      shift: EverydayShift | undefined
+    ): LineSeries => {
+      const at = (map: Map<string, number> | undefined, m: string): number =>
+        map?.get(m) ?? 0
+      return {
+        real: allMonths.map(m => this.round(at(months?.amount, m))),
+        everyday: allMonths.map(m =>
+          this.round(
+            at(months?.amount, m) -
+              at(months?.exceptional, m) +
+              at(shift?.shiftByMonth, m)
           )
-        }
-        monthlyByCategory.set(catId, amounts)
-        everydayMonthlyByCategory.set(catId, everydayAmounts)
+        ),
+        counts: allMonths.map(m => at(months?.count, m)),
+        everydayCounts: allMonths.map(m => at(months?.everydayCount, m)),
+        ...(shift
+          ? {
+              slices: allMonths.map(m =>
+                this.round(at(shift.slicesByMonth, m))
+              ),
+            }
+          : {}),
+        splits:
+          shift !== undefined ||
+          (months !== undefined && months.exceptional.size > 0),
       }
+    }
 
-      // Income monthly arrays (no deduction applied)
-      for (const [key, monthMap] of rawMap) {
-        if (!key.startsWith('INCOME:')) continue
-        const amounts = allMonths.map(m => this.round(monthMap.get(m) ?? 0))
-        monthlyByCategory.set(key, amounts)
+    /**
+     * Every line of a category, by line key, then the category's own
+     * series: the sum, month by month, of its lines' rounded figures — so
+     * the lines a page shows always add up to their category to the cent.
+     */
+    const seriesOf = (
+      categoryKey: string,
+      shift: CategoryEverydayShift | undefined
+    ): { lines: Map<string, LineSeries>; category: LineSeries } | null => {
+      const months = monthlyByLine.get(categoryKey)
+      // A category only slices reach has no row of its own this period: its
+      // real months are zero.
+      if (!months && !shift) return null
+      const keys = new Set([
+        ...(months?.keys() ?? []),
+        ...(shift?.subcategories.keys() ?? []),
+      ])
+      const lines = new Map<string, LineSeries>()
+      for (const key of keys) {
+        lines.set(
+          key,
+          lineSeries(months?.get(key), shift?.subcategories.get(key))
+        )
+      }
+      const sum = (pick: (l: LineSeries) => number[] | undefined): number[] =>
+        allMonths.map((_, i) =>
+          this.round(
+            Array.from(lines.values()).reduce(
+              (total, l) => total + (pick(l)?.[i] ?? 0),
+              0
+            )
+          )
+        )
+      return {
+        lines,
+        category: {
+          real: sum(l => l.real),
+          everyday: sum(l => l.everyday),
+          counts: sum(l => l.counts),
+          everydayCounts: sum(l => l.everydayCounts),
+          ...(shift ? { slices: sum(l => l.slices) } : {}),
+          splits: true,
+        },
       }
     }
 
@@ -548,6 +641,9 @@ export class BudgetsService {
         // transactions. Sharing the deduction out pro rata used to move money
         // between subcategories that had been refunded nothing.
         const shift = shiftByCategory.get(e.categoryId)
+        const series = shouldIncludeMonthly
+          ? seriesOf(`EXPENSE:${e.categoryId}`, shift)
+          : null
         const subcategories: SubcategoryAverageDto[] = Array.from(
           e.subcategories.values()
         )
@@ -567,6 +663,20 @@ export class BudgetsService {
               line.everydayAmount = this.round(everyday)
               line.everydayAveragePerMonth = this.round(everyday / periodMonths)
               line.amortizedAmount = this.round(lineShift.slices)
+            }
+            const lineMonthly = series?.lines.get(data.subcategoryId ?? '')
+            if (lineMonthly) {
+              line.monthlyAmounts = lineMonthly.real
+              line.monthlyCounts = lineMonthly.counts
+              // Only where « Vie courante » can differ: elsewhere the
+              // page reads the real series, which is the same.
+              if (lineMonthly.splits) {
+                line.everydayMonthlyAmounts = lineMonthly.everyday
+                line.everydayMonthlyCounts = lineMonthly.everydayCounts
+              }
+              if (lineMonthly.slices) {
+                line.amortizedMonthlyAmounts = lineMonthly.slices
+              }
             }
             return line
           })
@@ -611,31 +721,11 @@ export class BudgetsService {
           result.amortizedAmount = this.round(shift.slices)
         }
 
-        if (shouldIncludeMonthly) {
-          // A category only slices reach has no row of its own this period:
-          // its real months are zero.
-          const zeros = (): number[] => allMonths.map(() => 0)
-          const monthly =
-            monthlyByCategory.get(e.categoryId) ?? (shift ? zeros() : undefined)
-          if (monthly) {
-            result.monthlyAmounts = monthly
-          }
-          const everydayMonthly =
-            everydayMonthlyByCategory.get(e.categoryId) ??
-            (shift ? zeros() : undefined)
-          if (everydayMonthly) {
-            result.everydayMonthlyAmounts = shift
-              ? everydayMonthly.map((v, i) =>
-                  this.round(
-                    v + (shift.shiftByMonth.get(allMonths[i] ?? '') ?? 0)
-                  )
-                )
-              : everydayMonthly
-          }
-          if (shift) {
-            result.amortizedMonthlyAmounts = allMonths.map(m =>
-              this.round(shift.slicesByMonth.get(m) ?? 0)
-            )
+        if (series) {
+          result.monthlyAmounts = series.category.real
+          result.everydayMonthlyAmounts = series.category.everyday
+          if (series.category.slices) {
+            result.amortizedMonthlyAmounts = series.category.slices
           }
         }
 
@@ -650,16 +740,27 @@ export class BudgetsService {
       incomeMap.values()
     )
       .map(i => {
+        const series = shouldIncludeMonthly
+          ? seriesOf(`INCOME:${i.categoryId}`, undefined)
+          : null
         const subcategories: SubcategoryAverageDto[] = Array.from(
           i.subcategories.values()
         )
-          .map(data => ({
-            subcategoryId: data.subcategoryId,
-            subcategory: data.name,
-            totalAmount: this.round(data.total),
-            transactionCount: data.count,
-            averagePerMonth: this.round(data.total / periodMonths),
-          }))
+          .map(data => {
+            const line: SubcategoryAverageDto = {
+              subcategoryId: data.subcategoryId,
+              subcategory: data.name,
+              totalAmount: this.round(data.total),
+              transactionCount: data.count,
+              averagePerMonth: this.round(data.total / periodMonths),
+            }
+            const lineMonthly = series?.lines.get(data.subcategoryId ?? '')
+            if (lineMonthly) {
+              line.monthlyAmounts = lineMonthly.real
+              line.monthlyCounts = lineMonthly.counts
+            }
+            return line
+          })
           .sort((a, b) => b.totalAmount - a.totalAmount)
 
         const result: CategoryAverageDto = {
@@ -670,11 +771,8 @@ export class BudgetsService {
           transactionCount: i.count,
           averagePerMonth: this.round(i.total / periodMonths),
         }
-        if (shouldIncludeMonthly) {
-          const monthly = monthlyByCategory.get(`INCOME:${i.categoryId}`)
-          if (monthly) {
-            result.monthlyAmounts = monthly
-          }
+        if (series) {
+          result.monthlyAmounts = series.category.real
         }
         if (subcategories.length > 0) {
           result.subcategories = subcategories
@@ -776,26 +874,30 @@ export class BudgetsService {
         shifts.set(categoryId, entry)
       }
 
+      let line = entry.subcategories.get(lineKey)
+      if (!line) {
+        line = {
+          shift: 0,
+          slices: 0,
+          shiftByMonth: new Map(),
+          slicesByMonth: new Map(),
+        }
+        entry.subcategories.set(lineKey, line)
+      }
+
+      // The category and its line move together, month by month too.
       const shift = everydayShift(p) + pendingGivenBack(p)
       const slices = slicesTotal(p)
-      entry.shift += shift
-      entry.slices += slices
-      for (const [month, amount] of everydayShiftByMonth(p)) {
-        entry.shiftByMonth.set(
-          month,
-          (entry.shiftByMonth.get(month) ?? 0) + amount
-        )
+      for (const target of [entry, line]) {
+        target.shift += shift
+        target.slices += slices
+        for (const [month, amount] of everydayShiftByMonth(p)) {
+          addTo(target.shiftByMonth, month, amount)
+        }
+        for (const slice of p.slices) {
+          addTo(target.slicesByMonth, slice.month, slice.amount)
+        }
       }
-      for (const slice of p.slices) {
-        entry.slicesByMonth.set(
-          slice.month,
-          (entry.slicesByMonth.get(slice.month) ?? 0) + slice.amount
-        )
-      }
-      const line = entry.subcategories.get(lineKey) ?? { shift: 0, slices: 0 }
-      line.shift += shift
-      line.slices += slices
-      entry.subcategories.set(lineKey, line)
     }
     return shifts
   }
