@@ -303,10 +303,11 @@
       >
         <span class="sm:hidden" data-testid="trends-all-link-phone">{{
           phoneTrendsLabel
-        }}</span
-        ><span class="hidden sm:inline" data-testid="trends-all-link-desk">{{
-          allTrendsLabel
-        }}</span>
+        }}</span><span
+          class="hidden sm:inline"
+          data-testid="trends-all-link-desk"
+          >{{ allTrendsLabel }}</span
+        >
         <span aria-hidden="true">→</span>
       </RouterLink>
     </div>
