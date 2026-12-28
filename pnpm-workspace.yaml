@@ -22,8 +22,11 @@ allowBuilds:
   # The Vite plugin's uploader. Its binary ships in the platform package
   # (@sentry/cli-darwin, -linux-x64), so the download script is not needed.
   '@sentry/cli': false
-minimumReleaseAgeExclude:
-  - '@nestjs/common@11.2.6'
-  - '@nestjs/core@11.2.6'
-  - '@nestjs/platform-express@11.2.6'
-  - '@nestjs/testing@11.2.6'
+
+# Security floors for what the Prisma 7 CLI pins below the patched release.
+# Drop each line once prisma asks for that version or a later one.
+overrides:
+  # GHSA: ReDoS in Schema.TemplateLiteral, patched in 3.22.1
+  'effect@3': '3.22.6'
+  # GHSA: SQL injection under NO_BACKSLASH_ESCAPES, patched in 3.25.0
+  'mysql2@3': '3.27.0'

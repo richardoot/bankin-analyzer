@@ -1597,13 +1597,7 @@ export class McpController {
     >[0]
     const transport = new StreamableHTTPServerTransport(statelessOptions)
 
-    // SDK declares onclose as required on the Transport interface, but the
-    // implementation marks it optional. Cast through unknown to bridge the
-    // exactOptionalPropertyTypes mismatch without losing type safety on the
-    // server.connect signature.
-    await server.connect(
-      transport as unknown as Parameters<typeof server.connect>[0]
-    )
+    await server.connect(transport)
 
     if (body === undefined) {
       await transport.handleRequest(req, res)

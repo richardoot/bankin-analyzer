@@ -130,9 +130,9 @@
         data-testid="reassign-aucun-hint"
       >
         Ces transactions resteront sur
-        <strong>{{ pending.currentAccountLabel }}</strong
-        >. Si vous connaissez déjà le bon compte, choisissez-le directement dans
-        la liste plutôt que de passer par « — aucun — ».
+        <strong>{{ pending.currentAccountLabel }}</strong>. Si vous connaissez
+        déjà le bon compte, choisissez-le directement dans la liste plutôt que
+        de passer par « — aucun — ».
       </InlineAlert>
 
       <InlineAlert v-if="error" class="mt-4">{{ error }}</InlineAlert>
