@@ -700,7 +700,9 @@
           FilterDisclosure
         </h2>
         <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">
-          Tout visible sur un bureau ; sous 768px les contrôles se replient
+          Sur un bureau, les filtres du quotidien restent visibles et ceux de
+          <code class="font-mono text-xs">#more</code> se replient derrière «
+          Plus de filtres », qui compte les actifs ; sous 768px tout se replie
           derrière « Filtres » et la recherche reste seule en tête. Ci-dessous :
           repliée par défaut, puis ouverte.
         </p>
@@ -733,7 +735,17 @@
                 <option>Tous</option>
               </BaseField>
             </div>
-            <template #summary>2 213 transaction(s)</template>
+            <template #more>
+              <BaseField
+                label="Étiquette"
+                as="select"
+                size="sm"
+                class="md:w-36"
+              >
+                <option>Toutes</option>
+              </BaseField>
+            </template>
+            <template #summary>2 213 transactions</template>
             <template #actions>
               <BaseButton variant="secondary" size="sm">Action</BaseButton>
             </template>

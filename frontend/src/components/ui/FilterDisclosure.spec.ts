@@ -88,6 +88,61 @@ describe('FilterDisclosure', () => {
     ).toBe(false)
   })
 
+  describe('with secondary filters', () => {
+    const mountMore = (props: Record<string, unknown> = {}) =>
+      mount(FilterDisclosure, {
+        props,
+        slots: {
+          default: '<select data-testid="control"></select>',
+          more: '<select data-testid="secondary"></select>',
+        },
+      })
+
+    it('folds them on a desk, the everyday controls stay', async () => {
+      stubMatchMedia(false)
+      const wrapper = mountMore()
+      const more = wrapper.get('[data-testid="filter-disclosure-more"]')
+      const toggle = wrapper.get(
+        '[data-testid="filter-disclosure-more-toggle"]'
+      )
+      expect(
+        isFolded(wrapper.get('[data-testid="filter-disclosure-panel"]'))
+      ).toBe(false)
+      expect(isFolded(more)).toBe(true)
+      expect(toggle.text()).toBe('Plus de filtres')
+      expect(toggle.attributes('aria-expanded')).toBe('false')
+      expect(toggle.attributes('aria-controls')).toBe(more.attributes('id'))
+
+      await toggle.trigger('click')
+      expect(isFolded(more)).toBe(false)
+      expect(toggle.text()).toBe('Moins de filtres')
+      expect(toggle.attributes('aria-expanded')).toBe('true')
+    })
+
+    it('counts the active ones on the button', () => {
+      stubMatchMedia(false)
+      const count = '[data-testid="filter-disclosure-more-count"]'
+      expect(mountMore({ moreActiveCount: 2 }).get(count).text()).toBe('2')
+      expect(mountMore().find(count).exists()).toBe(false)
+    })
+
+    it('opens them with the others on a phone: one fold, not two', () => {
+      stubMatchMedia(true)
+      const wrapper = mountMore({ expanded: true })
+      expect(
+        isFolded(wrapper.get('[data-testid="filter-disclosure-more"]'))
+      ).toBe(false)
+    })
+
+    it('shows no second button without them', () => {
+      expect(
+        mountBar()
+          .find('[data-testid="filter-disclosure-more-toggle"]')
+          .exists()
+      ).toBe(false)
+    })
+  })
+
   it('honours an initial expanded state from the parent', () => {
     stubMatchMedia(true)
     const wrapper = mountBar({ expanded: true })

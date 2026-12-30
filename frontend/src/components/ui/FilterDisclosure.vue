@@ -1,23 +1,30 @@
 <script setup lang="ts">
-  import { computed, useId } from 'vue'
+  import { computed, ref, useId } from 'vue'
+  import BaseButton from '@/components/ui/BaseButton.vue'
+  import IconChevronDown from '@/components/icons/IconChevronDown.vue'
   import { useIsMobile } from '@/composables/useMediaQuery'
 
   /**
    * The filter card of a list page, sized for the screen it is on.
    *
-   * On a desk every control is laid out at once — glanceable, and the
-   * screen has room. On a phone the same eleven controls ran four screens
+   * On a desk the everyday controls are laid out at once; the ones a page
+   * puts in #more fold behind « Plus de filtres », so the list starts
+   * higher. On a phone the same eleven controls ran four screens
    * tall before the first row of results; here they fold behind one
    * « Filtres » button, and the FilterChips a page renders underneath
    * stay as the readable summary of what is active.
    *
    * Slots: #search (the keyword field, always visible), default (the
-   * controls, foldable below `md`), #summary (result count), #actions
+   * controls, foldable below `md`), #more (the secondary controls: with
+   * the others on a phone, behind their own button from `md` up),
+   * #summary (result count), #actions
    * (buttons kept beside the summary).
    */
   const props = defineProps<{
     /** How many filters are active — shown on the fold button. */
     activeCount?: number | undefined
+    /** How many of the #more filters are active: folded, they still show. */
+    moreActiveCount?: number | undefined
     label?: string | undefined
   }>()
 
@@ -27,6 +34,10 @@
   const expanded = defineModel<boolean>('expanded', { default: false })
   const isMobile = useIsMobile()
   const panelId = useId()
+
+  const moreExpanded = ref(false)
+  const moreCount = computed(() => props.moreActiveCount ?? 0)
+  const morePanelId = useId()
 </script>
 
 <template>
@@ -102,7 +113,32 @@
         <slot name="summary" />
       </div>
 
-      <div v-if="$slots.actions" class="flex shrink-0 items-center gap-2">
+      <div
+        v-if="$slots.actions || $slots.more"
+        class="flex shrink-0 items-center gap-2"
+      >
+        <BaseButton
+          v-if="$slots.more"
+          variant="ghost"
+          class="max-md:hidden"
+          data-testid="filter-disclosure-more-toggle"
+          :aria-expanded="moreExpanded"
+          :aria-controls="morePanelId"
+          @click="moreExpanded = !moreExpanded"
+        >
+          {{ moreExpanded ? 'Moins de filtres' : 'Plus de filtres' }}
+          <span
+            v-if="moreCount > 0"
+            data-testid="filter-disclosure-more-count"
+            class="rounded-full bg-primary-600 px-1.5 text-xs font-semibold tabular-nums text-white"
+          >
+            {{ moreCount }}
+          </span>
+          <IconChevronDown
+            class="h-4 w-4 transition-transform duration-200"
+            :class="{ 'rotate-180': moreExpanded }"
+          />
+        </BaseButton>
         <slot name="actions" />
       </div>
     </div>
@@ -114,6 +150,15 @@
       class="order-3 mt-4 md:order-2"
     >
       <slot />
+      <div
+        v-if="$slots.more"
+        v-show="isMobile || moreExpanded"
+        :id="morePanelId"
+        data-testid="filter-disclosure-more"
+        class="mt-3"
+      >
+        <slot name="more" />
+      </div>
     </div>
   </div>
 </template>

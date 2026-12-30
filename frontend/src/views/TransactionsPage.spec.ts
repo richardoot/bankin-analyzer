@@ -466,6 +466,30 @@ describe('TransactionsPage — optimistic updates', () => {
         expect(wrapper.get(`label[for="${id}"]`).text()).toBe(caption)
       }
     })
+
+    it('folds the secondary filters, and counts the active ones', async () => {
+      const wrapper = await mountPage()
+      const more = wrapper.get('[data-testid="filter-disclosure-more"]')
+      for (const folded of ['tag', 'nature', 'rhythm', 'amount-min'])
+        expect(
+          more.find(`[data-testid="transactions-${folded}-filter"]`).exists()
+        ).toBe(true)
+      // The everyday filters, and the only sort a tablet has, stay out.
+      for (const kept of ['type-filter', 'start-date-filter', 'sort-choice'])
+        expect(more.find(`[data-testid="transactions-${kept}"]`).exists()).toBe(
+          false
+        )
+
+      const count = '[data-testid="filter-disclosure-more-count"]'
+      expect(wrapper.find(count).exists()).toBe(false)
+      await wrapper
+        .get('[data-testid="transactions-nature-filter"]')
+        .setValue('PLEASURE')
+      await wrapper
+        .get('[data-testid="transactions-type-filter"]')
+        .setValue('EXPENSE')
+      expect(wrapper.get(count).text()).toBe('1')
+    })
   })
 
   describe('togglePointed', () => {
