@@ -35,7 +35,7 @@
   import SkeletonBlock from '@/components/ui/SkeletonBlock.vue'
   import BaseButton from '@/components/ui/BaseButton.vue'
   import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
-  import { formatCurrency, formatDate } from '@/lib/formatters'
+  import { formatCurrency, formatDate, plural } from '@/lib/formatters'
   import {
     EXCEPTIONAL_LABEL,
     NATURE_LABEL,
@@ -1162,8 +1162,8 @@
       exitSelectionMode()
       toast.success(
         pointed
-          ? `${count} transaction(s) pointée(s)`
-          : `${count} transaction(s) dépointée(s)`
+          ? `${count} ${plural(count, 'transaction')} ${plural(count, 'pointée')}`
+          : `${count} ${plural(count, 'transaction')} ${plural(count, 'dépointée')}`
       )
     } catch (err) {
       console.error('Failed to bulk update pointed:', err)
@@ -2226,9 +2226,13 @@
       <!-- Toolbar: result count + actions -->
       <template #summary>
         <span aria-live="polite">
-          <span class="md:hidden">{{ totalTransactions }} résultat(s)</span>
+          <span class="md:hidden"
+            >{{ totalTransactions }}
+            {{ plural(totalTransactions, 'résultat') }}</span
+          >
           <span class="hidden md:inline"
-            >{{ totalTransactions }} transaction(s)</span
+            >{{ totalTransactions }}
+            {{ plural(totalTransactions, 'transaction') }}</span
           >
         </span>
       </template>
@@ -2668,7 +2672,7 @@
                   v-if="page < 0"
                   class="hidden px-2 py-1.5 text-sm text-gray-500 sm:inline dark:text-gray-400"
                 >
-                  ...
+                  …
                 </span>
                 <button
                   v-else

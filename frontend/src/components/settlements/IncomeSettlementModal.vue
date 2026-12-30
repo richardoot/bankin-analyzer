@@ -19,7 +19,7 @@
     type SettlementDto,
     type SettlementReimbursementItemDto,
   } from '@/lib/api'
-  import { formatCurrency, formatDate } from '@/lib/formatters'
+  import { formatCurrency, formatDate, plural } from '@/lib/formatters'
   import { transactionsLink } from '@/lib/transactionsLink'
   import { useIsMobile } from '@/composables/useMediaQuery'
   import {
@@ -594,7 +594,8 @@
                     {{ group.personName }}
                   </span>
                   <span class="block text-xs text-gray-500 dark:text-gray-400">
-                    {{ group.lines.length }} ligne(s) &middot; dû
+                    {{ group.lines.length }}
+                    {{ plural(group.lines.length, 'ligne') }} &middot; dû
                     {{ formatCurrency(group.due) }}
                   </span>
                 </span>
@@ -696,7 +697,9 @@
         class="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-gray-50 p-3 dark:bg-slate-800"
       >
         <span class="text-sm text-gray-600 dark:text-gray-400">
-          {{ selectedLines.length }} remboursement(s) retenu(s)
+          {{ selectedLines.length }}
+          {{ plural(selectedLines.length, 'remboursement') }}
+          {{ plural(selectedLines.length, 'retenu') }}
         </span>
         <span
           class="text-sm whitespace-nowrap text-gray-900 dark:text-gray-100"
@@ -741,7 +744,8 @@
               {{ group.categoryName }}
             </p>
             <p class="text-xs text-gray-500 dark:text-gray-400">
-              {{ group.lines.length }} ligne(s) &middot; dû
+              {{ group.lines.length }}
+              {{ plural(group.lines.length, 'ligne') }} &middot; dû
               {{ formatCurrency(group.due) }} &middot;
               <span class="font-semibold text-gray-700 dark:text-gray-300"
                 >{{ formatCurrency(group.allocated) }} imputés</span
@@ -833,8 +837,9 @@
         data-testid="income-settlement-selection-total"
       >
         <span
-          >{{ selectedLines.length }} remboursement(s) sélectionné(s)
-          &middot;</span
+          >{{ selectedLines.length }}
+          {{ plural(selectedLines.length, 'remboursement') }}
+          {{ plural(selectedLines.length, 'sélectionné') }} &middot;</span
         >
         <span>
           <span class="font-semibold text-gray-900 dark:text-gray-100">{{

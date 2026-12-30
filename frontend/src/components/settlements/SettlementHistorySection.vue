@@ -1,7 +1,7 @@
 <script setup lang="ts">
   import { ref, computed } from 'vue'
   import type { SettlementDto } from '@/lib/api'
-  import { formatCurrency, formatDate } from '@/lib/formatters'
+  import { formatCurrency, formatDate, plural } from '@/lib/formatters'
   import BaseIconButton from '@/components/ui/BaseIconButton.vue'
   import IconEye from '@/components/icons/IconEye.vue'
   import IconTrash from '@/components/icons/IconTrash.vue'
@@ -102,7 +102,7 @@
             d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
           />
         </svg>
-        <span>Chargement...</span>
+        <span>Chargement…</span>
       </div>
     </div>
 
@@ -162,7 +162,8 @@
               {{ settlement.personName }}
             </span>
             <span class="text-xs text-gray-500 dark:text-gray-400 shrink-0">
-              ({{ settlement.reimbursements.length }} remb.)
+              ({{ settlement.reimbursements.length }}
+              {{ plural(settlement.reimbursements.length, 'remboursement') }})
             </span>
           </div>
 
@@ -285,7 +286,8 @@
                 {{ formatCurrency(settlement.amountUsed) }}
               </div>
               <div class="text-xs text-gray-500 dark:text-gray-400">
-                {{ settlement.reimbursements.length }} remboursement(s)
+                {{ settlement.reimbursements.length }}
+                {{ plural(settlement.reimbursements.length, 'remboursement') }}
               </div>
             </div>
 

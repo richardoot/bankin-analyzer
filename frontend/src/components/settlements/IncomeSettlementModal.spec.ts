@@ -209,7 +209,7 @@ describe('IncomeSettlementModal', () => {
       '[data-testid="income-settlement-group-p-thomas"]'
     )
     expect(thomas.text()).toContain('nom dans le libellé')
-    expect(thomas.text()).toMatch(/1 ligne\(s\) · dû 52,50\s€/)
+    expect(thomas.text()).toMatch(/1 ligne · dû 52,50\s€/)
     expect(
       thomas.get('[data-testid="income-settlement-line-r-resto"]').text()
     ).toContain('montant exact')
@@ -231,7 +231,7 @@ describe('IncomeSettlementModal', () => {
     expect(
       wrapper.get('[data-testid="income-settlement-selection-total"]').text()
     ).toMatch(
-      /1 remboursement\(s\) sélectionné\(s\)\s*·\s*52,50\s€ sur 52,50\s€ disponibles/
+      /1 remboursement sélectionné\s*·\s*52,50\s€ sur 52,50\s€ disponibles/
     )
     expect(
       wrapper

@@ -992,9 +992,7 @@ describe('TransactionsPage — optimistic updates', () => {
       await wrapper.get('[data-testid="bulk-pointed"]').trigger('click')
       await flushPromises()
 
-      expect(mockToast.success).toHaveBeenCalledWith(
-        '3 transaction(s) pointée(s)'
-      )
+      expect(mockToast.success).toHaveBeenCalledWith('3 transactions pointées')
     })
 
     it('says so when a bulk pointing fails', async () => {
