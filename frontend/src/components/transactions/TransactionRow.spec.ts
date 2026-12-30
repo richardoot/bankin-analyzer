@@ -221,6 +221,16 @@ describe('TransactionRow', () => {
     expect(wrapper.emitted('save-note')).toEqual([['après']])
   })
 
+  it('gives the reimbursement pill its own line on a phone, the category stays', () => {
+    const metaClasses = (reimbursements: ReimbursementDto[]) =>
+      mountRow({ reimbursements }).get('[data-testid="row-meta"]').classes()
+
+    expect(metaClasses([reimb({ id: 'r-1', amount: 10 })])).toEqual(
+      expect.arrayContaining(['flex-wrap', 'sm:flex-nowrap'])
+    )
+    expect(metaClasses([])).not.toContain('flex-wrap')
+  })
+
   it('summarizes reimbursements: pending total, or « Remboursé » when all completed', async () => {
     const wrapper = mountRow({
       reimbursements: [

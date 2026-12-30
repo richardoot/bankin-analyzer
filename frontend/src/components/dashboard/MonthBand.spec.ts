@@ -360,7 +360,7 @@ describe('MonthBand', () => {
   })
 
   describe('on a phone', () => {
-    it('stands the tiles two by two, the figures at 22px, the notes at 11px', () => {
+    it('stands the tiles two by two, the figures at 22px, the notes at 12px', () => {
       phone.value = true
       const wrapper = mountBand()
 
@@ -374,7 +374,7 @@ describe('MonthBand', () => {
       )
       expect(
         wrapper.get('[data-testid="month-detail-spent"]').classes()
-      ).toEqual(expect.arrayContaining(['text-[11px]', 'sm:text-xs']))
+      ).toContain('text-xs')
     })
 
     it('narrows the sparklines to the tile', () => {
