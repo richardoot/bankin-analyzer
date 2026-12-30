@@ -2,6 +2,7 @@
   import PageShell from '@/components/ui/PageShell.vue'
   import {
     ref,
+    shallowRef,
     computed,
     nextTick,
     onMounted,
@@ -59,6 +60,7 @@
   import BaseButton from '@/components/ui/BaseButton.vue'
   import ReadingMenu from '@/components/dashboard/ReadingMenu.vue'
   import BaseCard from '@/components/ui/BaseCard.vue'
+  import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
   import { useSuppressTabBar } from '@/composables/useMobileNavigation'
   import { useBudgetDraft } from '@/composables/useBudgetDraft'
   import TodoCard from '@/components/dashboard/TodoCard.vue'
@@ -1336,7 +1338,8 @@
   /**
    * A draft only lives in this component, so anything that unmounts it throws
    * the draft away. The two exits the page cannot disable — closing the tab
-   * and routing away through an event or project chip — get a prompt instead.
+   * and routing away through an event or project chip — get a question
+   * instead: the browser's own for the tab, ours for a route.
    */
   function warnOnUnload(event: BeforeUnloadEvent): void {
     if (!hasUnsavedChanges.value) return
@@ -1352,13 +1355,28 @@
   onBeforeUnmount(() => {
     window.removeEventListener('beforeunload', warnOnUnload)
     if (saveStatusTimer) clearTimeout(saveStatusTimer)
+    answerLeave(false)
   })
+
+  /**
+   * The navigation waiting for an answer: the router holds it until the
+   * promise settles, so the page stays put while the dialog is open.
+   */
+  const pendingLeave = shallowRef<((leave: boolean) => void) | null>(null)
+
+  function answerLeave(leave: boolean): void {
+    pendingLeave.value?.(leave)
+    pendingLeave.value = null
+  }
 
   onBeforeRouteLeave(() => {
     if (!hasUnsavedChanges.value) return true
-    return window.confirm(
-      'Des modifications de budget ne sont pas enregistrées. Quitter la page ?'
-    )
+    // « Précédent » pressed again over the dialog: the first navigation is
+    // dropped, the question now stands for the second.
+    answerLeave(false)
+    return new Promise<boolean>(resolve => {
+      pendingLeave.value = resolve
+    })
   })
 
   // A toggle or a new comparison refetches the figures. Shown while it runs,
@@ -1843,5 +1861,18 @@
       @select="loadPlanById"
       @deleted="onPlanDeleted"
     />
+
+    <ConfirmDialog
+      :open="pendingLeave !== null"
+      title="Quitter sans enregistrer ?"
+      confirm-label="Quitter"
+      cancel-label="Rester"
+      data-testid="budget-leave-dialog"
+      @confirm="answerLeave(true)"
+      @cancel="answerLeave(false)"
+    >
+      Vos modifications du budget ne sont pas enregistrées. Elles seront perdues
+      si vous quittez la page.
+    </ConfirmDialog>
   </PageShell>
 </template>

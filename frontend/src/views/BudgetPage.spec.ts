@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import BudgetPage from './BudgetPage.vue'
+import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import MonthsVsBudgetChart from '@/components/budget/MonthsVsBudgetChart.vue'
 import {
   isTabBarSuppressed,
@@ -27,7 +28,7 @@ const currentRoute = vi.hoisted(() => ({
   hash: '',
 }))
 /** The guard the page registers, captured so a test can run it. */
-let routeLeaveGuard: (() => boolean) | null = null
+let routeLeaveGuard: (() => boolean | Promise<boolean>) | null = null
 vi.mock('vue-router', async () => {
   const { reactive } = await import('vue')
   const route = reactive(currentRoute)
@@ -38,7 +39,7 @@ vi.mock('vue-router', async () => {
       resolve: (to: { path: string }) => ({ href: to.path }),
     }),
     useRoute: () => route,
-    onBeforeRouteLeave: (guard: () => boolean) => {
+    onBeforeRouteLeave: (guard: () => boolean | Promise<boolean>) => {
       routeLeaveGuard = guard
     },
     // The rows link to the Transactions page; the route is kept on the
@@ -1137,22 +1138,63 @@ describe('BudgetPage', () => {
       ).toBe(true)
     })
 
-    it('asks before routing away from unsaved changes', async () => {
-      const wrapper = await mountEditing()
-      expect(routeLeaveGuard).not.toBeNull()
+    describe('routing away from unsaved changes', () => {
+      const leaveDialog = (wrapper: Awaited<ReturnType<typeof mountEditing>>) =>
+        wrapper
+          .findAllComponents(ConfirmDialog)
+          .find(d => d.props('title') === 'Quitter sans enregistrer ?')
 
-      // Nothing pending: leaving is never questioned.
-      expect(routeLeaveGuard?.()).toBe(true)
+      async function mountDirty() {
+        const wrapper = await mountEditing()
+        await wrapper
+          .find('[data-testid="budget-input-Alimentation"]')
+          .setValue('300')
+        return wrapper
+      }
 
-      await wrapper
-        .find('[data-testid="budget-input-Alimentation"]')
-        .setValue('300')
+      it('is never questioned while nothing is pending', async () => {
+        await mountEditing()
+        expect(routeLeaveGuard?.()).toBe(true)
+      })
 
-      // happy-dom ships no window.confirm; the stub is mirrored onto window.
-      const confirmSpy = vi.fn(() => false)
-      vi.stubGlobal('confirm', confirmSpy)
-      expect(routeLeaveGuard?.()).toBe(false)
-      expect(confirmSpy).toHaveBeenCalled()
+      it.each([
+        ['confirm', true],
+        ['cancel', false],
+      ] as const)(
+        'holds the navigation until the answer (%s)',
+        async (answer, leaves) => {
+          const wrapper = await mountDirty()
+          expect(leaveDialog(wrapper)?.props('open')).toBe(false)
+
+          const settled = vi.fn()
+          void Promise.resolve(routeLeaveGuard?.()).then(settled)
+          await flushPromises()
+
+          expect(leaveDialog(wrapper)?.props('open')).toBe(true)
+          expect(settled).not.toHaveBeenCalled()
+
+          leaveDialog(wrapper)?.vm.$emit(answer)
+          await flushPromises()
+
+          expect(settled).toHaveBeenCalledExactlyOnceWith(leaves)
+          expect(leaveDialog(wrapper)?.props('open')).toBe(false)
+          expect(
+            wrapper.get<HTMLInputElement>(
+              '[data-testid="budget-input-Alimentation"]'
+            ).element.value
+          ).toBe('300')
+        }
+      )
+
+      it('drops the first navigation when a second one asks', async () => {
+        const wrapper = await mountDirty()
+        const first = routeLeaveGuard?.()
+        const second = routeLeaveGuard?.()
+
+        await expect(first).resolves.toBe(false)
+        leaveDialog(wrapper)?.vm.$emit('confirm')
+        await expect(second).resolves.toBe(true)
+      })
     })
 
     it('keeps the draft when the save fails', async () => {
