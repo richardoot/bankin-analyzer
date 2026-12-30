@@ -474,7 +474,7 @@
                 {{ group.title }}
               </h2>
               <span
-                class="inline-flex items-center gap-1 text-sm tabular-nums text-gray-600 dark:text-gray-400"
+                class="inline-flex shrink-0 items-center gap-1 text-sm whitespace-nowrap tabular-nums text-gray-600 dark:text-gray-400"
               >
                 {{ formatCurrency(group.monthlyTotal) }} / mois
                 <TransactionsLink
@@ -523,11 +523,11 @@
                   </span>
                   <span
                     v-if="row.name !== row.label"
-                    class="block truncate text-[11px] text-gray-400 dark:text-gray-500"
+                    class="block text-xs break-words text-gray-500 sm:truncate dark:text-gray-400"
                     >{{ row.label }}</span
                   >
                   <span
-                    class="block truncate text-xs text-gray-500 dark:text-gray-400"
+                    class="block text-xs text-gray-500 sm:truncate dark:text-gray-400"
                   >
                     {{
                       row.subcategoryName ??
@@ -717,11 +717,11 @@
                   </span>
                   <span
                     v-if="row.name !== row.label"
-                    class="block truncate text-[11px] text-gray-400 dark:text-gray-500"
+                    class="block text-xs break-words text-gray-500 sm:truncate dark:text-gray-400"
                     >{{ row.label }}</span
                   >
                   <span
-                    class="block truncate text-xs text-gray-500 dark:text-gray-400"
+                    class="block text-xs text-gray-500 sm:truncate dark:text-gray-400"
                   >
                     {{
                       row.subcategoryName ??

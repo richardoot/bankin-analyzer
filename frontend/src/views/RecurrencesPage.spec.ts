@@ -192,6 +192,19 @@ describe('RecurrencesPage', () => {
     expect(row.text()).toContain('Prlv Sepa Paypal Europe S.a.r.l')
   })
 
+  it('cuts neither the bank label nor the amount paid on a phone', async () => {
+    const wrapper = await mountPage(listOf([recurrence()]))
+
+    const lines = wrapper
+      .findAll('[data-testid="recurrence-row"] button > span.block')
+      .filter(line => /Prlv Sepa|payés/.test(line.text()))
+    expect(lines).toHaveLength(2)
+    for (const line of lines) {
+      expect(line.classes()).toContain('text-xs')
+      expect(line.classes()).not.toContain('truncate')
+    }
+  })
+
   it('renames a series in place', async () => {
     const wrapper = await mountPage(listOf([rent]))
     const rename = vi
