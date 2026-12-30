@@ -69,7 +69,7 @@ describe('BudgetMonthRead', () => {
       false
     )
     const trigger = wrapper.get('[data-testid="budget-month-read-trigger"]')
-    expect(trigger.text().replace(/\s+/g, ' ')).toBe('Mois lu : le plan ▾')
+    expect(trigger.text().replace(/\s+/g, ' ')).toBe('Mois lu : le plan')
     expect(trigger.attributes('aria-expanded')).toBe('false')
 
     await trigger.trigger('click')

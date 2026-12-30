@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import IconChevronDown from '@/components/icons/IconChevronDown.vue'
   import PageShell from '@/components/ui/PageShell.vue'
   import {
     ref,
@@ -1608,11 +1609,9 @@
             >
               Dépenses et enveloppe par mois
             </h2>
-            <span
-              aria-hidden="true"
-              class="text-xs text-gray-500 transition-transform group-open:rotate-180 dark:text-gray-400"
-              >▾</span
-            >
+            <IconChevronDown
+              class="h-4 w-4 shrink-0 text-gray-500 transition-transform group-open:rotate-180 dark:text-gray-400"
+            />
           </summary>
           <div v-if="chartOpen" class="space-y-3 px-4 pb-4 sm:px-6 sm:pb-6">
             <ComparisonSelector
@@ -1809,11 +1808,9 @@
               <span class="font-semibold text-gray-900 dark:text-gray-100">
                 Mois par mois
               </span>
-              <span
-                aria-hidden="true"
-                class="text-xs text-gray-500 transition-transform group-open:rotate-180 dark:text-gray-400"
-                >▾</span
-              >
+              <IconChevronDown
+                class="h-4 w-4 shrink-0 text-gray-500 transition-transform group-open:rotate-180 dark:text-gray-400"
+              />
             </summary>
             <div class="px-4 pb-4">
               <BudgetMonthlyMatrix

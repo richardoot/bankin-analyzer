@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import IconChevronDown from '@/components/icons/IconChevronDown.vue'
   import { onMounted, computed, ref } from 'vue'
   import { useRouter } from 'vue-router'
   import IncomeExpensesChart from '@/components/charts/IncomeExpensesChart.vue'
@@ -371,11 +372,9 @@
                 <SectionLabel as="h3"
                   >Revenus et dépenses par mois</SectionLabel
                 >
-                <span
-                  aria-hidden="true"
-                  class="text-xs text-gray-500 transition-transform group-open:rotate-180 dark:text-gray-400"
-                  >▾</span
-                >
+                <IconChevronDown
+                  class="h-4 w-4 shrink-0 text-gray-500 transition-transform group-open:rotate-180 dark:text-gray-400"
+                />
               </summary>
               <!-- Drawn once open: Apex measures its box, a folded one is 0px. -->
               <template v-if="chartsOpen">

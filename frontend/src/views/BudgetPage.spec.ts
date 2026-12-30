@@ -684,7 +684,7 @@ describe('BudgetPage', () => {
           .get('[data-testid="budget-month-read-trigger"]')
           .text()
           .replace(/\s+/g, ' ')
-      ).toBe('Mois lu : le plan ▾')
+      ).toBe('Mois lu : le plan')
       expect(wrapper.find('[data-testid="budget-month-read"]').exists()).toBe(
         false
       )

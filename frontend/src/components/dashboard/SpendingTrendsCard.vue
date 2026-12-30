@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import IconChevronRight from '@/components/icons/IconChevronRight.vue'
   import { computed, nextTick, onMounted, ref, watch } from 'vue'
   import { RouterLink } from 'vue-router'
   import type { TrendReading, TrendWindow, TrendsResponseDto } from '@/lib/api'
@@ -650,14 +651,12 @@
           data-testid="trends-digest-toggle"
           @click="toggleDigest()"
         >
-          <span
-            aria-hidden="true"
-            class="text-xs transition-transform"
+          <IconChevronRight
+            class="h-4 w-4 shrink-0 transition-transform"
             :class="isDigestOpen ? 'rotate-90' : ''"
-            >▸</span
-          >
+          />
           Lire le résumé du mois
-          <span class="text-xs font-normal text-gray-400 dark:text-gray-500"
+          <span class="text-xs font-normal text-gray-500 dark:text-gray-400"
             >rédigé par l'IA</span
           >
         </button>

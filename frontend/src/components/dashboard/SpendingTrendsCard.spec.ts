@@ -1243,7 +1243,7 @@ describe('SpendingTrendsCard', () => {
 
       const toggle = wrapper.find('[data-testid="trends-digest-toggle"]')
       expect(toggle.text().replace(/\s+/g, ' ')).toBe(
-        "▸ Lire le résumé du mois rédigé par l'IA"
+        "Lire le résumé du mois rédigé par l'IA"
       )
       expect(toggle.attributes('aria-expanded')).toBe('false')
       expect(getTrendDigest).not.toHaveBeenCalled()

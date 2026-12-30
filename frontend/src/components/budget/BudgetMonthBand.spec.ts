@@ -465,7 +465,7 @@ describe('BudgetMonthBand', () => {
         false
       )
       const trigger = wrapper.get('[data-testid="budget-month-read-trigger"]')
-      expect(text(trigger.text())).toBe('Mois lu : oct. ▾')
+      expect(text(trigger.text())).toBe('Mois lu : oct.')
 
       await trigger.trigger('click')
       const sheet = document.body.querySelector(
