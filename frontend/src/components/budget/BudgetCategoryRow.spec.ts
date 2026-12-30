@@ -176,6 +176,20 @@ describe('BudgetCategoryRow', () => {
     ).toBe('budget-row-cat-food')
   })
 
+  it('wraps the name on a phone, with the badge under it, not beside', () => {
+    const name = mountRow({ rowStatus: 'over' }).get(
+      '[data-testid="budget-name-Alimentation"]'
+    )
+    expect(name.classes()).toEqual(
+      expect.arrayContaining(['line-clamp-2', 'sm:truncate'])
+    )
+    expect(name.classes()).not.toContain('truncate')
+    expect(name.element.parentElement?.className).toContain(
+      'flex-col items-start'
+    )
+    expect(name.element.nextElementSibling?.textContent?.trim()).toBe('Dépassé')
+  })
+
   it('says « Dépassé » in the state amber, without a sign', () => {
     const badge = mountRow({ rowStatus: 'over' }).get(
       '[data-testid="budget-status-Alimentation"]'

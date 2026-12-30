@@ -414,31 +414,40 @@
         <span v-if="category.categoryIcon" class="text-lg shrink-0">
           {{ category.categoryIcon }}
         </span>
-        <span class="font-medium text-gray-900 dark:text-gray-100 truncate">
-          {{ category.categoryName }}
-        </span>
-        <!-- Status badge: the envelope spent past, in the state amber.
-             « Couvert » (the envelope covers the history) is a planning
-             fact: in edit mode only. -->
+        <!-- On a phone the name wraps and the badge goes under it: beside
+             it, « Transport » was down to « Tr… » on the very row to read. -->
         <span
-          v-if="rowStatus === 'over'"
-          :data-testid="`budget-status-${category.categoryName}`"
-          data-tone="over"
-          class="ml-1 px-1.5 py-0.5 text-[10px] font-semibold rounded shrink-0"
-          :class="STATE_BADGE_CLASSES.over"
-          title="Dépassement par rapport au budget"
+          class="flex min-w-0 flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:gap-2"
         >
-          Dépassé
-        </span>
-        <span
-          v-else-if="rowStatus === 'covered' && editing"
-          :data-testid="`budget-status-${category.categoryName}`"
-          data-tone="neutral"
-          class="ml-1 px-1.5 py-0.5 text-[10px] font-semibold rounded shrink-0"
-          :class="STATE_BADGE_CLASSES.neutral"
-          title="Le budget couvre la moyenne historique"
-        >
-          Couvert
+          <span
+            :data-testid="`budget-name-${category.categoryName}`"
+            class="line-clamp-2 min-w-0 max-w-full font-medium break-words text-gray-900 sm:line-clamp-none sm:truncate dark:text-gray-100"
+          >
+            {{ category.categoryName }}
+          </span>
+          <!-- Status badge: the envelope spent past, in the state amber.
+               « Couvert » (the envelope covers the history) is a planning
+               fact: in edit mode only. -->
+          <span
+            v-if="rowStatus === 'over'"
+            :data-testid="`budget-status-${category.categoryName}`"
+            data-tone="over"
+            class="sm:ml-1 px-1.5 py-0.5 text-[10px] font-semibold rounded shrink-0"
+            :class="STATE_BADGE_CLASSES.over"
+            title="Dépassement par rapport au budget"
+          >
+            Dépassé
+          </span>
+          <span
+            v-else-if="rowStatus === 'covered' && editing"
+            :data-testid="`budget-status-${category.categoryName}`"
+            data-tone="neutral"
+            class="sm:ml-1 px-1.5 py-0.5 text-[10px] font-semibold rounded shrink-0"
+            :class="STATE_BADGE_CLASSES.neutral"
+            title="Le budget couvre la moyenne historique"
+          >
+            Couvert
+          </span>
         </span>
       </button>
 
