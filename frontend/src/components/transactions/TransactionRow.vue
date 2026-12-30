@@ -732,7 +732,7 @@
       </div>
 
       <!-- Category (clickable to open modal) -->
-      <div class="min-w-0">
+      <div class="min-w-0 pl-2">
         <button
           type="button"
           class="inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-1"

@@ -551,7 +551,9 @@
                   >
                     <IconPencil />
                   </BaseIconButton>
-                  <div class="min-w-0 flex-1 text-right sm:flex-none">
+                  <div
+                    class="min-w-0 flex-1 text-right sm:min-w-40 sm:flex-none"
+                  >
                     <span
                       class="block tabular-nums font-medium text-gray-900 dark:text-gray-100"
                       >{{ formatCurrency(row.amount) }}
@@ -746,7 +748,9 @@
                   >
                     <IconPencil />
                   </BaseIconButton>
-                  <div class="min-w-0 flex-1 text-right sm:flex-none">
+                  <div
+                    class="min-w-0 flex-1 text-right sm:min-w-40 sm:flex-none"
+                  >
                     <span
                       class="block tabular-nums font-medium text-gray-900 dark:text-gray-100"
                       >{{ formatCurrency(row.totalPaid) }}</span

@@ -2524,9 +2524,10 @@
         </EmptyState>
 
         <div v-else>
-          <!-- Table header (lg and up); the card layout below has none -->
+          <!-- Table header (lg and up); the card layout below has none.
+               pl-5: the padding of a row plus its 4px edge. -->
           <div
-            class="hidden items-center gap-2 rounded-t-xl border-b border-gray-200 bg-gray-50 px-4 py-3 text-sm font-medium text-gray-500 lg:grid dark:border-slate-700 dark:bg-slate-800 dark:text-gray-400"
+            class="hidden items-center gap-2 rounded-t-xl border-b border-gray-200 bg-gray-50 py-3 pr-4 pl-5 text-sm font-medium text-gray-500 lg:grid dark:border-slate-700 dark:bg-slate-800 dark:text-gray-400"
             :class="rowGridClass(isSelectionMode)"
           >
             <div v-if="isSelectionMode" class="flex items-center">
@@ -2570,7 +2571,7 @@
                 }}</span>
               </button>
             </div>
-            <div>Catégorie</div>
+            <div class="pl-2">Catégorie</div>
             <div class="text-center">Pointé</div>
             <div class="text-center">Actions</div>
           </div>
