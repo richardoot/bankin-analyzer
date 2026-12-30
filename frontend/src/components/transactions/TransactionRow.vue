@@ -565,21 +565,32 @@
               </template>
             </div>
 
-            <!-- Pointed toggle + the actions on demand -->
+            <!-- Pointed toggle + the actions on demand. The toggle is 28px:
+                 any taller, its fill covers the amount above. -->
             <div class="-my-1 -mr-2 flex shrink-0 items-center gap-0.5">
               <button
                 type="button"
-                class="relative flex h-8 w-8 items-center justify-center rounded-lg transition-colors pointer-coarse:before:absolute pointer-coarse:before:-inset-1.5 pointer-coarse:before:content-[''] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
+                class="relative flex h-7 w-7 items-center justify-center rounded-lg transition-colors pointer-coarse:before:absolute pointer-coarse:before:-inset-2 pointer-coarse:before:content-[''] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
                 :class="
                   transaction.isPointed
                     ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
-                    : 'text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:text-gray-500 dark:hover:bg-slate-700'
+                    : 'text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-slate-700'
                 "
                 :title="transaction.isPointed ? 'Dépointer' : 'Pointer'"
                 :aria-label="transaction.isPointed ? 'Dépointer' : 'Pointer'"
                 @click="emit('toggle-pointed')"
               >
-                <IconCheck class="h-4 w-4" :stroke-width="2.5" />
+                <IconCheck
+                  v-if="transaction.isPointed"
+                  class="h-4 w-4"
+                  :stroke-width="2.5"
+                />
+                <span
+                  v-else
+                  class="h-4 w-4 rounded-full border-[1.5px] border-current"
+                  data-testid="row-unpointed-mark"
+                  aria-hidden="true"
+                />
               </button>
               <BaseMenu
                 v-if="!selectionMode"
@@ -728,7 +739,8 @@
         </button>
       </div>
 
-      <!-- Pointed status (toggle) -->
+      <!-- Pointed status (toggle): an empty circle to tick, then the
+           check. A cross here read as « supprimer ». -->
       <div class="flex justify-center">
         <button
           type="button"
@@ -736,7 +748,7 @@
           :class="
             transaction.isPointed
               ? 'bg-primary-100 text-primary-700 hover:bg-primary-200 dark:bg-primary-900/30 dark:text-primary-400 dark:hover:bg-primary-900/50'
-              : 'bg-gray-100 text-gray-500 hover:bg-gray-200 dark:bg-slate-700 dark:text-gray-400 dark:hover:bg-slate-600'
+              : 'text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-slate-700'
           "
           :title="transaction.isPointed ? 'Dépointer' : 'Pointer'"
           :aria-label="transaction.isPointed ? 'Dépointer' : 'Pointer'"
@@ -747,7 +759,12 @@
             class="h-4 w-4"
             :stroke-width="2.5"
           />
-          <IconClose v-else class="h-4 w-4" />
+          <span
+            v-else
+            class="h-4 w-4 rounded-full border-[1.5px] border-current"
+            data-testid="row-unpointed-mark"
+            aria-hidden="true"
+          />
         </button>
       </div>
 

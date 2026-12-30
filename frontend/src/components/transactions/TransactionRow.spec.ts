@@ -273,6 +273,22 @@ describe('TransactionRow', () => {
     expect(wrapper.emitted('toggle-pointed')).toHaveLength(1)
   })
 
+  it.each(['row-card', 'row-grid'])(
+    'draws an empty circle to tick, then a check, in %s',
+    layout => {
+      const toggle = (isPointed: boolean) =>
+        mountRow({ transaction: { ...tx(), isPointed } })
+          .get(`[data-testid="${layout}"]`)
+          .get(`button[title="${isPointed ? 'Dépointer' : 'Pointer'}"]`)
+      const mark = '[data-testid="row-unpointed-mark"]'
+
+      expect(toggle(false).find(mark).exists()).toBe(true)
+      expect(toggle(false).find('svg').exists()).toBe(false)
+      expect(toggle(true).find(mark).exists()).toBe(false)
+      expect(toggle(true).find('svg').exists()).toBe(true)
+    }
+  )
+
   describe('the tappable card (below lg)', () => {
     it('opens the filing dialog from a tap on its quiet area, not from a tap on a control', async () => {
       const wrapper = mountRow()
