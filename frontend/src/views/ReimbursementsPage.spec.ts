@@ -692,6 +692,10 @@ describe('ReimbursementsPage', () => {
       await flushPromises()
 
       expect(wrapper.text()).toContain('Enregistrer un règlement')
+      // On a phone the amount is already in the card: the button fits a line.
+      const amount = wrapper.get('[data-testid="settle-amount"]')
+      expect(amount.text()).toContain('en attente')
+      expect(amount.classes()).toContain('max-sm:hidden')
     })
 
     /**

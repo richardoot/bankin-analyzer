@@ -61,6 +61,10 @@ describe('BaseButton', () => {
     expect(wrapper.find('a').attributes('tabindex')).toBe('-1')
   })
 
+  it('keeps the size of an icon beside a label that wraps', () => {
+    expect(mount(BaseButton).classes()).toContain('[&>svg]:shrink-0')
+  })
+
   it('stretches with block', () => {
     const wrapper = mount(BaseButton, { props: { block: true } })
     expect(wrapper.classes()).toContain('w-full')

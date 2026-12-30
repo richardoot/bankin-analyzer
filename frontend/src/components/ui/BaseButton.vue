@@ -71,7 +71,8 @@
   const isDisabled = computed(() => props.disabled || props.loading)
 
   const classes = computed(() => [
-    'inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors',
+    // An icon keeps its size when a long label wraps beside it.
+    'inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors [&>svg]:shrink-0',
     'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900',
     'disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50',
     VARIANTS[props.variant],
