@@ -1916,8 +1916,11 @@
       >
         <!-- Type -->
         <div class="flex flex-col gap-1">
-          <SectionLabel as="span">Type</SectionLabel>
+          <SectionLabel as="label" for="transactions-filter-type"
+            >Type</SectionLabel
+          >
           <select
+            id="transactions-filter-type"
             v-model="typeFilter"
             data-testid="transactions-type-filter"
             class="h-11 md:h-9 w-full md:w-36 px-3 border border-gray-300 dark:border-slate-600 rounded-lg text-base md:text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-primary-500"
@@ -1931,8 +1934,11 @@
 
         <!-- Category -->
         <div class="flex flex-col gap-1">
-          <SectionLabel as="span">Catégorie</SectionLabel>
+          <SectionLabel as="label" for="transactions-filter-category"
+            >Catégorie</SectionLabel
+          >
           <select
+            id="transactions-filter-category"
             v-model="selectedCategory"
             data-testid="transactions-category-filter"
             class="h-11 md:h-9 w-full md:w-40 px-3 border border-gray-300 dark:border-slate-600 rounded-lg text-base md:text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-primary-500"
@@ -1951,16 +1957,11 @@
 
         <!-- Subcategory: locked until a category narrows down the choices -->
         <div class="flex flex-col gap-1">
-          <span
-            class="text-[11px] font-semibold uppercase tracking-wide"
-            :class="
-              hasRealCategory
-                ? 'text-gray-500 dark:text-gray-400'
-                : 'text-gray-300 dark:text-gray-600'
-            "
-            >Sous-catégorie</span
+          <SectionLabel as="label" for="transactions-filter-subcategory"
+            >Sous-catégorie</SectionLabel
           >
           <select
+            id="transactions-filter-subcategory"
             v-model="selectedSubcategory"
             :disabled="!hasRealCategory"
             data-testid="transactions-subcategory-filter"
@@ -1969,7 +1970,7 @@
                 ? undefined
                 : 'Sélectionnez d\'abord une catégorie'
             "
-            class="h-11 md:h-9 w-full md:w-40 px-3 border border-gray-300 dark:border-slate-600 rounded-lg text-base md:text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 dark:disabled:bg-slate-800/60 dark:disabled:text-gray-500"
+            class="h-11 md:h-9 w-full md:w-48 px-3 border border-gray-300 dark:border-slate-600 rounded-lg text-base md:text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500 dark:disabled:bg-slate-800/60 dark:disabled:text-gray-400"
           >
             <option :value="null">
               {{ hasRealCategory ? 'Toutes' : 'Choisir une catégorie' }}
@@ -1989,8 +1990,11 @@
 
         <!-- Account -->
         <div class="flex flex-col gap-1">
-          <SectionLabel as="span">Compte</SectionLabel>
+          <SectionLabel as="label" for="transactions-filter-account"
+            >Compte</SectionLabel
+          >
           <select
+            id="transactions-filter-account"
             v-model="selectedAccount"
             data-testid="transactions-account-filter"
             class="h-11 md:h-9 w-full md:w-40 px-3 border border-gray-300 dark:border-slate-600 rounded-lg text-base md:text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-primary-500"
@@ -2008,8 +2012,11 @@
 
         <!-- Tag -->
         <div class="flex flex-col gap-1">
-          <SectionLabel as="span">Étiquette</SectionLabel>
+          <SectionLabel as="label" for="transactions-filter-tag"
+            >Étiquette</SectionLabel
+          >
           <select
+            id="transactions-filter-tag"
             v-model="selectedTag"
             data-testid="transactions-tag-filter"
             class="h-11 md:h-9 w-full md:w-40 px-3 border border-gray-300 dark:border-slate-600 rounded-lg text-base md:text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-primary-500"
@@ -2024,8 +2031,11 @@
         <!-- Exceptional events: the « Vie courante » reading of the
                Dashboard and the Budget leaves them out. -->
         <div class="flex flex-col gap-1">
-          <SectionLabel as="span">Événements</SectionLabel>
+          <SectionLabel as="label" for="transactions-filter-exceptional"
+            >Événements</SectionLabel
+          >
           <select
+            id="transactions-filter-exceptional"
             v-model="exceptionalFilter"
             data-testid="transactions-exceptional-filter"
             aria-label="Événements exceptionnels"
@@ -2040,8 +2050,11 @@
         <!-- Nature and rhythm, by the Dashboard's rule: the subcategory's,
                else the category's; a recurrence makes a line committed. -->
         <div class="flex flex-col gap-1">
-          <SectionLabel as="span">Nature</SectionLabel>
+          <SectionLabel as="label" for="transactions-filter-nature"
+            >Nature</SectionLabel
+          >
           <select
+            id="transactions-filter-nature"
             v-model="natureFilter"
             data-testid="transactions-nature-filter"
             aria-label="Nature"
@@ -2055,8 +2068,11 @@
         </div>
 
         <div class="flex flex-col gap-1">
-          <SectionLabel as="span">Rythme</SectionLabel>
+          <SectionLabel as="label" for="transactions-filter-rhythm"
+            >Rythme</SectionLabel
+          >
           <select
+            id="transactions-filter-rhythm"
             v-model="rhythmFilter"
             data-testid="transactions-rhythm-filter"
             aria-label="Rythme"

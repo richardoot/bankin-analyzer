@@ -448,6 +448,26 @@ describe('TransactionsPage — optimistic updates', () => {
     })
   })
 
+  describe('filter labels', () => {
+    it('names every filter list with the caption drawn above it', async () => {
+      const wrapper = await mountPage()
+      const captions = {
+        'transactions-type-filter': 'Type',
+        'transactions-category-filter': 'Catégorie',
+        'transactions-subcategory-filter': 'Sous-catégorie',
+        'transactions-account-filter': 'Compte',
+        'transactions-tag-filter': 'Étiquette',
+        'transactions-exceptional-filter': 'Événements',
+        'transactions-nature-filter': 'Nature',
+        'transactions-rhythm-filter': 'Rythme',
+      }
+      for (const [testId, caption] of Object.entries(captions)) {
+        const id = wrapper.get(`[data-testid="${testId}"]`).attributes('id')
+        expect(wrapper.get(`label[for="${id}"]`).text()).toBe(caption)
+      }
+    })
+  })
+
   describe('togglePointed', () => {
     it('should update UI immediately and call API with inverted isPointed', async () => {
       // API never resolves so we can inspect intermediate state
