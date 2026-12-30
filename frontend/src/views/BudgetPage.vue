@@ -1684,7 +1684,7 @@
             <span v-if="showHistoricalColumn" class="text-right">
               Historique
               <span
-                class="block text-[10px] font-normal normal-case tracking-normal text-gray-500 dark:text-gray-400"
+                class="block text-xs font-normal normal-case tracking-normal text-gray-500 dark:text-gray-400"
               >
                 {{ comparisonRange?.label }}
               </span>
@@ -1692,7 +1692,7 @@
             <span v-if="isEditing || !showActualColumn" class="text-right">
               Enveloppe
               <span
-                class="block text-[10px] font-normal normal-case tracking-normal text-gray-500 dark:text-gray-400"
+                class="block text-xs font-normal normal-case tracking-normal text-gray-500 dark:text-gray-400"
               >
                 /mois
               </span>
@@ -1700,7 +1700,7 @@
             <span v-if="showActualColumn" class="text-right">
               {{ selectedMonth ? 'Réel' : 'Réel à date' }}
               <span
-                class="block text-[10px] font-normal normal-case tracking-normal text-gray-500 dark:text-gray-400"
+                class="block text-xs font-normal normal-case tracking-normal text-gray-500 dark:text-gray-400"
               >
                 {{ actualPeriodLabel }}
               </span>
@@ -1709,7 +1709,7 @@
               Mois du plan
               <span
                 data-testid="budget-months-header"
-                class="block whitespace-nowrap text-[10px] font-normal normal-case tracking-normal text-gray-500 dark:text-gray-400"
+                class="block whitespace-nowrap text-xs font-normal normal-case tracking-normal text-gray-500 dark:text-gray-400"
               >
                 {{ planMonthsSpan }} ·
                 <span

@@ -100,7 +100,7 @@
         <span
           v-if="statusBadge"
           :data-testid="`plan-status-${currentPlanStatus}`"
-          class="px-2 py-0.5 text-[11px] font-medium rounded-full"
+          class="px-2 py-0.5 text-xs font-medium rounded-full"
           :class="statusBadge.class"
         >
           {{ statusBadge.label }}

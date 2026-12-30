@@ -432,7 +432,7 @@
             v-if="rowStatus === 'over'"
             :data-testid="`budget-status-${category.categoryName}`"
             data-tone="over"
-            class="sm:ml-1 px-1.5 py-0.5 text-[10px] font-semibold rounded shrink-0"
+            class="sm:ml-1 px-1.5 py-0.5 text-xs font-semibold rounded shrink-0"
             :class="STATE_BADGE_CLASSES.over"
             title="Dépassement par rapport au budget"
           >
@@ -442,7 +442,7 @@
             v-else-if="rowStatus === 'covered' && editing"
             :data-testid="`budget-status-${category.categoryName}`"
             data-tone="neutral"
-            class="sm:ml-1 px-1.5 py-0.5 text-[10px] font-semibold rounded shrink-0"
+            class="sm:ml-1 px-1.5 py-0.5 text-xs font-semibold rounded shrink-0"
             :class="STATE_BADGE_CLASSES.neutral"
             title="Le budget couvre la moyenne historique"
           >
@@ -463,7 +463,7 @@
         "
       >
         <span
-          class="block text-[10px] uppercase tracking-wide text-gray-500 sm:hidden dark:text-gray-400"
+          class="block text-xs uppercase tracking-wide text-gray-500 sm:hidden dark:text-gray-400"
           >Historique</span
         >
         <span
@@ -493,7 +493,7 @@
           class="col-span-full row-start-2 text-right sm:col-span-1 sm:row-start-auto"
         >
           <span
-            class="block text-[10px] uppercase tracking-wide text-gray-500 sm:hidden dark:text-gray-400"
+            class="block text-xs uppercase tracking-wide text-gray-500 sm:hidden dark:text-gray-400"
             >Enveloppe</span
           >
           <div class="relative inline-block w-full sm:w-auto">
@@ -524,7 +524,7 @@
             <span
               v-if="dirty"
               :data-testid="`budget-was-${category.categoryName}`"
-              class="block text-[10px] text-gray-500 dark:text-gray-400 line-through tabular-nums text-right"
+              class="block text-xs text-gray-500 dark:text-gray-400 line-through tabular-nums text-right"
             >
               {{ formatCurrency(savedBudget) }}
             </span>
@@ -537,7 +537,7 @@
           :class="showHistorical ? 'col-start-2' : 'col-start-1'"
         >
           <span
-            class="block text-[10px] uppercase tracking-wide text-gray-500 sm:hidden dark:text-gray-400"
+            class="block text-xs uppercase tracking-wide text-gray-500 sm:hidden dark:text-gray-400"
             >Réel</span
           >
           <span
@@ -836,7 +836,7 @@
               {{ formatCurrency(sub.amount) }}
               <span
                 v-if="sub.amortizedAmount > 0.005"
-                class="block text-[10px] font-normal text-gray-500 dark:text-gray-400"
+                class="block text-xs font-normal text-gray-500 dark:text-gray-400"
               >
                 dont {{ formatCurrency(sub.amortizedAmount) }} lissés
               </span>

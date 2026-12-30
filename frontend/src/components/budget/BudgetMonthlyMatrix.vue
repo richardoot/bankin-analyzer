@@ -254,7 +254,7 @@
               </RouterLink>
               <span
                 v-if="amortizedAt(row, index)"
-                class="block text-[10px] font-normal text-teal-700 dark:text-teal-400"
+                class="block text-xs font-normal text-teal-700 dark:text-teal-400"
                 :data-testid="`matrix-amortized-${row.categoryName}-${month.ym}`"
               >
                 dont {{ formatCurrency(amortizedAt(row, index)) }} lissés

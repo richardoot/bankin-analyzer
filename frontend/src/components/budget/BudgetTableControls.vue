@@ -159,7 +159,7 @@
         Vider toutes les enveloppes
       </BaseButton>
       <p
-        class="col-span-2 text-[11px] text-gray-500 sm:basis-full dark:text-gray-400"
+        class="col-span-2 text-xs text-gray-500 sm:basis-full dark:text-gray-400"
       >
         Les moyennes et les ±5 % portent sur les catégories affichées ; « Vider
         » met à zéro toutes les enveloppes du plan, y compris celles absentes du
