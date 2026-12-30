@@ -3,7 +3,7 @@
 <!-- impeccable:product-schema 1 -->
 
 <!-- Rédigé le 2026-12-30 depuis le repo (agent-os/product/, DESIGN.md, code), sans
-     entretien. Les lignes marquées « (déduit) » restent à confirmer par Richard. -->
+     entretien, puis validé par Richard le même jour. -->
 
 ## Platform
 
@@ -14,13 +14,13 @@ web
 - Des particuliers qui agrègent leurs comptes (export CSV Bankin, ou synchronisation
   bancaire Enable Banking) et veulent comprendre leurs dépenses.
 - Usage au quotidien, sur téléphone comme sur ordinateur : vérifier et classer ses
-  dernières opérations, lire le mois en cours, suivre son budget. (déduit)
+  dernières opérations, lire le mois en cours, suivre son budget.
 
 ## Product Purpose
 
 Comprendre ses habitudes de dépense sans tableur : importer ou synchroniser ses
 opérations, les classer, lire le mois, tenir un budget et suivre ce que des proches
-doivent rembourser. Réussi quand la réponse se lit d'un coup d'œil, au calme. (déduit)
+doivent rembourser. Réussi quand la réponse se lit d'un coup d'œil, au calme.
 
 ## Positioning
 
@@ -68,7 +68,6 @@ doivent rembourser. Réussi quand la réponse se lit d'un coup d'œil, au calme.
 2. Le texte dit l'état ; la couleur le double.
 3. Une hausse n'est pas une faute, une baisse n'est pas une victoire.
 4. Corriger une opération se fait sur place, sans perdre sa position dans la liste.
-   (déduit)
 5. Une erreur garde les données déjà là et propose de réessayer.
 
 ## Accessibility & Inclusion
