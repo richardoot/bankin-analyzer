@@ -164,6 +164,19 @@ describe('SingleSettlementModal', () => {
     expect(confirmButton(wrapper).attributes('disabled')).toBeDefined()
   })
 
+  it('asks before dropping a chosen receipt', async () => {
+    const wrapper = await mountModal()
+    await pickFirstTransaction(wrapper)
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+
+    expect(wrapper.emitted('close')).toBeUndefined()
+    expect(wrapper.find('[data-testid="modal-dirty-guard"]').exists()).toBe(
+      true
+    )
+  })
+
   it('ranks a receipt matching the line amount exactly', async () => {
     const wrapper = await mountModal({
       income: [

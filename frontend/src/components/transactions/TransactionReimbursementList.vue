@@ -1,6 +1,7 @@
 <script setup lang="ts">
   import type { ReimbursementDto } from '@/lib/api'
   import { formatCurrency } from '@/lib/formatters'
+  import IconPencil from '@/components/icons/IconPencil.vue'
   import BaseButton from '@/components/ui/BaseButton.vue'
   import BaseIconButton from '@/components/ui/BaseIconButton.vue'
   import IconClose from '@/components/icons/IconClose.vue'
@@ -9,8 +10,9 @@
 
   /**
    * The reimbursements attached to one expense, declared once for both
-   * layouts. `dense` is the mobile fit: initials and amounts only; the
-   * regular fit adds the partial detail and the remaining line.
+   * layouts. An open debt shows what is still owed. `dense` is the mobile
+   * fit: no cross beside « Régler », a debt is deleted from its own form (the
+   * pencil); the regular fit adds what is left to assign.
    */
   const props = withDefaults(
     defineProps<{
@@ -26,6 +28,8 @@
     delete: [id: string]
     /** « Régler » on one open debt: the page opens the single settlement. */
     settle: [reimbursement: ReimbursementDto]
+    /** The pencil: another person, another amount, or no debt at all. */
+    edit: [reimbursement: ReimbursementDto]
   }>()
 
   const remaining = () => props.remainingAmount ?? 0
@@ -42,27 +46,33 @@
       class="flex items-center justify-between"
       :class="dense ? 'py-0.5' : 'py-1 text-sm'"
     >
-      <div class="flex items-center" :class="dense ? 'gap-1.5' : 'gap-2'">
-        <span
-          class="inline-flex items-center justify-center rounded-full font-medium"
-          :class="[
-            dense ? 'h-5 w-5 text-[10px]' : 'h-6 w-6 text-xs',
-            reimb.status === 'COMPLETED'
-              ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
-              : 'bg-debt-100 dark:bg-debt-900/30 text-debt-700 dark:text-debt-300',
-          ]"
-        >
-          {{ reimb.personName.charAt(0).toUpperCase() }}
-        </span>
-        <span
-          class="text-gray-700 dark:text-gray-300"
-          :class="dense ? 'text-xs' : ''"
-        >
-          {{ reimb.personName }}
+      <div
+        class="flex min-w-0 items-center"
+        :class="dense ? 'flex-wrap gap-x-1.5' : 'gap-2'"
+      >
+        <!-- On a phone a long name keeps its line, the amount goes under. -->
+        <span class="flex max-w-full min-w-0 items-center gap-1.5">
+          <span
+            class="inline-flex shrink-0 items-center justify-center rounded-full font-medium"
+            :class="[
+              dense ? 'h-5 w-5 text-[10px]' : 'h-6 w-6 text-xs',
+              reimb.status === 'COMPLETED'
+                ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
+                : 'bg-debt-100 dark:bg-debt-900/30 text-debt-700 dark:text-debt-300',
+            ]"
+          >
+            {{ reimb.personName.charAt(0).toUpperCase() }}
+          </span>
+          <span
+            class="truncate text-gray-700 dark:text-gray-300"
+            :class="dense ? 'text-xs' : ''"
+          >
+            {{ reimb.personName }}
+          </span>
         </span>
         <span v-if="!dense" class="text-gray-500 dark:text-gray-400">:</span>
         <span
-          class="font-medium"
+          class="shrink-0 font-medium"
           :class="[
             dense ? 'text-xs' : '',
             reimb.status === 'COMPLETED'
@@ -70,13 +80,20 @@
               : 'text-debt-700 dark:text-debt-400',
           ]"
         >
-          {{ formatCurrency(reimb.amount) }}
+          {{
+            formatCurrency(
+              reimb.status === 'COMPLETED'
+                ? reimb.amount
+                : reimb.amountRemaining
+            )
+          }}
         </span>
         <span
-          v-if="!dense && reimb.status === 'PARTIAL'"
-          class="text-xs text-green-700 dark:text-green-400"
+          v-if="reimb.status === 'PARTIAL'"
+          class="shrink-0 text-xs text-gray-500 dark:text-gray-400"
+          :class="dense ? 'max-sm:hidden' : ''"
         >
-          (reçu : {{ formatCurrency(reimb.amountReceived) }})
+          restants sur {{ formatCurrency(reimb.amount) }}
         </span>
         <!-- The income that repaid it, when cash came in. -->
         <TransactionsLink
@@ -113,6 +130,16 @@
         </BaseButton>
         <BaseIconButton
           size="sm"
+          class="-my-1"
+          :label="`Modifier le remboursement de ${reimb.personName}`"
+          :data-testid="`reimbursement-edit-${reimb.id}`"
+          @click.stop="emit('edit', reimb)"
+        >
+          <IconPencil />
+        </BaseIconButton>
+        <BaseIconButton
+          v-if="!dense"
+          size="sm"
           variant="danger"
           class="-my-1"
           :label="`Supprimer le remboursement de ${reimb.personName}`"
@@ -126,7 +153,7 @@
       v-if="!dense && remaining() > 0"
       class="text-xs text-gray-500 dark:text-gray-400 mt-1"
     >
-      Restant : {{ formatCurrency(remaining()) }}
+      Reste à assigner : {{ formatCurrency(remaining()) }}
     </div>
   </div>
 </template>

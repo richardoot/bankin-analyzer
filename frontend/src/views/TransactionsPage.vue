@@ -25,9 +25,16 @@
   import TransactionAmortizationModal from '@/components/transactions/TransactionAmortizationModal.vue'
   import TransactionRow from '@/components/transactions/TransactionRow.vue'
   import SettlementDetailModal from '@/components/settlements/SettlementDetailModal.vue'
+  import CancelSettlementDialog from '@/components/settlements/CancelSettlementDialog.vue'
+  import DeleteReimbursementDialog from '@/components/settlements/DeleteReimbursementDialog.vue'
   import SingleSettlementModal from '@/components/settlements/SingleSettlementModal.vue'
   import IncomeSettlementModal from '@/components/settlements/IncomeSettlementModal.vue'
-  import { availableAmountOf, sureMatch } from '@/lib/settlements'
+  import {
+    availableAmountOf,
+    round2,
+    settlementNotice,
+    sureMatch,
+  } from '@/lib/settlements'
   import { mergeSaved, stillMatches } from '@/lib/transactionEdits'
   import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
   import PageShell from '@/components/ui/PageShell.vue'
@@ -55,7 +62,7 @@
   import FilterChips from '@/components/ui/FilterChips.vue'
   import FilterDisclosure from '@/components/ui/FilterDisclosure.vue'
   import type { FilterChip } from '@/components/ui/FilterChips.vue'
-  import { useToast } from '@/composables/useToast'
+  import { useToast, type ToastAction } from '@/composables/useToast'
   import InlineAlert from '@/components/ui/InlineAlert.vue'
   import BaseIconButton from '@/components/ui/BaseIconButton.vue'
   import SegmentedControl, {
@@ -743,7 +750,6 @@
   // Modal state for adding reimbursement
   const showReimbursementModal = ref(false)
   const selectedTransaction = ref<TransactionDto | null>(null)
-  const reimbursementModalRef = ref<{ resetForm: () => void } | null>(null)
 
   // Modal state for viewing a settlement linked to an income transaction
   const showSettlementDetailModal = ref(false)
@@ -751,9 +757,10 @@
   const isLoadingSettlement = ref(false)
 
   async function openSettlementDetail(
-    summary: TransactionSettlementSummaryDto
+    summary: Pick<TransactionSettlementSummaryDto, 'id'>
   ): Promise<void> {
     if (isLoadingSettlement.value) return
+    dismissFilingToast()
     isLoadingSettlement.value = true
     try {
       selectedSettlement.value = await api.getSettlement(summary.id)
@@ -768,6 +775,35 @@
   function closeSettlementDetail(): void {
     showSettlementDetailModal.value = false
     selectedSettlement.value = null
+  }
+
+  // Cancelling a settlement, from its detail (asked first) or from the toast
+  // that has just confirmed it.
+  const settlementToCancel = ref<SettlementDto | null>(null)
+  const isCancellingSettlement = ref(false)
+
+  async function cancelSettlement(id: string): Promise<boolean> {
+    try {
+      await api.deleteSettlement(id)
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Impossible d'annuler le règlement"
+      )
+      return false
+    }
+    say('Règlement annulé, les montants sont de nouveau en attente')
+    await Promise.all([fetchReimbursements(), fetchTransactions()])
+    return true
+  }
+
+  async function confirmCancelSettlement(): Promise<void> {
+    if (!settlementToCancel.value) return
+    isCancellingSettlement.value = true
+    const done = await cancelSettlement(settlementToCancel.value.id)
+    isCancellingSettlement.value = false
+    if (!done) return
+    settlementToCancel.value = null
+    closeSettlementDetail()
   }
 
   // Mobile: expanded reimbursements state
@@ -960,7 +996,7 @@
       (sum, r) => sum + r.amount,
       0
     )
-    return Math.abs(tx.amount) - assigned
+    return round2(Math.abs(tx.amount) - assigned)
   }
 
   // Selection functions
@@ -1224,6 +1260,15 @@
   function dismissFilingToast(): void {
     if (filingToast !== undefined) toast.remove(filingToast)
     filingToast = undefined
+  }
+
+  /**
+   * A confirmation from the reimbursement dialogs, under the same rule: the
+   * next dialog opens without it over its buttons.
+   */
+  function say(message: string, action?: ToastAction): void {
+    dismissFilingToast()
+    filingToast = toast.success(message, action)
   }
 
   /** Says where the line went, and offers to take it back. */
@@ -1857,8 +1902,8 @@
   }
 
   function openReimbursementModal(tx: TransactionDto) {
+    dismissFilingToast()
     selectedTransaction.value = tx
-    reimbursementModalRef.value?.resetForm()
     showReimbursementModal.value = true
   }
 
@@ -1866,6 +1911,59 @@
   function closeReimbursementModal() {
     showReimbursementModal.value = false
     selectedTransaction.value = null
+    editingReimbursement.value = null
+  }
+
+  /** The debt being corrected in that same modal; null when assigning. */
+  const editingReimbursement = ref<ReimbursementDto | null>(null)
+
+  function openReimbursementEdit(reimbursement: ReimbursementDto) {
+    const tx = locate(reimbursement.transactionId)?.current
+    if (!tx) return
+    dismissFilingToast()
+    selectedTransaction.value = tx
+    editingReimbursement.value = reimbursement
+    showReimbursementModal.value = true
+  }
+
+  function handleReimbursementCreated(
+    created: ReimbursementDto,
+    another: boolean
+  ) {
+    const tx = selectedTransaction.value
+    // The answer leaves the expense out, and settling this debt right away
+    // names it: without it the dialog said « Transaction », dated today.
+    const debt: ReimbursementDto = tx
+      ? {
+          ...created,
+          transaction: {
+            id: tx.id,
+            date: tx.date,
+            description: tx.description,
+            amount: tx.amount,
+          },
+        }
+      : created
+    reimbursements.value.push(debt)
+    // Still open for the next person: the modal lists what is assigned.
+    if (another) return
+    closeReimbursementModal()
+    say(`${formatCurrency(debt.amount)} à recevoir de ${debt.personName}`)
+  }
+
+  function handleReimbursementUpdated(updated: ReimbursementDto) {
+    reimbursements.value = reimbursements.value.map(r =>
+      r.id === updated.id ? { ...r, ...updated } : r
+    )
+    closeReimbursementModal()
+    say(
+      `Remboursement modifié : ${formatCurrency(updated.amount)} à recevoir de ${updated.personName}`
+    )
+  }
+
+  function deleteEditedReimbursement(reimbursement: ReimbursementDto) {
+    closeReimbursementModal()
+    handleDeleteReimbursement(reimbursement.id)
   }
 
   // Settle one open debt from the expense's list: the same single-line modal
@@ -1877,6 +1975,7 @@
   const showSettlementModal = ref(false)
 
   function openSettlement(reimbursement: ReimbursementDto) {
+    dismissFilingToast()
     settlingReimbursement.value =
       reimbursements.value.find(r => r.id === reimbursement.id) ?? reimbursement
     showSettlementModal.value = true
@@ -1936,6 +2035,7 @@
   const showIncomeSettlement = ref(false)
 
   function openIncomeSettlement(tx: TransactionDto, withMatch: boolean) {
+    dismissFilingToast()
     const match = withMatch ? settleMatchOf(tx) : null
     incomeSettlement.value = {
       transaction: tx,
@@ -1955,9 +2055,10 @@
   async function handleSettlementCreated(settlement: SettlementDto) {
     showSettlementModal.value = false
     showIncomeSettlement.value = false
-    toast.success(
-      `Règlement de ${settlement.personName} enregistré (${formatCurrency(settlement.amountUsed)})`
-    )
+    say(settlementNotice(settlement, reimbursements.value), {
+      label: 'Annuler',
+      run: () => void cancelSettlement(settlement.id),
+    })
     await Promise.all([fetchReimbursements(), fetchTransactions()])
   }
 
@@ -1974,6 +2075,12 @@
   function cancelDeleteReimbursement() {
     if (isDeletingReimbursement.value) return
     reimbursementToDelete.value = null
+  }
+
+  /** The debt is partly repaid: its settlement comes first. */
+  function viewBlockingSettlement(id: string) {
+    reimbursementToDelete.value = null
+    void openSettlementDetail({ id })
   }
 
   async function confirmDeleteReimbursement() {
@@ -2937,6 +3044,7 @@
               @open-settlement="openSettlementDetail"
               @delete-reimbursement="handleDeleteReimbursement"
               @settle="openSettlement"
+              @edit-reimbursement="openReimbursementEdit"
               @settle-match="openIncomeSettlement(tx, true)"
               @settle-any="openIncomeSettlement(tx, false)"
               @attach-tag="id => handleAttachTag(tx, id)"
@@ -3096,20 +3204,13 @@
       @confirm="saveAmortization"
     />
 
-    <ConfirmDialog
-      :open="reimbursementToDelete !== null"
-      title="Supprimer ce remboursement ?"
+    <DeleteReimbursementDialog
+      :reimbursement="reimbursementToDelete"
       :loading="isDeletingReimbursement"
       @confirm="confirmDeleteReimbursement"
       @cancel="cancelDeleteReimbursement"
-    >
-      Le remboursement attendu de
-      <span class="font-medium text-gray-900 dark:text-gray-100">{{
-        reimbursementToDelete?.personName
-      }}</span>
-      ({{ formatCurrency(reimbursementToDelete?.amount ?? 0) }}) ne sera plus
-      suivi.
-    </ConfirmDialog>
+      @view-settlement="viewBlockingSettlement"
+    />
 
     <ConfirmDialog
       :open="pointingWholeFilter !== null"
@@ -3124,19 +3225,24 @@
     </ConfirmDialog>
 
     <TransactionReimbursementModal
-      ref="reimbursementModalRef"
       :is-open="showReimbursementModal"
       :transaction="selectedTransaction"
       :remaining-amount="
-        selectedTransaction ? getRemainingAmount(selectedTransaction) : 0
+        selectedTransaction
+          ? getRemainingAmount(selectedTransaction) +
+            (editingReimbursement?.amount ?? 0)
+          : 0
+      "
+      :reimbursement="editingReimbursement"
+      :assigned="
+        selectedTransaction
+          ? getReimbursementsForTransaction(selectedTransaction.id)
+          : []
       "
       @close="closeReimbursementModal"
-      @created="
-        r => {
-          reimbursements.push(r)
-          closeReimbursementModal()
-        }
-      "
+      @created="handleReimbursementCreated"
+      @updated="handleReimbursementUpdated"
+      @delete="deleteEditedReimbursement"
     />
 
     <!-- Bulk Category Change Modal -->
@@ -3170,7 +3276,6 @@
       @select="handleCategorySubcategorySelect"
     />
 
-    <!-- Settlement detail (read-only) for income transactions -->
     <SingleSettlementModal
       :is-open="showSettlementModal"
       :reimbursement="settlingReimbursement"
@@ -3190,8 +3295,15 @@
     <SettlementDetailModal
       :is-open="showSettlementDetailModal"
       :settlement="selectedSettlement"
-      hide-delete
       @close="closeSettlementDetail"
+      @delete="settlementToCancel = selectedSettlement"
+    />
+
+    <CancelSettlementDialog
+      :settlement="settlementToCancel"
+      :loading="isCancellingSettlement"
+      @confirm="confirmCancelSettlement"
+      @cancel="settlementToCancel = null"
     />
   </PageShell>
 </template>

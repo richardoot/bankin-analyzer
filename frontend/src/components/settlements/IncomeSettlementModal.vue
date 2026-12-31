@@ -809,7 +809,7 @@
               >
                 <BaseCheckbox
                   :model-value="stateOf(line.reimbursementId).forceComplete"
-                  :label="`Solder malgré ${formatCurrency(
+                  :label="`Solder cette ligne malgré l'écart de ${formatCurrency(
                     round2(
                       line.amountDue - stateOf(line.reimbursementId).amount
                     )

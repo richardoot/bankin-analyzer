@@ -108,6 +108,13 @@
     emit('close')
   }
 
+  const modalRef = ref<InstanceType<typeof BaseModal> | null>(null)
+
+  /** « Annuler » closes the way the cross does — through the draft guard. */
+  function requestClose(): void {
+    modalRef.value?.requestClose()
+  }
+
   async function handleConfirm(): Promise<void> {
     if (
       !props.reimbursement ||
@@ -153,11 +160,13 @@
 
 <template>
   <BaseModal
+    ref="modalRef"
     :open="isOpen && reimbursement !== null && line !== null"
     title="Régler ce remboursement"
     :subtitle="`${reimbursement?.personName ?? ''} · retrouvez la transaction reçue qui le solde`"
     max-width="xl"
     :closable="!isSubmitting"
+    :dirty="selectedTransaction !== null"
     @close="handleClose"
   >
     <template v-if="reimbursement && line">
@@ -255,18 +264,20 @@
             Montant à imputer
           </span>
           <div class="flex shrink-0 items-center gap-1">
-            <BaseField
-              amount
-              lazy
-              size="sm"
-              label-hidden
-              label="Montant à imputer"
-              :model-value="amount"
-              class="w-24 sm:w-28 [&_input]:text-right"
-              @update:model-value="
-                value => onAmountCommit(value as number | null)
-              "
-            />
+            <div class="w-24 sm:w-28">
+              <BaseField
+                amount
+                lazy
+                size="sm"
+                label-hidden
+                label="Montant à imputer"
+                :model-value="amount"
+                class="text-right"
+                @update:model-value="
+                  value => onAmountCommit(value as number | null)
+                "
+              />
+            </div>
             <span class="text-gray-500 dark:text-gray-400">&euro;</span>
           </div>
         </div>
@@ -286,7 +297,7 @@
       <BaseButton
         variant="secondary"
         :disabled="isSubmitting"
-        @click="handleClose"
+        @click="requestClose"
       >
         Annuler
       </BaseButton>

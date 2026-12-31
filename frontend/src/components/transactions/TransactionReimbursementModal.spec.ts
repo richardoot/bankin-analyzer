@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import TransactionReimbursementModal from './TransactionReimbursementModal.vue'
 import { api } from '@/lib/api'
-import type { TransactionDto, PersonDto } from '@/lib/api'
+import type { TransactionDto, PersonDto, ReimbursementDto } from '@/lib/api'
 import { usePersonsStore } from '@/stores/persons'
 
 const mockToastError = vi.hoisted(() => vi.fn())
@@ -13,6 +13,7 @@ vi.mock('@/composables/useToast', () => ({
 vi.mock('@/lib/api', () => ({
   api: {
     createReimbursement: vi.fn(),
+    updateReimbursement: vi.fn(),
     createPerson: vi.fn(),
     getPersons: vi.fn(),
   },
@@ -287,6 +288,114 @@ describe('TransactionReimbursementModal', () => {
         '[data-testid="reimbursement-new-person-name"] input, input[data-testid="reimbursement-new-person-name"]'
       ).element as HTMLInputElement
       expect(input.value).toBe('')
+    })
+  })
+
+  const debtOf = (overrides: Partial<ReimbursementDto> = {}) =>
+    ({
+      id: 'r-1',
+      transactionId: 'tx-1',
+      personId: 'person-1',
+      personName: 'Alice',
+      amount: 20,
+      amountReceived: 0,
+      amountRemaining: 20,
+      status: 'PENDING',
+      note: 'part',
+      settlementIds: [],
+      incomeTransactionIds: [],
+      ...overrides,
+    }) as ReimbursementDto
+
+  type Vm = {
+    form: { personId: string; amount: number | null; note: string }
+  }
+
+  describe('a bill shared between several people', () => {
+    it('stays open for the next person, with the same share', async () => {
+      vi.mocked(api.createReimbursement).mockResolvedValue(debtOf())
+      const wrapper = mountModal()
+      const vm = wrapper.vm as unknown as Vm
+      vm.form.personId = 'person-1'
+      vm.form.amount = 20
+      await wrapper.vm.$nextTick()
+      await wrapper
+        .get('[data-testid="reimbursement-create-another"]')
+        .trigger('click')
+      await flushPromises()
+
+      expect(wrapper.emitted('created')).toEqual([[debtOf(), true]])
+      expect(vm.form).toMatchObject({ personId: '', amount: 20 })
+
+      await wrapper.setProps({ remainingAmount: 30, assigned: [debtOf()] })
+      expect(wrapper.get('[data-testid="reimbursement-assigned"]').text()).toBe(
+        'Déjà assigné : Alice 20,00 €'.replace(' €', '\u00a0€')
+      )
+    })
+
+    it('does not offer it when this share takes all that is left', async () => {
+      const wrapper = mountModal()
+      ;(wrapper.vm as unknown as Vm).form.amount = 50
+      await wrapper.vm.$nextTick()
+      expect(
+        wrapper.find('[data-testid="reimbursement-create-another"]').exists()
+      ).toBe(false)
+    })
+  })
+
+  describe('correcting a debt', () => {
+    const mountEdit = async (debt: ReimbursementDto) => {
+      const wrapper = mountModal()
+      await wrapper.setProps({ isOpen: false })
+      await wrapper.setProps({ isOpen: true, reimbursement: debt })
+      return wrapper
+    }
+    const submit = '[data-testid="reimbursement-submit"]'
+
+    it('opens on the debt and sends only what changed', async () => {
+      vi.mocked(api.updateReimbursement).mockResolvedValue(
+        debtOf({ amount: 25 })
+      )
+      const wrapper = await mountEdit(debtOf())
+      const vm = wrapper.vm as unknown as Vm
+      expect(wrapper.text()).toContain('Modifier le remboursement')
+      expect(vm.form).toEqual({
+        personId: 'person-1',
+        amount: 20,
+        note: 'part',
+      })
+      expect(wrapper.get(submit).attributes('disabled')).toBeDefined()
+
+      vm.form.amount = 25
+      vm.form.note = ''
+      await wrapper.vm.$nextTick()
+      await wrapper.get(submit).trigger('click')
+      await flushPromises()
+
+      expect(api.updateReimbursement).toHaveBeenCalledWith('r-1', {
+        amount: 25,
+        note: '',
+      })
+      expect(wrapper.emitted('updated')).toEqual([[debtOf({ amount: 25 })]])
+    })
+
+    it('locks the person and floors the amount once a part is settled', async () => {
+      const wrapper = await mountEdit(debtOf({ amountReceived: 12 }))
+      expect(wrapper.get('select').attributes('disabled')).toBeDefined()
+      expect(
+        wrapper.find('[data-testid="reimbursement-person-locked"]').exists()
+      ).toBe(true)
+
+      ;(wrapper.vm as unknown as Vm).form.amount = 10
+      await wrapper.vm.$nextTick()
+      expect(wrapper.text()).toContain('ont déjà été réglés')
+      expect(wrapper.get(submit).attributes('disabled')).toBeDefined()
+    })
+
+    it('hands the deletion over to the page', async () => {
+      const wrapper = await mountEdit(debtOf())
+      await wrapper.get('[data-testid="reimbursement-delete"]').trigger('click')
+      expect(wrapper.emitted('delete')).toEqual([[debtOf()]])
     })
   })
 })

@@ -6,17 +6,14 @@
   import IconTrash from '@/components/icons/IconTrash.vue'
   import type { SettlementDto } from '@/lib/api'
   import { formatCurrency, formatDate, formatDateTime } from '@/lib/formatters'
+  import { round2 } from '@/lib/settlements'
   import TransactionsLink from '@/components/ui/TransactionsLink.vue'
   import { transactionsLink } from '@/lib/transactionsLink'
 
-  const props = withDefaults(
-    defineProps<{
-      isOpen: boolean
-      settlement: SettlementDto | null
-      hideDelete?: boolean
-    }>(),
-    { hideDelete: false }
-  )
+  const props = defineProps<{
+    isOpen: boolean
+    settlement: SettlementDto | null
+  }>()
 
   const emit = defineEmits<{
     close: []
@@ -30,6 +27,13 @@
       0
     )
   })
+
+  /** What was let go to close a debt: credited, but never received. */
+  const forgiven = computed(() =>
+    props.settlement
+      ? round2(totalSettled.value - props.settlement.amountUsed)
+      : 0
+  )
 </script>
 
 <template>
@@ -198,6 +202,13 @@
             {{ formatCurrency(totalSettled) }}
           </span>
         </div>
+        <p
+          v-if="forgiven > 0"
+          class="mt-1 text-right text-xs text-gray-500 dark:text-gray-400"
+          data-testid="settlement-forgiven"
+        >
+          dont {{ formatCurrency(forgiven) }} d'écart soldé sans versement
+        </p>
       </div>
 
       <!-- Note -->
@@ -212,7 +223,7 @@
       </div>
     </template>
 
-    <template v-if="!hideDelete" #footer-start>
+    <template #footer-start>
       <BaseButton variant="danger-outline" @click="emit('delete')">
         <IconTrash class="h-4 w-4" />
         Annuler ce règlement

@@ -366,7 +366,11 @@
 
   function resetModal(): void {
     currentStep.value = 1
-    selectedIds.value = new Set()
+    // One debt: nothing to choose, it is ticked already.
+    const [only, ...others] = lines.value
+    const ids = only && others.length === 0 ? [only.reimbursementId] : []
+    selectedIds.value = new Set(ids)
+    initialCount.value = ids.length
     selectedTransaction.value = null
     allocations.value = {}
     expandedCategories.value = new Set(groups.value.map(group => group.key))
@@ -390,9 +394,14 @@
     expandedCategories.value = new Set(groups.value.map(group => group.key))
   }
 
+  /** How many debts were ticked on opening, to tell a draft from a glance. */
+  const initialCount = ref(0)
+
   /** A started settlement is a draft: the shell asks before dropping it. */
   const isDirty = computed(
-    () => selectedIds.value.size > 0 || selectedTransaction.value !== null
+    () =>
+      selectedIds.value.size !== initialCount.value ||
+      selectedTransaction.value !== null
   )
 
   const modalRef = ref<InstanceType<typeof BaseModal> | null>(null)
@@ -696,7 +705,7 @@
           <SectionLabel as="h3">Répartition</SectionLabel>
           <div class="flex items-center gap-1">
             <BaseButton variant="ghost" size="sm" @click="allocateEverything">
-              Tout affecter
+              Tout imputer
             </BaseButton>
             <BaseButton variant="ghost" size="sm" @click="clearAmounts">
               Tout remettre à zéro
@@ -739,19 +748,23 @@
                 </p>
               </div>
               <div class="flex shrink-0 items-center gap-1">
-                <BaseField
-                  amount
-                  lazy
-                  size="sm"
-                  label-hidden
-                  :label="`Montant affecté à ${group.categoryName}`"
-                  :model-value="group.allocated"
-                  class="w-20 sm:w-24 [&_input]:text-right"
-                  @update:model-value="
-                    value =>
-                      onCategoryAmountCommit(group, value as number | null)
-                  "
-                />
+                <!-- BaseField hands its class to the input, which is
+                     full-width: the width goes on a wrapper. -->
+                <div class="w-20 sm:w-24">
+                  <BaseField
+                    amount
+                    lazy
+                    size="sm"
+                    label-hidden
+                    :label="`Montant imputé à ${group.categoryName}`"
+                    :model-value="group.allocated"
+                    class="text-right"
+                    @update:model-value="
+                      value =>
+                        onCategoryAmountCommit(group, value as number | null)
+                    "
+                  />
+                </div>
                 <span class="text-gray-500 dark:text-gray-400">&euro;</span>
               </div>
             </div>
@@ -782,22 +795,24 @@
                     </p>
                   </div>
                   <div class="flex shrink-0 items-center gap-1">
-                    <BaseField
-                      amount
-                      lazy
-                      size="sm"
-                      label-hidden
-                      :label="`Montant affecté à ${line.description}`"
-                      :model-value="stateOf(line.reimbursementId).amount"
-                      class="w-20 sm:w-24 [&_input]:text-right"
-                      @update:model-value="
-                        value =>
-                          onAmountCommit(
-                            line.reimbursementId,
-                            value as number | null
-                          )
-                      "
-                    />
+                    <div class="w-20 sm:w-24">
+                      <BaseField
+                        amount
+                        lazy
+                        size="sm"
+                        label-hidden
+                        :label="`Montant imputé à ${line.description}`"
+                        :model-value="stateOf(line.reimbursementId).amount"
+                        class="text-right"
+                        @update:model-value="
+                          value =>
+                            onAmountCommit(
+                              line.reimbursementId,
+                              value as number | null
+                            )
+                        "
+                      />
+                    </div>
                     <span class="text-gray-500 dark:text-gray-400">&euro;</span>
                   </div>
                 </div>
@@ -868,7 +883,7 @@
         class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"
       >
         <span class="text-gray-700 dark:text-gray-300">
-          Affecté {{ formatCurrency(allocatedTotal) }}
+          Imputé {{ formatCurrency(allocatedTotal) }}
         </span>
         <span
           class="font-semibold"
@@ -887,7 +902,7 @@
             {{ formatCurrency(remainingToAllocate) }} resteront disponibles sur
             cette transaction
           </template>
-          <template v-else>Tout est affecté</template>
+          <template v-else>Tout est imputé</template>
         </span>
       </p>
     </template>
