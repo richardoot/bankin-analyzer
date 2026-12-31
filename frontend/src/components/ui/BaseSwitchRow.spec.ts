@@ -30,6 +30,9 @@ describe('BaseSwitchRow', () => {
     const busy = mount(BaseSwitchRow, {
       props: { checked: false, label: 'x', loading: true },
     })
-    expect(busy.find('[role="switch"]').attributes('disabled')).toBeDefined()
+    const busySwitch = busy.find('[role="switch"]')
+    expect(busySwitch.attributes('aria-disabled')).toBe('true')
+    await busySwitch.trigger('click')
+    expect(busy.emitted('change')).toBeUndefined()
   })
 })

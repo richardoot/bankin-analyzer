@@ -38,4 +38,22 @@ describe('ToggleSwitch', () => {
     await wrapper.get('button').trigger('click')
     expect(wrapper.emitted('change')).toBeUndefined()
   })
+
+  it('keeps the focus while loading, and says it is busy', async () => {
+    const wrapper = mount(ToggleSwitch, {
+      props: { checked: false, label: 'toggle' },
+      attachTo: document.body,
+    })
+    const button = wrapper.get('button')
+    button.element.focus()
+    await wrapper.setProps({ loading: true })
+
+    // A disabled button loses the focus: the keyboard would restart from
+    // the top of the page after every save.
+    expect(button.attributes('disabled')).toBeUndefined()
+    expect(button.attributes('aria-disabled')).toBe('true')
+    expect(button.attributes('aria-busy')).toBe('true')
+    expect(document.activeElement).toBe(button.element)
+    wrapper.unmount()
+  })
 })

@@ -51,6 +51,15 @@ async function mountNavbar(path = '/') {
   return wrapper
 }
 
+describe('Navbar theme button', () => {
+  it('says which theme it leads to', async () => {
+    const wrapper = await mountNavbar()
+    expect(wrapper.find('[aria-label="Passer au thème sombre"]').exists()).toBe(
+      true
+    )
+  })
+})
+
 describe('Navbar logo', () => {
   beforeEach(() => {
     authState.isAuthenticated = false
@@ -166,7 +175,7 @@ describe('Navbar mobile menu', () => {
       'Mon profil',
       'Réglages',
     ])
-    expect(sheet.text()).toContain('Déconnexion')
+    expect(sheet.text()).toContain('Se déconnecter')
     expect(sheet.classes()).toContain('bottom-[var(--tab-bar-space)]')
     wrapper.unmount()
   })

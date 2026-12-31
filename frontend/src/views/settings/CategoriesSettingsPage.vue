@@ -12,7 +12,7 @@
    * powers until the assistant has emptied it, and that is where the page
    * sends it.
    */
-  import { computed, onMounted, ref } from 'vue'
+  import { computed, nextTick, onMounted, ref } from 'vue'
   import type { Ref } from 'vue'
   import { api } from '@/lib/api'
   import type {
@@ -23,7 +23,9 @@
   } from '@/lib/api'
   import {
     KIND_LABELS,
+    NATURE_DEFINITIONS,
     NATURE_LABELS,
+    RHYTHM_DEFINITIONS,
     RHYTHM_LABELS,
     isCatalogCategory,
     isLegacyCategory,
@@ -31,6 +33,7 @@
     normalizeForSearch,
   } from '@/lib/categories'
   import type { CategoryKind } from '@/lib/categories'
+  import { transactionsLink } from '@/lib/transactionsLink'
   import { useToast } from '@/composables/useToast'
   import CategoryIcon from '@/components/CategoryIcon.vue'
   import CategoryAttributeBadges from '@/components/settings/CategoryAttributeBadges.vue'
@@ -45,8 +48,10 @@
   import BaseIconButton from '@/components/ui/BaseIconButton.vue'
   import IconClose from '@/components/icons/IconClose.vue'
   import IconChevronRight from '@/components/icons/IconChevronRight.vue'
+  import IconSearch from '@/components/icons/IconSearch.vue'
   import BaseField from '@/components/ui/BaseField.vue'
   import SectionLabel from '@/components/ui/SectionLabel.vue'
+  import TransactionsLink from '@/components/ui/TransactionsLink.vue'
 
   const toast = useToast()
 
@@ -54,6 +59,14 @@
   const subcategories = ref<SubcategoryDto[]>([])
   const isLoadingCategories = ref(false)
   const categoriesLoadFailed = ref(false)
+  /** Said on the page: an empty panel would claim there is nothing to see. */
+  const subcategoriesLoadFailed = ref(false)
+  const isLoadingSubcategories = ref(false)
+
+  /** « 1 transaction », « 18 transactions ». */
+  function count(n: number, one: string, many: string): string {
+    return `${n} ${n > 1 ? many : one}`
+  }
 
   onMounted(async () => {
     await Promise.all([loadCategories(), loadSubcategories()])
@@ -78,9 +91,14 @@
 
   async function loadSubcategories(): Promise<void> {
     try {
+      isLoadingSubcategories.value = true
       subcategories.value = await api.getSubcategories()
+      subcategoriesLoadFailed.value = false
     } catch (err) {
       console.error('Failed to load subcategories:', err)
+      subcategoriesLoadFailed.value = true
+    } finally {
+      isLoadingSubcategories.value = false
     }
   }
 
@@ -105,14 +123,23 @@
   type CategoryStateFilter = 'all' | 'legacy'
   const categorySearch = ref('')
   const categoryStateFilter = ref<CategoryStateFilter>('all')
-  const categoryStateOptions = computed<SegmentedOption<CategoryStateFilter>[]>(
-    () => [
-      { value: 'all', label: 'Toutes' },
-      ...(hasLegacy.value
-        ? [{ value: 'legacy' as const, label: 'À migrer' }]
-        : []),
-    ]
-  )
+  /** Offered only while something is left to migrate: one choice is none. */
+  const categoryStateOptions: SegmentedOption<CategoryStateFilter>[] = [
+    { value: 'all', label: 'Toutes' },
+    { value: 'legacy', label: 'À migrer' },
+  ]
+
+  /**
+   * The subcategories a search found under a category whose own name does not
+   * match: the closed row names them, or it would look like a wrong answer.
+   */
+  function matchedSubcategories(category: CategoryDto): SubcategoryDto[] {
+    const term = normalizeForSearch(categorySearch.value)
+    if (!term || normalizeForSearch(category.name).includes(term)) return []
+    return subcategoriesFor(category.id).filter(sub =>
+      normalizeForSearch(sub.name).includes(term)
+    )
+  }
 
   /** A category matches when its name does, or one of its subcategories'. */
   function matchesFilters(category: CategoryDto): boolean {
@@ -124,7 +151,8 @@
       )
       if (!inName && !inSubcategories) return false
     }
-    if (categoryStateFilter.value === 'legacy')
+    // The filter goes with the last legacy category: it must not outlive it.
+    if (hasLegacy.value && categoryStateFilter.value === 'legacy')
       return isLegacyCategory(category)
     return true
   }
@@ -211,7 +239,15 @@
     return typeof sub.catalogKey === 'string' && sub.catalogKey !== ''
   }
 
-  /** Transfers are flat: nothing is filed under one but the category itself. */
+  function ownSubcategoriesFor(categoryId: string): SubcategoryDto[] {
+    return subcategoriesFor(categoryId).filter(sub => !isLockedSubcategory(sub))
+  }
+
+  function catalogSubcategoriesFor(categoryId: string): SubcategoryDto[] {
+    return subcategoriesFor(categoryId).filter(isLockedSubcategory)
+  }
+
+  /** Nothing is added under a transfer, whatever the catalogue put there. */
   function acceptsSubcategories(category: CategoryDto): boolean {
     return kindOf(category) !== 'TRANSFER'
   }
@@ -219,7 +255,23 @@
   const newSubcategoryNames = ref<Record<string, string>>({})
   const newSubcategoryNature = ref<Record<string, CategoryNature>>({})
   const newSubcategoryRhythm = ref<Record<string, CategoryRhythm>>({})
+  const newSubcategoryErrors = ref<Record<string, string | undefined>>({})
   const creatingSubcategory = ref<Set<string>>(new Set())
+
+  function onNewSubcategoryName(categoryId: string, value: string): void {
+    newSubcategoryNames.value[categoryId] = value
+    newSubcategoryErrors.value[categoryId] = undefined
+  }
+
+  /**
+   * The server tells « padel » from « Padel » and would file under both.
+   * Accents do count: « Marche » is not « Marché ».
+   */
+  function sameName(a: string, b: string): boolean {
+    const key = (value: string) =>
+      value.normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('fr')
+    return key(a) === key(b)
+  }
 
   /** The parent's defaults, shown as the initial choice so the user sees them. */
   function natureDraftFor(category: CategoryDto): CategoryNature | '' {
@@ -234,9 +286,27 @@
     )
   }
 
+  /** What the chosen word means, under the field that chooses it. */
+  function natureHintFor(category: CategoryDto): string | undefined {
+    const nature = natureDraftFor(category)
+    return nature ? NATURE_DEFINITIONS[nature] : undefined
+  }
+
+  function rhythmHintFor(category: CategoryDto): string | undefined {
+    const rhythm = rhythmDraftFor(category)
+    return rhythm ? RHYTHM_DEFINITIONS[rhythm] : undefined
+  }
+
   async function addSubcategory(category: CategoryDto): Promise<void> {
     const name = newSubcategoryNames.value[category.id]?.trim() ?? ''
     if (name.length === 0 || creatingSubcategory.value.has(category.id)) return
+
+    const twin = subcategoriesFor(category.id).find(s => sameName(s.name, name))
+    if (twin) {
+      newSubcategoryErrors.value[category.id] =
+        `« ${twin.name} » existe déjà dans ${category.name}.`
+      return
+    }
 
     const nature = natureDraftFor(category)
     const rhythm = rhythmDraftFor(category)
@@ -256,9 +326,14 @@
         toast.success(`Sous-catégorie « ${created.name} » ajoutée`)
       }
       newSubcategoryNames.value[category.id] = ''
+      // Back to the parent's defaults: the attributes picked for one
+      // subcategory must not slip, unseen, into the next.
+      delete newSubcategoryNature.value[category.id]
+      delete newSubcategoryRhythm.value[category.id]
     } catch (err) {
       console.error('Failed to create subcategory:', err)
-      toast.error('Erreur lors de la création de la sous-catégorie')
+      newSubcategoryErrors.value[category.id] =
+        "La sous-catégorie n'a pas pu être ajoutée. Réessayez."
     } finally {
       markSaving(creatingSubcategory, category.id, false)
     }
@@ -268,9 +343,38 @@
   // category's "Autre", and the dialog says so before asking.
   const subcategoryPendingDeletion = ref<SubcategoryDto | null>(null)
   const isDeletingSubcategory = ref(false)
+  /** How many rows will move; null until known, and if it cannot be. */
+  const pendingDeletionCount = ref<number | null>(null)
 
-  function askDeleteSubcategory(sub: SubcategoryDto): void {
+  const pendingDeletionCategory = computed(() =>
+    categories.value.find(
+      c => c.id === subcategoryPendingDeletion.value?.categoryId
+    )
+  )
+  /** A legacy category has no « Autre » to fall back to. */
+  const pendingDeletionFallback = computed(() =>
+    subcategoriesFor(subcategoryPendingDeletion.value?.categoryId ?? '').some(
+      s => s.catalogKey?.endsWith('.other')
+    )
+      ? 'dans « Autre »'
+      : 'à la catégorie seule'
+  )
+
+  async function askDeleteSubcategory(sub: SubcategoryDto): Promise<void> {
     subcategoryPendingDeletion.value = sub
+    pendingDeletionCount.value = null
+    try {
+      const page = await api.getTransactions({
+        categoryId: sub.categoryId,
+        subcategoryId: sub.id,
+        limit: 1,
+      })
+      if (subcategoryPendingDeletion.value?.id === sub.id)
+        pendingDeletionCount.value = page.meta.total
+    } catch (err) {
+      // The dialog then says the rule without the figure.
+      console.error('Failed to count the transactions to refile:', err)
+    }
   }
 
   async function confirmDeleteSubcategory(): Promise<void> {
@@ -282,13 +386,21 @@
       subcategories.value = subcategories.value.filter(s => s.id !== sub.id)
       subcategoryPendingDeletion.value = null
       const where = result.fallbackSubcategoryName
-        ? `reclassée(s) dans « ${result.fallbackSubcategoryName} »`
-        : 'reclassée(s) à la catégorie seule'
+        ? `dans « ${result.fallbackSubcategoryName} »`
+        : 'à la catégorie seule'
+      const moved = count(
+        result.refiledTransactions,
+        'transaction reclassée',
+        'transactions reclassées'
+      )
       toast.success(
         result.refiledTransactions > 0
-          ? `« ${sub.name} » supprimée — ${result.refiledTransactions} transaction(s) ${where}`
+          ? `« ${sub.name} » supprimée — ${moved} ${where}`
           : `« ${sub.name} » supprimée`
       )
+      // Its button left with it: the keyboard goes on from the category.
+      await nextTick()
+      document.getElementById(`category-toggle-${sub.categoryId}`)?.focus()
     } catch (err) {
       toast.error(
         err instanceof Error ? err.message : 'Erreur lors de la suppression'
@@ -324,6 +436,15 @@
   async function submitRename(category: CategoryDto): Promise<void> {
     const draft = renameDrafts.value[category.id]?.trim() ?? ''
     if (draft.length === 0 || draft === category.name) return
+    // The server refuses it too, but says so in English.
+    const taken = categories.value.some(
+      c => c.id !== category.id && c.type === category.type && c.name === draft
+    )
+    if (taken) {
+      renameErrors.value[category.id] =
+        `Une catégorie « ${draft} » existe déjà. Choisissez un autre nom.`
+      return
+    }
 
     renameSaving.value[category.id] = true
     renameErrors.value[category.id] = null
@@ -358,8 +479,8 @@
     try {
       isGeneratingIcons.value = true
       const result = await api.generateCategoryIcons()
-      toast.success(`${result.updated} icône(s) générée(s)`)
-      await Promise.all([loadCategories(), loadSubcategories()])
+      toast.success(count(result.updated, 'icône générée', 'icônes générées'))
+      await reloadAll()
     } catch (err) {
       console.error('Failed to generate icons:', err)
       toast.error('Erreur lors de la génération des icônes')
@@ -396,7 +517,7 @@
 
     toast.success(
       uncategorizedTransactions > 0
-        ? `« ${category.name} » supprimée — ${uncategorizedTransactions} transaction(s) sans catégorie`
+        ? `« ${category.name} » supprimée — ${count(uncategorizedTransactions, 'transaction', 'transactions')} sans catégorie`
         : `« ${category.name} » supprimée`
     )
   }
@@ -408,28 +529,23 @@
 
     <SettingsCard
       title="Catégories"
-      description="Le catalogue impose les catégories ; à l'intérieur, vos sous-catégories restent les vôtres. Choisissez où chaque catégorie apparaît."
+      description="Les catégories sont fixes. Dans chacune, vous pouvez ajouter vos propres sous-catégories."
     >
-      <template #action>
+      <!-- Gone once everything has its icon: nothing is left to ask for. -->
+      <template v-if="missingIconCount > 0 || isGeneratingIcons" #action>
         <BaseButton
           variant="tinted"
           class="w-full sm:w-auto"
-          :disabled="missingIconCount === 0"
           :loading="isGeneratingIcons"
-          :title="
-            missingIconCount === 0
-              ? 'Tout a une icône'
-              : `${missingIconCount} sans icône`
-          "
           data-testid="generate-icons"
           @click="generateIcons"
         >
-          <span>✨</span>
+          <span aria-hidden="true">✨</span>
           <span>
             {{
               isGeneratingIcons
                 ? 'Génération…'
-                : `Générer les icônes (${missingIconCount})`
+                : `Générer les icônes manquantes (${missingIconCount})`
             }}
           </span>
         </BaseButton>
@@ -459,40 +575,36 @@
           class="flex flex-col gap-3 sm:flex-row sm:items-center"
         >
           <div class="relative flex-1">
-            <svg
+            <IconSearch
               class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500 dark:text-gray-400"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-              />
-            </svg>
+            />
             <BaseField
               v-model="categorySearch"
               type="text"
               size="sm"
-              placeholder="Rechercher une catégorie ou une sous-catégorie…"
-              label="Rechercher une catégorie"
+              placeholder="Catégorie ou sous-catégorie…"
+              label="Rechercher une catégorie ou une sous-catégorie"
               label-hidden
               class="pl-9 pr-9"
             />
-            <BaseIconButton
+            <!-- The span is what is placed: the button is `relative` for its
+                 touch halo, which would win over an `absolute` of its own. -->
+            <span
               v-if="categorySearch"
-              size="sm"
-              label="Effacer la recherche"
-              class="absolute right-1 top-1/2 -translate-y-1/2"
-              @click="categorySearch = ''"
+              class="absolute right-1 top-1/2 flex -translate-y-1/2"
             >
-              <IconClose />
-            </BaseIconButton>
+              <BaseIconButton
+                size="sm"
+                label="Effacer la recherche"
+                @click="categorySearch = ''"
+              >
+                <IconClose />
+              </BaseIconButton>
+            </span>
           </div>
 
           <SegmentedControl
+            v-if="hasLegacy"
             v-model="categoryStateFilter"
             size="sm"
             full-width
@@ -500,6 +612,17 @@
             :options="categoryStateOptions"
           />
         </div>
+
+        <InlineAlert
+          v-if="subcategoriesLoadFailed && totalCategoryCount > 0"
+          data-testid="subcategories-load-error"
+          retry-label="Réessayer"
+          retry-test-id="subcategories-retry"
+          :retrying="isLoadingSubcategories"
+          @retry="loadSubcategories"
+        >
+          Les sous-catégories n'ont pas pu être chargées.
+        </InlineAlert>
 
         <!-- No-match state -->
         <div
@@ -536,70 +659,100 @@
               :key="category.id"
               data-testid="category-row"
             >
-              <div
-                class="px-3 py-2.5 transition-colors hover:bg-gray-50 sm:py-2 dark:hover:bg-slate-800/50"
+              <!-- The whole row opens the panel, not the chevron alone. -->
+              <button
+                :id="`category-toggle-${category.id}`"
+                type="button"
+                class="flex min-h-12 w-full items-center gap-2 px-3 py-2 text-left transition-colors hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 dark:hover:bg-slate-800/50"
+                :aria-expanded="isExpanded(category.id)"
+                :aria-controls="`category-panel-${category.id}`"
+                data-testid="category-toggle"
+                @click="toggleExpanded(category.id)"
               >
-                <div class="flex min-w-0 items-center gap-2">
-                  <BaseIconButton
-                    size="sm"
-                    :aria-expanded="isExpanded(category.id)"
-                    :label="
-                      isExpanded(category.id)
-                        ? `Replier ${category.name}`
-                        : `Déplier ${category.name}`
-                    "
-                    @click="toggleExpanded(category.id)"
-                  >
-                    <IconChevronRight
-                      class="transition-transform"
-                      :class="isExpanded(category.id) ? 'rotate-90' : ''"
-                    />
-                  </BaseIconButton>
-                  <CategoryIcon :icon="category.icon" :name="category.name">
-                    <span class="text-sm text-gray-800 dark:text-gray-200">
-                      {{ category.name }}
-                    </span>
-                  </CategoryIcon>
-                  <span
-                    v-if="isCatalogCategory(category)"
-                    class="shrink-0 text-gray-400 dark:text-gray-500"
-                    title="Catégorie du catalogue : ni renommée, ni supprimée"
-                    data-testid="category-lock"
-                    aria-label="Catégorie du catalogue"
-                  >
-                    <svg
-                      class="h-3.5 w-3.5"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
+                <IconChevronRight
+                  class="h-4 w-4 shrink-0 text-gray-500 transition-transform dark:text-gray-400"
+                  :class="isExpanded(category.id) ? 'rotate-90' : ''"
+                />
+                <span class="min-w-0 flex-1">
+                  <span class="flex items-center gap-2">
+                    <CategoryIcon :icon="category.icon" :name="category.name">
+                      <span class="text-sm text-gray-800 dark:text-gray-200">
+                        {{ category.name }}
+                      </span>
+                    </CategoryIcon>
+                    <span
+                      v-if="isCatalogCategory(category)"
+                      class="shrink-0 text-gray-400 dark:text-gray-500"
+                      title="Catégorie du catalogue : ni renommée, ni supprimée"
+                      data-testid="category-lock"
                     >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
-                      />
-                    </svg>
+                      <span class="sr-only">, catégorie du catalogue</span>
+                      <svg
+                        class="h-3.5 w-3.5"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                      >
+                        <path
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          stroke-width="2"
+                          d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+                        />
+                      </svg>
+                    </span>
+                    <span
+                      v-else
+                      class="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
+                      data-testid="category-legacy"
+                    >
+                      À migrer
+                    </span>
                   </span>
                   <span
-                    v-else
-                    class="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
-                    data-testid="category-legacy"
+                    v-if="matchedSubcategories(category).length > 0"
+                    class="mt-0.5 block text-xs text-gray-500 dark:text-gray-400"
+                    data-testid="matched-subcategories"
                   >
-                    À migrer
+                    Contient
+                    {{
+                      matchedSubcategories(category)
+                        .map(sub => `« ${sub.name} »`)
+                        .join(', ')
+                    }}
                   </span>
-                  <span
-                    v-if="subcategoriesFor(category.id).length > 0"
-                    class="hidden shrink-0 text-[10px] text-gray-400 sm:inline dark:text-gray-500"
-                  >
-                    {{ subcategoriesFor(category.id).length }} sous-cat.
-                  </span>
-                </div>
-              </div>
+                </span>
+                <!-- What the user added is what they come back for: it shows
+                     on the closed row, on a phone too. -->
+                <span
+                  v-if="
+                    isCatalogCategory(category) &&
+                    ownSubcategoriesFor(category.id).length > 0
+                  "
+                  class="shrink-0 text-xs font-medium text-gray-700 dark:text-gray-300"
+                  data-testid="own-count"
+                >
+                  {{ ownSubcategoriesFor(category.id).length }} à vous
+                </span>
+                <span
+                  v-if="subcategoriesFor(category.id).length > 0"
+                  class="hidden shrink-0 text-xs text-gray-500 sm:inline dark:text-gray-400"
+                >
+                  {{
+                    count(
+                      subcategoriesFor(category.id).length,
+                      'sous-catégorie',
+                      'sous-catégories'
+                    )
+                  }}
+                </span>
+              </button>
 
               <!-- Detail panel -->
               <div
                 v-show="isExpanded(category.id)"
+                :id="`category-panel-${category.id}`"
                 class="space-y-4 border-t border-gray-100 bg-gray-50/60 px-4 py-4 dark:border-slate-700/60 dark:bg-slate-800/40"
               >
                 <!-- Legacy: the assistant, and the old powers until then -->
@@ -671,51 +824,21 @@
                   </div>
                 </template>
 
-                <!-- Catalogue: what it is, in two words -->
+                <!-- The user's own come first, with the form: they are the
+                     only thing this panel lets anyone change. -->
                 <div
-                  v-else
-                  class="flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400"
-                  data-testid="catalog-note"
+                  v-if="acceptsSubcategories(category)"
+                  data-testid="own-subcategories"
                 >
-                  <span>Catégorie du catalogue.</span>
-                  <template v-if="kindOf(category) === 'EXPENSE'">
-                    <span>
-                      Par défaut pour une transaction sans sous-catégorie :
-                    </span>
-                    <CategoryAttributeBadges
-                      :nature="category.defaultNature"
-                      :rhythm="category.defaultRhythm"
-                    />
-                  </template>
-                  <span v-else-if="kindOf(category) === 'TRANSFER'">
-                    Un transfert n'est ni une dépense ni un revenu ; il se
-                    classe à la catégorie seule.
-                  </span>
-                </div>
-
-                <!-- Subcategories -->
-                <div v-if="acceptsSubcategories(category)">
-                  <SectionLabel as="h4" class="mb-1">
-                    Sous-catégories
+                  <SectionLabel as="h4" class="mb-2">
+                    Vos sous-catégories
                   </SectionLabel>
-                  <!-- The two attributes every calculation reads, defined
-                       where they are set — not only in a tooltip. -->
-                  <p
-                    v-if="kindOf(category) === 'EXPENSE'"
-                    class="mb-2 text-xs text-gray-500 dark:text-gray-400"
-                    data-testid="attribute-definitions"
-                  >
-                    Nature — Essentiel : dépense contrainte ; Plaisir : dépense
-                    choisie. Rythme — Engagé : continue tout seul, jamais déduit
-                    pendant une absence ; Variable : dépend de ce que vous
-                    faites, suspendu pendant une absence.
-                  </p>
                   <ul
-                    v-if="subcategoriesFor(category.id).length > 0"
-                    class="mb-2 flex flex-wrap gap-1.5"
+                    v-if="ownSubcategoriesFor(category.id).length > 0"
+                    class="mb-3 flex flex-wrap gap-1.5"
                   >
                     <li
-                      v-for="sub in subcategoriesFor(category.id)"
+                      v-for="sub in ownSubcategoriesFor(category.id)"
                       :key="sub.id"
                       class="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-xs text-gray-700 ring-1 ring-gray-200 dark:bg-slate-900 dark:text-gray-300 dark:ring-slate-700"
                       data-testid="subcategory-chip"
@@ -729,10 +852,10 @@
                         :rhythm="sub.rhythm"
                       />
                       <button
-                        v-if="!isLockedSubcategory(sub)"
                         type="button"
-                        class="relative -mr-1 rounded-full p-1 text-gray-400 hover:bg-red-50 hover:text-red-600 pointer-coarse:before:absolute pointer-coarse:before:-inset-3 pointer-coarse:before:content-[''] dark:hover:bg-red-900/20 dark:hover:text-red-400"
+                        class="relative -mr-1 rounded-full p-1 text-gray-500 hover:bg-red-50 hover:text-red-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 pointer-coarse:before:absolute pointer-coarse:before:-inset-3 pointer-coarse:before:content-[''] dark:text-gray-400 dark:hover:bg-red-900/20 dark:hover:text-red-400"
                         :aria-label="`Supprimer la sous-catégorie ${sub.name}`"
+                        :title="`Supprimer ${sub.name}`"
                         :data-testid="`delete-subcategory-${sub.id}`"
                         @click="askDeleteSubcategory(sub)"
                       >
@@ -740,34 +863,38 @@
                       </button>
                     </li>
                   </ul>
-                  <p
-                    v-else
-                    class="mb-2 text-xs italic text-gray-500 dark:text-gray-400"
-                  >
-                    Aucune sous-catégorie.
-                  </p>
 
                   <form
-                    class="flex flex-col gap-2 sm:flex-row sm:items-end"
+                    class="grid grid-cols-2 items-start gap-2 sm:grid-cols-[minmax(0,1fr)_11rem_11rem_auto]"
                     @submit.prevent="addSubcategory(category)"
                   >
-                    <BaseField
-                      :model-value="newSubcategoryNames[category.id] ?? ''"
-                      size="sm"
-                      type="text"
-                      class="flex-1"
-                      :placeholder="`Ajouter une sous-catégorie à ${category.name}…`"
-                      :label="`Nouvelle sous-catégorie de ${category.name}`"
-                      label-hidden
-                      @update:model-value="
-                        newSubcategoryNames[category.id] = String($event)
+                    <!-- A field's class lands on its input: the cell is ours. -->
+                    <div
+                      class="col-span-2"
+                      :class="
+                        kindOf(category) === 'EXPENSE'
+                          ? 'sm:col-span-1'
+                          : 'sm:col-span-3'
                       "
-                    />
+                    >
+                      <BaseField
+                        :model-value="newSubcategoryNames[category.id] ?? ''"
+                        size="sm"
+                        type="text"
+                        label="Nom de la nouvelle sous-catégorie"
+                        :error="newSubcategoryErrors[category.id]"
+                        data-testid="new-subcategory-name"
+                        @update:model-value="
+                          onNewSubcategoryName(category.id, String($event))
+                        "
+                      />
+                    </div>
                     <template v-if="kindOf(category) === 'EXPENSE'">
                       <BaseField
                         as="select"
                         size="sm"
                         label="Nature"
+                        :hint="natureHintFor(category)"
                         :model-value="natureDraftFor(category)"
                         @update:model-value="
                           newSubcategoryNature[category.id] =
@@ -786,6 +913,7 @@
                         as="select"
                         size="sm"
                         label="Rythme"
+                        :hint="rhythmHintFor(category)"
                         :model-value="rhythmDraftFor(category)"
                         @update:model-value="
                           newSubcategoryRhythm[category.id] =
@@ -804,12 +932,80 @@
                     <BaseButton
                       type="submit"
                       size="sm"
+                      class="col-span-2 sm:col-span-1 sm:mt-5"
                       :disabled="!newSubcategoryNames[category.id]?.trim()"
                       :loading="creatingSubcategory.has(category.id)"
                     >
                       Ajouter
                     </BaseButton>
                   </form>
+                  <!-- There is no way to edit one: say it before, not after. -->
+                  <p
+                    v-if="newSubcategoryNames[category.id]?.trim()"
+                    class="mt-2 text-xs text-gray-500 dark:text-gray-400"
+                    data-testid="not-editable-note"
+                  >
+                    {{
+                      kindOf(category) === 'EXPENSE'
+                        ? 'Le nom, la nature et le rythme ne pourront plus être modifiés ensuite.'
+                        : 'Le nom ne pourra plus être modifié ensuite.'
+                    }}
+                  </p>
+                </div>
+
+                <!-- The catalogue's, locked: read only. -->
+                <div
+                  v-if="isCatalogCategory(category)"
+                  data-testid="catalog-note"
+                >
+                  <template
+                    v-if="catalogSubcategoriesFor(category.id).length > 0"
+                  >
+                    <SectionLabel as="h4" class="mb-2">
+                      Sous-catégories du catalogue
+                    </SectionLabel>
+                    <ul class="flex flex-wrap gap-1.5">
+                      <li
+                        v-for="sub in catalogSubcategoriesFor(category.id)"
+                        :key="sub.id"
+                        class="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-xs text-gray-700 ring-1 ring-gray-200 dark:bg-slate-900 dark:text-gray-300 dark:ring-slate-700"
+                        data-testid="subcategory-chip"
+                      >
+                        <CategoryIcon :icon="sub.icon" :name="sub.name">
+                          {{ sub.name }}
+                        </CategoryIcon>
+                        <CategoryAttributeBadges
+                          v-if="kindOf(category) === 'EXPENSE'"
+                          :nature="sub.nature"
+                          :rhythm="sub.rhythm"
+                        />
+                      </li>
+                    </ul>
+                  </template>
+                  <div
+                    v-if="kindOf(category) === 'EXPENSE'"
+                    class="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500 dark:text-gray-400"
+                  >
+                    <span
+                      >Une transaction sans sous-catégorie compte comme</span
+                    >
+                    <CategoryAttributeBadges
+                      :nature="category.defaultNature"
+                      :rhythm="category.defaultRhythm"
+                    />
+                  </div>
+                  <p
+                    v-else-if="kindOf(category) === 'TRANSFER'"
+                    class="text-xs text-gray-500 dark:text-gray-400"
+                    :class="
+                      catalogSubcategoriesFor(category.id).length > 0
+                        ? 'mt-3'
+                        : ''
+                    "
+                  >
+                    Un transfert n'est ni une dépense ni un revenu. Vous ne
+                    pouvez pas y ajouter de sous-catégorie.
+                  </p>
                 </div>
 
                 <div
@@ -853,9 +1049,38 @@
       @confirm="confirmDeleteSubcategory"
       @cancel="subcategoryPendingDeletion = null"
     >
-      Les transactions classées dans « {{ subcategoryPendingDeletion?.name }} »
-      seront reclassées dans « Autre » de la même catégorie. Aucune ne perd sa
-      catégorie.
+      <template v-if="pendingDeletionCount === 0">
+        Aucune transaction n'est classée dans «
+        {{ subcategoryPendingDeletion?.name }} ».
+      </template>
+      <template v-else-if="pendingDeletionCount !== null">
+        <strong>{{
+          count(pendingDeletionCount, 'transaction', 'transactions')
+        }}</strong>
+        de « {{ subcategoryPendingDeletion?.name }} »
+        {{ pendingDeletionCount > 1 ? 'seront reclassées' : 'sera reclassée' }}
+        {{ pendingDeletionFallback }}, sans quitter
+        {{ pendingDeletionCategory?.name }}.
+        <TransactionsLink
+          v-if="subcategoryPendingDeletion"
+          :to="
+            transactionsLink({
+              categoryId: subcategoryPendingDeletion.categoryId,
+              subcategoryId: subcategoryPendingDeletion.id,
+            })
+          "
+          :subject="subcategoryPendingDeletion.name"
+          size="md"
+          data-testid="subcategory-transactions-link"
+        >
+          {{ pendingDeletionCount > 1 ? 'Les voir' : 'La voir' }}
+        </TransactionsLink>
+      </template>
+      <template v-else>
+        Les transactions classées dans «
+        {{ subcategoryPendingDeletion?.name }} » seront reclassées
+        {{ pendingDeletionFallback }}, sans quitter leur catégorie.
+      </template>
     </ConfirmDialog>
   </div>
 </template>

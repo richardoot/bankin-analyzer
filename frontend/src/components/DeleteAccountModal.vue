@@ -3,10 +3,22 @@
   import BaseModal from '@/components/ui/BaseModal.vue'
   import BaseButton from '@/components/ui/BaseButton.vue'
   import ConfirmByTyping from '@/components/ui/ConfirmByTyping.vue'
+  import InlineAlert from '@/components/ui/InlineAlert.vue'
 
+  /**
+   * The brake before deleting one's own account: which account, what goes
+   * with it (every table the backend cascades to, in the user's words),
+   * what does not, and a word to type. A failure is said here, next to the
+   * button that caused it.
+   */
   const props = defineProps<{
     isOpen: boolean
     loading: boolean
+    email: string
+    /** Why the last attempt did not delete the account. */
+    error?: string | null
+    /** Trying again needs a new session first. */
+    needsSignIn?: boolean
   }>()
 
   const emit = defineEmits<{
@@ -30,7 +42,7 @@
   }
 
   function handleConfirm(): void {
-    if (isConfirmationValid.value) {
+    if (isConfirmationValid.value && !props.loading && !props.needsSignIn) {
       emit('confirm')
     }
   }
@@ -40,22 +52,31 @@
   <BaseModal
     :open="isOpen"
     title="Supprimer mon compte"
+    :subtitle="email"
     tone="danger"
     max-width="md"
     :closable="!props.loading"
+    data-testid="delete-account-modal"
     @close="handleClose"
   >
     <div class="mb-6 space-y-3 text-sm text-gray-600 dark:text-gray-400">
       <p>
-        Cette action est
-        <strong class="text-red-600 dark:text-red-400">irréversible</strong>.
+        Suppression
+        <strong class="text-red-600 dark:text-red-400">définitive</strong>, sans
+        retour possible&nbsp;:
       </p>
-      <p>En supprimant votre compte :</p>
-      <ul class="list-inside list-disc space-y-1 pl-2">
-        <li>Toutes vos données seront définitivement supprimées</li>
-        <li>Vous ne pourrez plus accéder à votre historique</li>
-        <li>Cette action ne peut pas être annulée</li>
+      <ul class="list-outside list-disc space-y-1 pl-5">
+        <li>Vos comptes et toutes leurs opérations</li>
+        <li>Vos catégories, budgets, étiquettes et récurrences</li>
+        <li>Vos personnes et leurs remboursements</li>
+        <li>Vos connexions bancaires, historiques et réglages</li>
+        <li>Votre accès à Finance Analyzer</li>
       </ul>
+      <p>
+        Si vous avez connecté une banque, l’autorisation donnée chez elle n’est
+        pas retirée&nbsp;: elle court jusqu’à son terme, sauf si vous l’y
+        révoquez.
+      </p>
     </div>
 
     <ConfirmByTyping
@@ -66,6 +87,24 @@
       data-testid="delete-account-confirmation"
       @submit="handleConfirm"
     />
+
+    <InlineAlert
+      v-if="error && !loading"
+      class="mt-4"
+      data-testid="delete-account-error"
+    >
+      {{ error }}
+      <template v-if="needsSignIn" #actions>
+        <BaseButton
+          variant="secondary"
+          size="sm"
+          to="/login?redirect=/profile"
+          data-testid="delete-account-sign-in"
+        >
+          Se reconnecter
+        </BaseButton>
+      </template>
+    </InlineAlert>
 
     <template #footer>
       <BaseButton
@@ -79,11 +118,12 @@
       <BaseButton
         variant="danger"
         class="flex-1"
-        :disabled="!isConfirmationValid"
+        :disabled="!isConfirmationValid || needsSignIn"
         :loading="loading"
+        data-testid="delete-account-confirm"
         @click="handleConfirm"
       >
-        Supprimer définitivement
+        {{ loading ? 'Suppression…' : 'Supprimer définitivement' }}
       </BaseButton>
     </template>
   </BaseModal>

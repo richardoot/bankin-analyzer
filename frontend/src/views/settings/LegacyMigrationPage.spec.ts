@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { nextTick, reactive } from 'vue'
 import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import LegacyMigrationPage from './LegacyMigrationPage.vue'
 import type {
@@ -20,9 +21,26 @@ vi.mock('@/lib/api', () => ({
   },
 }))
 
-const push = vi.fn()
+// A route that moves: the assistant keeps its steps in the query.
+type Query = Record<string, string>
+const route = reactive<{ query: Query }>({ query: {} })
+const visited: Query[] = []
+const push = vi.fn((to: { query: Query }) => {
+  visited.push(route.query)
+  route.query = to.query
+  return Promise.resolve()
+})
+const replace = vi.fn((to: { query: Query }) => {
+  route.query = to.query
+  return Promise.resolve()
+})
+const back = vi.fn(() => {
+  route.query = visited.pop() ?? {}
+})
 vi.mock('vue-router', () => ({
-  useRouter: () => ({ push }),
+  useRoute: () => route,
+  useRouter: () => ({ push, replace, back }),
+  onBeforeRouteLeave: vi.fn(),
   // The page's links to the Transactions page import RouterLink; the
   // route is kept on the element so a test can read it.
   RouterLink: {
@@ -181,10 +199,13 @@ async function mountPage(
 
 beforeEach(() => {
   vi.clearAllMocks()
+  sessionStorage.clear()
+  route.query = {}
+  visited.length = 0
 })
 
 describe('LegacyMigrationPage', () => {
-  it('marks a catalogue category that only has subcategories to tidy', async () => {
+  it('sets apart a catalogue category that only has subcategories to tidy', async () => {
     const wrapper = await mountPage([proTag], {
       totalTransactions: 22,
       categories: [
@@ -218,8 +239,9 @@ describe('LegacyMigrationPage', () => {
     })
 
     const row = wrapper.find('[data-testid="legacy-category-cat-housing"]')
-    expect(row.find('[data-testid="tidy-badge"]').text()).toContain(
-      'Sous-catégories à ranger'
+    expect(wrapper.find('[data-testid="group-legacy"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="group-tidy"]').text()).toContain(
+      'Facultatif'
     )
     expect(row.text()).toContain('1 ligne')
   })
@@ -364,6 +386,12 @@ describe('LegacyMigrationPage', () => {
     expect(wrapper.find('[data-testid="preview-effects"]').text()).toContain(
       'conservée'
     )
+    expect(wrapper.find('[data-testid="preview-effects"]').text()).toMatch(
+      /60,00\s€/
+    )
+    expect(wrapper.find('[data-testid="no-undo"]').text()).toContain(
+      "ne s'annule pas"
+    )
 
     await wrapper.find('[data-testid="apply-migration"]').trigger('click')
     await flushPromises()
@@ -372,9 +400,10 @@ describe('LegacyMigrationPage', () => {
       'cat-abos',
       expect.any(Array)
     )
-    expect(toastSuccess).toHaveBeenCalledWith(
-      expect.stringContaining('en partie')
-    )
+    const outcome = wrapper.find('[data-testid="migration-outcome"]')
+    expect(outcome.text()).toContain('« Abonnements » est migrée en partie')
+    expect(outcome.text()).toContain('5 transactions reclassées')
+    expect(outcome.text()).toContain('3 transactions restent en place')
     // Back to the list, reloaded.
     expect(api.getLegacyCategories).toHaveBeenCalledTimes(2)
   })
@@ -420,7 +449,7 @@ describe('LegacyMigrationPage', () => {
     ).toBeUndefined()
   })
 
-  it('goes back to the categories once nothing legacy remains', async () => {
+  it('says what was done and that all is in the catalogue once nothing legacy remains', async () => {
     const wrapper = await mountPage()
     vi.mocked(api.previewLegacyMigration).mockResolvedValue({
       sourceCategoryId: 'cat-abos',
@@ -465,7 +494,204 @@ describe('LegacyMigrationPage', () => {
     await wrapper.find('[data-testid="apply-migration"]').trigger('click')
     await flushPromises()
 
-    expect(push).toHaveBeenCalledWith('/settings/categories')
+    expect(wrapper.find('[data-testid="migration-outcome"]').text()).toContain(
+      '8 transactions reclassées'
+    )
+    expect(wrapper.text()).toContain('Tout est dans le catalogue')
+  })
+
+  describe('the choices are kept', () => {
+    const open = async (wrapper: Awaited<ReturnType<typeof mountPage>>) => {
+      await wrapper
+        .find('[data-testid="legacy-category-cat-abos"]')
+        .trigger('click')
+      return wrapper.findAll('[data-testid="line-choice"]')
+    }
+    const values = (wrapper: Awaited<ReturnType<typeof mountPage>>) =>
+      wrapper
+        .findAll('[data-testid="line-choice"]')
+        .map(c => (c.element as HTMLSelectElement).value)
+
+    it('finds them again after leaving for the transactions and coming back', async () => {
+      const first = await mountPage()
+      await nth(await open(first), 0).setValue('UNFILE')
+      first.unmount()
+
+      // Back: a new page, on the same address.
+      const second = await mountPage()
+      expect(values(second)).toEqual(['UNFILE', 'CATALOG:shopping', 'KEEP'])
+
+      await second.find('[data-testid="reset-decisions"]').trigger('click')
+      expect(values(second)[0]).toBe('CATALOG:telecom:telecom.phone')
+      expect(second.find('[data-testid="reset-decisions"]').exists()).toBe(
+        false
+      )
+    })
+
+    it('marks the category in the list', async () => {
+      const wrapper = await mountPage()
+      await nth(await open(wrapper), 0).setValue('UNFILE')
+      route.query = {}
+      await nextTick()
+      expect(wrapper.find('[data-testid="saved-badge"]').exists()).toBe(true)
+    })
+
+    it('drops a saved choice whose tag no longer exists', async () => {
+      const first = await mountPage()
+      await open(first)
+      await nth(first.findAll('[data-testid="line-tag"]'), 0).setValue(
+        'tag-pro'
+      )
+      first.unmount()
+
+      const second = await mountPage([])
+      expect(
+        (
+          nth(second.findAll('[data-testid="line-tag"]'), 0)
+            .element as HTMLSelectElement
+        ).selectedIndex
+      ).toBe(0)
+    })
+  })
+
+  it('never applies a preview the choices have moved away from', async () => {
+    const wrapper = await mountPage()
+    vi.mocked(api.previewLegacyMigration).mockResolvedValue({
+      sourceCategoryId: 'cat-abos',
+      sourceCategoryName: 'Abonnements',
+      moves: [],
+      unfiles: [],
+      keptTransactions: 0,
+      movedTransactions: 8,
+      unfiledTransactions: 0,
+      typeChangedTransactions: 0,
+      deletesSourceCategory: true,
+      budgetEntries: [
+        {
+          planName: 'Budget 2026',
+          amount: 60,
+          targetCategoryName: null,
+          mergesIntoExisting: false,
+        },
+      ],
+    })
+    await wrapper
+      .find('[data-testid="legacy-category-cat-abos"]')
+      .trigger('click')
+    await wrapper.find('[data-testid="to-preview"]').trigger('click')
+    await flushPromises()
+    // What disappears is said in the warning, envelope included.
+    expect(wrapper.find('[data-testid="no-undo"]').text()).toMatch(/60,00\s€/)
+
+    back()
+    await nextTick()
+    await nth(wrapper.findAll('[data-testid="line-choice"]'), 0).setValue(
+      'UNFILE'
+    )
+    // Forward in the browser: the old preview must not come back.
+    route.query = { category: 'cat-abos', step: 'apercu' }
+    await nextTick()
+    expect(wrapper.find('[data-testid="apply-migration"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid="line-choice"]')).toHaveLength(3)
+  })
+
+  it('has nothing to preview while every line is kept', async () => {
+    const wrapper = await mountPage()
+    await wrapper
+      .find('[data-testid="legacy-category-cat-abos"]')
+      .trigger('click')
+    for (const choice of wrapper.findAll('[data-testid="line-choice"]')) {
+      await choice.setValue('KEEP')
+    }
+
+    expect(
+      wrapper.find('[data-testid="to-preview"]').attributes('disabled')
+    ).toBeDefined()
+    expect(wrapper.find('[data-testid="preview-blocker"]').text()).toContain(
+      'au moins une ligne'
+    )
+  })
+
+  it('says on the line that two lines cannot create one subcategory', async () => {
+    const wrapper = await mountPage()
+    await wrapper
+      .find('[data-testid="legacy-category-cat-abos"]')
+      .trigger('click')
+    const choices = wrapper.findAll('[data-testid="line-choice"]')
+    await nth(choices, 0).setValue('CUSTOM:telecom')
+    await nth(choices, 1).setValue('CUSTOM:telecom')
+    const names = wrapper.findAll('[data-testid="line-custom-name"]')
+    await nth(names, 0).setValue('Forfaits')
+    await nth(names, 1).setValue('forfaits')
+
+    expect(
+      nth(wrapper.findAll('[data-testid="legacy-line"]'), 1).text()
+    ).toContain('déjà créée par une autre ligne')
+    expect(
+      wrapper.find('[data-testid="to-preview"]').attributes('disabled')
+    ).toBeDefined()
+  })
+
+  it('keeps a subcategory of the user own by default inside the catalogue', async () => {
+    const wrapper = await mountPage([proTag], {
+      totalTransactions: 3,
+      categories: [
+        {
+          id: 'cat-telecom',
+          name: 'Télécom et numérique',
+          type: 'EXPENSE',
+          icon: null,
+          transactionCount: 3,
+          budgetPlanEntryCount: 0,
+          isCatalog: true,
+          catalogKey: 'telecom',
+          lines: [
+            {
+              sourceSubcategoryId: 'sub-mine',
+              name: 'Serveur maison',
+              transactionCount: 3,
+              suggestion: {
+                action: 'CATALOG',
+                categoryKey: 'telecom',
+                categoryName: 'Télécom et numérique',
+                subcategoryKey: null,
+                subcategoryName: null,
+                tagName: null,
+                basis: 'category',
+              },
+            },
+          ],
+        },
+      ],
+    })
+    await wrapper
+      .find('[data-testid="legacy-category-cat-telecom"]')
+      .trigger('click')
+
+    expect(
+      (wrapper.find('[data-testid="line-choice"]').element as HTMLSelectElement)
+        .value
+    ).toBe('KEEP')
+  })
+
+  it('offers to read the category again when it changed meanwhile', async () => {
+    const wrapper = await mountPage()
+    vi.mocked(api.previewLegacyMigration).mockRejectedValue(
+      new Error('Category cat-abos not found')
+    )
+    await wrapper
+      .find('[data-testid="legacy-category-cat-abos"]')
+      .trigger('click')
+    await wrapper.find('[data-testid="to-preview"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="preview-error"]').text()).toContain(
+      'a changé depuis son ouverture'
+    )
+    await wrapper.find('[data-testid="refresh-stale"]').trigger('click')
+    await flushPromises()
+    expect(api.getLegacyCategories).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[data-testid="preview-error"]').exists()).toBe(false)
   })
 
   describe('links to the Transactions page', () => {

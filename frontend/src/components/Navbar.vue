@@ -1,7 +1,8 @@
 <script setup lang="ts">
   import { computed, watch, onMounted, onBeforeUnmount } from 'vue'
-  import { useRouter, useRoute } from 'vue-router'
+  import { useRoute } from 'vue-router'
   import { useAuthStore } from '@/stores/auth'
+  import { useSignOut } from '@/composables/useSignOut'
   import { useThemeStore } from '@/stores/theme'
   import UserDropdown from '@/components/UserDropdown.vue'
   import BaseButton from '@/components/ui/BaseButton.vue'
@@ -16,10 +17,13 @@
     useTabBar,
   } from '@/composables/useMobileNavigation'
 
-  const router = useRouter()
   const route = useRoute()
   const authStore = useAuthStore()
   const themeStore = useThemeStore()
+  // The button says where it leads, not only that something will change.
+  const themeToggleLabel = computed(() =>
+    themeStore.isDark ? 'Passer au thème clair' : 'Passer au thème sombre'
+  )
 
   // One menu below lg. Its door is the hamburger up here on the pages
   // without a tab bar (the pitch, login, legal pages); on the product's
@@ -31,7 +35,7 @@
 
   const isAuthenticated = computed(() => authStore.isAuthenticated)
   const userEmail = computed(() => authStore.user?.email)
-  const loading = computed(() => authStore.loading)
+  const { isSigningOut, signOut } = useSignOut()
 
   // Navigation principale (réduite - les autres liens sont dans le dropdown profil)
   const navLinks = [
@@ -96,9 +100,8 @@
   onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 
   const handleSignOut = async (): Promise<void> => {
-    await authStore.signOut()
+    await signOut()
     closeMobileMenu()
-    await router.push('/')
   }
 </script>
 
@@ -164,7 +167,10 @@
         <!-- Desktop User Actions -->
         <div class="hidden items-center gap-4 lg:flex">
           <!-- Theme Toggle -->
-          <BaseIconButton label="Changer le thème" @click="themeStore.toggle()">
+          <BaseIconButton
+            :label="themeToggleLabel"
+            @click="themeStore.toggle()"
+          >
             <IconSun v-if="themeStore.isDark" />
             <IconMoon v-else />
           </BaseIconButton>
@@ -193,7 +199,10 @@
         <!-- Mobile menu button -->
         <div class="flex items-center gap-2 lg:hidden">
           <!-- Mobile Theme Toggle -->
-          <BaseIconButton label="Changer le thème" @click="themeStore.toggle()">
+          <BaseIconButton
+            :label="themeToggleLabel"
+            @click="themeStore.toggle()"
+          >
             <IconSun v-if="themeStore.isDark" />
             <IconMoon v-else />
           </BaseIconButton>
@@ -293,13 +302,14 @@
 
           <!-- Sign out -->
           <BaseButton
-            variant="danger-outline"
+            variant="secondary"
             block
             class="mt-4"
-            :disabled="loading"
+            :loading="isSigningOut"
+            data-testid="nav-mobile-sign-out"
             @click="handleSignOut"
           >
-            Déconnexion
+            Se déconnecter
           </BaseButton>
         </template>
         <template v-else>

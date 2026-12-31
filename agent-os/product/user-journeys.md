@@ -96,14 +96,24 @@ But : savoir ce qu'un voyage ou des travaux ont coûté. Fréquence : quelques f
 
 ## Parcours secondaires
 
-Rares ou d'administration ; recensés, hors de cette passe.
+Rares ou d'administration ; repris après les huit principaux.
 
-- S1 Tenir ses catégories : créer, renommer, attributs, icônes, supprimer (`/settings/categories`).
-- S2 Migrer d'anciennes catégories vers le catalogue (`/settings/categories/migration`).
-- S3 Régler l'application : thème, réglages généraux (`/settings/general`).
-- S4 Son profil : se déconnecter, supprimer son compte (`/profile`).
-- S5 Autoriser une application tierce à lire ses données (`/oauth/consent`).
-- S6 Lire les pages légales (`/privacy`, `/terms`).
+- S1 Tenir ses catégories (`/settings/categories`) : catégories fixes ; ouvrir une ligne →
+  « Vos sous-catégories » → ajouter (nom, nature, rythme) ou supprimer (transactions
+  reclassées dans « Autre ») ; générer les icônes manquantes. Renommer et supprimer une
+  catégorie : seulement celles d'avant le catalogue.
+- S2 Migrer d'anciennes catégories vers le catalogue (`/settings/categories/migration`) : bandeau →
+  une catégorie → une destination par ligne (proposée, choix gardés) → aperçu, sans retour possible →
+  bilan, puis la suivante.
+- S3 Régler l'application : `/settings/general` → thème (ce navigateur ; aussi dans la barre du
+  haut), import des catégories (le compte, prochains imports de fichier).
+- S4 Son profil : menu du compte → se déconnecter (retour à `/`), ou `/profile` → « Supprimer mon
+  compte… » → taper SUPPRIMER → la page dit ce qui est effacé, ou pourquoi rien ne l'est.
+- S5 Donner ou refuser à une application extérieure l'accès à son compte, en lecture et en
+  écriture (`/oauth/consent`) : se connecter au besoin → lire qui demande, quoi, et où l'on
+  est renvoyé → autoriser ou refuser → retour à l'application.
+- S6 Lire les pages légales, sans compte, depuis le pied de page : ce qui est enregistré, qui le
+  reçoit, comment l'effacer (`/privacy`, `/terms`). Un traitement qui change se corrige là aussi.
 
 ## Passages d'un parcours à l'autre
 

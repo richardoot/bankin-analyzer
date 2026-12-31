@@ -25,6 +25,7 @@ describe('LegacyMigrationBanner', () => {
 
     expect(wrapper.text()).toContain('3')
     expect(wrapper.text()).toContain('42 transactions')
+    expect(wrapper.text()).toContain('Rien ne change sans votre accord')
     expect(api.getLegacyCategories).not.toHaveBeenCalled()
   })
 

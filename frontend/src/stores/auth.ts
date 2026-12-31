@@ -2,9 +2,44 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { User, Session } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
-import { api } from '@/lib/api'
+import { AccountDeletionError, api, AuthError } from '@/lib/api'
 import type { DbUser } from '@/lib/api'
 import { authErrorCode, describeAuthError } from '@/lib/authErrors'
+import { forgetDrafts } from '@/lib/legacyDrafts'
+
+/**
+ * How a deletion ended.
+ * - `deleted`: the server confirmed that everything is gone.
+ * - `unconfirmed`: the sign-in is gone, the server never said the data is.
+ * - `kept`: nothing was deleted.
+ * - `expired`: the session was refused before anything was deleted.
+ * - `unknown`: nobody answers, not even to say whether the account exists.
+ */
+export interface AccountDeletion {
+  status: 'deleted' | 'unconfirmed' | 'kept' | 'expired' | 'unknown'
+  /** What the server filed the failure under, when it answered. */
+  reference: string | null
+}
+
+const THEME_STORAGE_KEY = 'bankin-analyzer-theme'
+
+/**
+ * What this browser kept of a deleted account: filters (a search can name
+ * someone), last categories used, reading. The theme says nothing of anyone.
+ */
+function forgetInBrowser(): void {
+  forgetDrafts()
+  try {
+    const keys = Array.from({ length: localStorage.length }, (_, i) =>
+      localStorage.key(i)
+    )
+    for (const key of keys) {
+      if (key && key !== THEME_STORAGE_KEY) localStorage.removeItem(key)
+    }
+  } catch {
+    // Storage refused: there was nothing to keep either.
+  }
+}
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<User | null>(null)
@@ -150,18 +185,23 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /**
+   * Closes the session on every device; when the server cannot be told, on
+   * this one at least. Signing out must work offline: a session believed
+   * closed on a shared computer is the worst outcome. Never throws.
+   */
   async function signOut(): Promise<void> {
     try {
       loading.value = true
       error.value = null
       const { error: signOutError } = await supabase.auth.signOut()
-      if (signOutError) {
-        throw signOutError
-      }
-    } catch (err) {
-      fail(err, 'Déconnexion impossible')
-      throw err
+      if (signOutError) await supabase.auth.signOut({ scope: 'local' })
+    } catch {
+      // Whatever the network said, the session is dropped below.
     } finally {
+      session.value = null
+      user.value = null
+      dbUser.value = null
       loading.value = false
     }
   }
@@ -246,19 +286,55 @@ export const useAuthStore = defineStore('auth', () => {
     if (resendError) throw resendError
   }
 
-  async function deleteAccount(): Promise<void> {
+  /**
+   * Whether the sign-in still exists, asked with the token held before the
+   * attempt: a failed refresh may have dropped the session since.
+   */
+  async function signInExists(token: string): Promise<boolean | null> {
     try {
-      loading.value = true
-      error.value = null
+      const { data, error: userError } = await supabase.auth.getUser(token)
+      if (data.user) return true
+      return authErrorCode(userError) === 'user_not_found' ? false : null
+    } catch {
+      return null
+    }
+  }
 
-      await api.deleteAccount()
-      await supabase.auth.signOut()
+  /**
+   * Deletes the account and says how it ended. The server removes the
+   * sign-in, then the data: when it fails, or its answer is lost, whether
+   * the sign-in survived tells what happened. Never throws.
+   */
+  async function deleteAccount(): Promise<AccountDeletion> {
+    const token = session.value?.access_token
+    let status: AccountDeletion['status'] = 'deleted'
+    let reference: string | null = null
+    loading.value = true
+    try {
+      try {
+        await api.deleteAccount()
+      } catch (err) {
+        if (err instanceof AccountDeletionError) reference = err.reference
+        const exists = token ? await signInExists(token) : null
+        if (exists === false) status = 'unconfirmed'
+        else if (err instanceof AuthError) status = 'expired'
+        else status = exists ? 'kept' : 'unknown'
+      }
 
-      dbUser.value = null
-    } catch (err) {
-      error.value =
-        err instanceof Error ? err.message : 'Impossible de supprimer le compte'
-      throw err
+      if (status === 'deleted' || status === 'unconfirmed') {
+        try {
+          // `local`: this browser forgets the session whatever the network
+          // does; on the server there is none left to close.
+          await supabase.auth.signOut({ scope: 'local' })
+        } catch {
+          // Same reason: nothing is left to sign out of.
+        }
+        session.value = null
+        user.value = null
+        dbUser.value = null
+        forgetInBrowser()
+      }
+      return { status, reference }
     } finally {
       loading.value = false
     }

@@ -1,10 +1,13 @@
 <script setup lang="ts">
+  import { useRoute } from 'vue-router'
   import PageShell from '@/components/ui/PageShell.vue'
   import PageHeader from '@/components/ui/PageHeader.vue'
   /**
    * Shell for the settings hub. Owns the page chrome — title, tab bar, page
    * width — so each tab only renders its own content and they all line up.
    */
+  const route = useRoute()
+
   const tabs = [
     {
       to: '/settings/accounts',
@@ -22,6 +25,14 @@
       testId: 'settings-tab-general',
     },
   ]
+
+  /**
+   * A tab is lit on its own page and on the ones under it: the migration
+   * assistant lives below Catégories without being its child route, which
+   * the router's own active class would miss.
+   */
+  const isActive = (to: string): boolean =>
+    route.path === to || route.path.startsWith(`${to}/`)
 </script>
 
 <template>
@@ -46,11 +57,16 @@
             :to="tab.to"
             :data-testid="tab.testId"
             class="flex min-h-[44px] items-center whitespace-nowrap rounded-lg px-4 py-2 text-sm font-medium transition-colors sm:min-h-0"
-            active-class="bg-primary-600 text-white dark:bg-primary-600"
-            exact-active-class="bg-primary-600 text-white dark:bg-primary-600"
+            :aria-current="
+              isActive(tab.to)
+                ? route.path === tab.to
+                  ? 'page'
+                  : 'true'
+                : undefined
+            "
             :class="
-              $route.path.startsWith(tab.to)
-                ? ''
+              isActive(tab.to)
+                ? 'bg-primary-600 text-white'
                 : 'text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-slate-800'
             "
           >

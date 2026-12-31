@@ -1,260 +1,371 @@
 <script setup lang="ts">
-  import PageShell from '@/components/ui/PageShell.vue'
-  import { ref, onMounted } from 'vue'
+  /**
+   * An outside application asks for access to the account. The person must
+   * be able to tell who asks, what they would give and where they are sent
+   * next, and to refuse as easily as accept.
+   *
+   * Two things this page must not get wrong. The name comes from the
+   * application, unchecked: it is never part of a sentence of ours. And the
+   * API takes the token it hands out as it takes the person's own session,
+   * whatever the scopes: listing the scopes would describe limits that do
+   * not exist.
+   */
+  import { computed, nextTick, onMounted, ref } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { supabase } from '@/lib/supabase'
+  import {
+    declaredName,
+    describeDestination,
+    isSafeToFollow,
+    requestFailureOf,
+  } from '@/lib/oauthConsent'
   import BaseButton from '@/components/ui/BaseButton.vue'
+  import BaseCard from '@/components/ui/BaseCard.vue'
+  import InlineAlert from '@/components/ui/InlineAlert.vue'
+  import PageShell from '@/components/ui/PageShell.vue'
+  import SectionLabel from '@/components/ui/SectionLabel.vue'
+
+  type State =
+    | 'loading'
+    | 'asking'
+    | 'approved'
+    | 'denied'
+    | 'alreadyApproved'
+    | 'missing'
+    | 'invalid'
+    | 'answered'
+    | 'failed'
+
+  /** A request lives a few minutes: waiting in silence would use them up. */
+  const LOAD_TIMEOUT_MS = 10_000
+
+  const TITLES: Record<State, string> = {
+    loading: 'Lecture de la demande…',
+    asking: 'Autoriser une application extérieure ?',
+    approved: 'Accès autorisé',
+    denied: 'Accès refusé',
+    alreadyApproved: 'Application déjà autorisée',
+    missing: 'Aucune demande à examiner',
+    invalid: 'Cette demande n’est plus valable',
+    answered: 'Cette demande a déjà reçu une réponse',
+    failed: 'La demande n’a pas pu être lue',
+  }
 
   const route = useRoute()
   const router = useRouter()
 
-  const isLoading = ref(true)
-  const error = ref<string | null>(null)
-  const isSubmitting = ref(false)
-  const clientName = ref('')
-  const scopes = ref<string[]>([])
-  const authorizationId = ref('')
+  const state = ref<State>('loading')
+  const heading = ref<HTMLElement | null>(null)
+  const name = ref('')
+  const email = ref('')
+  const redirectUri = ref('')
+  const returnUrl = ref('')
+  const answering = ref<'approve' | 'deny' | null>(null)
+  const answerFailed = ref(false)
 
-  /**
-   * A scope is a word for a machine; the person deciding reads a sentence.
-   * Unknown scopes are still shown, named as what they are.
-   */
-  const SCOPE_SENTENCES: Record<string, string> = {
-    openid: 'Vous identifier auprès de cette application',
-    email: 'Connaître votre adresse e-mail',
-    profile: 'Connaître votre nom et votre photo de profil',
-    offline_access:
-      'Rester connectée à votre compte sans vous redemander votre accord',
+  const destination = computed(() =>
+    describeDestination(returnUrl.value || redirectUri.value)
+  )
+  const isLeaving = computed(() =>
+    ['approved', 'denied', 'alreadyApproved'].includes(state.value)
+  )
+
+  async function show(next: State): Promise<void> {
+    state.value = next
+    await nextTick()
+    // The button that was pressed is gone: say where the page is now.
+    heading.value?.focus()
   }
 
-  function describeScope(scope: string): string {
-    return SCOPE_SENTENCES[scope] ?? `Accéder à la permission « ${scope} »`
+  /** The session ended elsewhere: sign in, then come back to this request. */
+  async function signInAgain(): Promise<void> {
+    await supabase.auth.signOut({ scope: 'local' })
+    await router.replace({
+      name: 'login',
+      query: { redirect: route.fullPath },
+    })
   }
 
-  onMounted(async () => {
-    const id = route.query.authorization_id as string
+  function leave(): void {
+    window.location.assign(returnUrl.value)
+  }
 
-    if (!id) {
-      error.value = 'Paramètre authorization_id manquant'
-      isLoading.value = false
+  async function returnToApplication(
+    url: string,
+    outcome: 'approved' | 'denied' | 'alreadyApproved'
+  ): Promise<void> {
+    if (!isSafeToFollow(url)) {
+      await show('failed')
+      return
+    }
+    returnUrl.value = url
+    // An installed application opens beside the browser, which stays here:
+    // the page has to say how it ended, not only leave.
+    await show(outcome)
+    leave()
+  }
+
+  function withTimeout<T>(request: Promise<T>): Promise<T> {
+    let timer: ReturnType<typeof setTimeout>
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('timeout')), LOAD_TIMEOUT_MS)
+    })
+    return Promise.race([request, timeout]).finally(() => clearTimeout(timer))
+  }
+
+  async function load(): Promise<void> {
+    const id = route.query.authorization_id
+    if (typeof id !== 'string' || !id) {
+      state.value = 'missing'
       return
     }
 
-    authorizationId.value = id
-
+    state.value = 'loading'
     try {
-      const { data, error: fetchError } =
-        await supabase.auth.oauth.getAuthorizationDetails(id)
-
-      if (fetchError || !data) {
-        error.value =
-          fetchError?.message ??
-          "Impossible de récupérer les détails de l'autorisation"
+      const { data, error } = await withTimeout(
+        supabase.auth.oauth.getAuthorizationDetails(id)
+      )
+      if (error) throw error
+      if ('redirect_url' in data) {
+        await returnToApplication(data.redirect_url, 'alreadyApproved')
         return
       }
-
-      // The response is a union: a redirect carries neither field.
-      const details = 'client' in data ? data : null
-      clientName.value = details?.client?.name ?? 'Application inconnue'
-      scopes.value = details?.scope?.split(' ').filter(Boolean) ?? []
+      name.value = declaredName(data.client.name)
+      email.value = data.user.email
+      redirectUri.value = data.redirect_uri
+      state.value = 'asking'
     } catch (err) {
-      error.value = err instanceof Error ? err.message : 'Erreur inattendue'
+      const failure = requestFailureOf(err)
+      if (failure === 'signedOut') await signInAgain()
+      else state.value = failure
+    }
+  }
+
+  async function answer(decision: 'approve' | 'deny'): Promise<void> {
+    if (answering.value) return
+    answering.value = decision
+    answerFailed.value = false
+    const id = String(route.query.authorization_id)
+    // The page leaves by itself, once it has said how the request ended.
+    const options = { skipBrowserRedirect: true }
+    try {
+      const { data, error } =
+        decision === 'approve'
+          ? await supabase.auth.oauth.approveAuthorization(id, options)
+          : await supabase.auth.oauth.denyAuthorization(id, options)
+      if (error) throw error
+      await returnToApplication(
+        data.redirect_url,
+        decision === 'approve' ? 'approved' : 'denied'
+      )
+    } catch (err) {
+      const failure = requestFailureOf(err)
+      if (failure === 'signedOut') await signInAgain()
+      else if (failure === 'failed') answerFailed.value = true
+      else await show(failure)
     } finally {
-      isLoading.value = false
-    }
-  })
-
-  async function approve(): Promise<void> {
-    try {
-      isSubmitting.value = true
-      const { error: approveError } =
-        await supabase.auth.oauth.approveAuthorization(authorizationId.value)
-
-      if (approveError) {
-        error.value = approveError.message
-      }
-      // GoTrue redirige automatiquement après l'approbation
-    } catch (err) {
-      error.value =
-        err instanceof Error ? err.message : "Erreur lors de l'approbation"
-      isSubmitting.value = false
+      answering.value = null
     }
   }
 
-  async function deny(): Promise<void> {
-    try {
-      isSubmitting.value = true
-      await supabase.auth.oauth.denyAuthorization(authorizationId.value)
-      router.push('/dashboard')
-    } catch (err) {
-      error.value = err instanceof Error ? err.message : 'Erreur lors du refus'
-      isSubmitting.value = false
-    }
-  }
+  onMounted(load)
 </script>
 
 <template>
   <PageShell width="narrow" center>
-    <div
-      class="mx-auto w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-xl dark:shadow-slate-900/40 overflow-hidden"
-    >
-      <!-- Header -->
-      <div class="px-8 pt-8 pb-4 text-center">
-        <div
-          class="w-16 h-16 bg-primary-100 dark:bg-primary-900/30 rounded-full flex items-center justify-center mx-auto mb-4"
-        >
-          <svg
-            class="w-8 h-8 text-primary-700 dark:text-primary-400"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
-            />
-          </svg>
-        </div>
-        <h1 class="text-xl font-semibold text-gray-900 dark:text-white">
-          Demande d'autorisation
-        </h1>
-      </div>
+    <BaseCard variant="raised" padding="lg" class="mx-auto w-full max-w-lg">
+      <h1
+        ref="heading"
+        tabindex="-1"
+        class="text-xl font-semibold text-gray-900 focus:outline-none dark:text-gray-100"
+        data-testid="consent-title"
+      >
+        {{ TITLES[state] }}
+      </h1>
 
-      <!-- Loading -->
-      <div v-if="isLoading" class="px-8 py-12 text-center">
-        <div
-          class="w-8 h-8 border-3 border-primary-200 dark:border-primary-800 border-t-primary-600 dark:border-t-primary-400 rounded-full animate-spin mx-auto"
-        />
-        <p class="mt-3 text-sm text-gray-500 dark:text-gray-400">Chargement…</p>
-      </div>
+      <p
+        v-if="state === 'loading'"
+        role="status"
+        class="mt-2 text-gray-600 dark:text-gray-400"
+      >
+        Chargement…
+      </p>
 
-      <!-- Error -->
-      <div v-else-if="error" class="px-8 pb-8">
-        <div
-          class="p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl text-center"
+      <template v-else-if="state === 'asking'">
+        <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
+          Elle ne fait pas partie de Finance Analyzer. N’acceptez que si vous
+          venez de lancer cette connexion vous-même.
+        </p>
+
+        <dl
+          class="mt-4 space-y-3 rounded-lg bg-gray-50 p-4 text-sm dark:bg-slate-800"
         >
-          <p class="text-sm text-red-700 dark:text-red-400">{{ error }}</p>
-        </div>
-        <BaseButton
-          variant="secondary"
-          block
+          <div>
+            <SectionLabel as="dt">Nom annoncé, non vérifié</SectionLabel>
+            <dd
+              class="mt-0.5 break-words text-gray-900 dark:text-gray-100"
+              data-testid="consent-name"
+            >
+              « <bdi>{{ name }}</bdi> »
+            </dd>
+          </div>
+          <div>
+            <SectionLabel as="dt">Vous serez renvoyé vers</SectionLabel>
+            <dd data-testid="consent-destination">
+              <span
+                class="mt-0.5 block font-semibold break-words text-gray-900 dark:text-gray-100"
+                >{{ destination.address }}</span
+              >
+              <span
+                v-if="destination.note"
+                class="text-gray-600 dark:text-gray-400"
+                >{{ destination.note }}</span
+              >
+            </dd>
+          </div>
+          <div>
+            <SectionLabel as="dt">Compte concerné</SectionLabel>
+            <dd
+              class="mt-0.5 break-words text-gray-900 dark:text-gray-100"
+              data-testid="consent-account"
+            >
+              {{ email }}
+            </dd>
+          </div>
+        </dl>
+
+        <h2 class="mt-5 text-sm font-semibold text-gray-900 dark:text-gray-100">
+          Si vous autorisez, elle pourra&nbsp;:
+        </h2>
+        <ul
+          class="mt-2 list-disc space-y-1.5 pl-5 text-sm text-gray-700 dark:text-gray-300"
+          data-testid="consent-powers"
+        >
+          <li>
+            <strong class="font-semibold">lire</strong> vos opérations, budgets,
+            récurrences, étiquettes et remboursements, ainsi que votre profil et
+            votre adresse e-mail&nbsp;;
+          </li>
+          <li>
+            <strong class="font-semibold">modifier</strong> le classement, les
+            étiquettes et le lissage de vos opérations, créer et régler des
+            remboursements.
+          </li>
+        </ul>
+        <p class="mt-2 text-sm text-gray-700 dark:text-gray-300">
+          Aucun virement n’est possible&nbsp;: Finance Analyzer ne fait que lire
+          vos banques.
+        </p>
+
+        <InlineAlert
+          variant="warning"
+          title="L’accès porte sur tout votre compte"
           class="mt-4"
-          @click="router.push('/dashboard')"
+          data-testid="consent-warning"
         >
-          Retour
-        </BaseButton>
-      </div>
+          Rien ne le limite à cette liste&nbsp;: elle pourrait aussi supprimer
+          des données ou changer votre mot de passe. Votre accord est conservé,
+          et aucun écran ne permet encore de le retirer.
+        </InlineAlert>
 
-      <!-- Consent form -->
-      <div v-else class="px-8 pb-8">
-        <div class="bg-gray-50 dark:bg-slate-800 rounded-xl p-5 mb-6">
-          <p class="text-sm text-gray-600 dark:text-gray-400 mb-2">
-            L'application
-          </p>
-          <p class="text-lg font-semibold text-gray-900 dark:text-white">
-            {{ clientName }}
-          </p>
-          <p class="text-sm text-gray-500 dark:text-gray-400 mt-3">
-            souhaite accéder à votre compte avec les permissions suivantes :
-          </p>
-        </div>
-
-        <!-- Scopes -->
-        <div class="space-y-2 mb-6">
-          <div
-            v-for="scope in scopes"
-            :key="scope"
-            class="flex items-center gap-3 px-4 py-3 bg-primary-50 dark:bg-primary-900/10 border border-primary-100 dark:border-primary-800 rounded-lg"
-          >
-            <svg
-              class="w-5 h-5 text-primary-500 shrink-0"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M5 13l4 4L19 7"
-              />
-            </svg>
-            <span
-              class="text-sm text-gray-700 dark:text-gray-300"
-              :data-testid="`scope-${scope}`"
-              >{{ describeScope(scope) }}</span
-            >
-          </div>
-          <div
-            v-if="scopes.length === 0"
-            class="flex items-center gap-3 px-4 py-3 bg-primary-50 dark:bg-primary-900/10 border border-primary-100 dark:border-primary-800 rounded-lg"
-          >
-            <svg
-              class="w-5 h-5 text-primary-500 shrink-0"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-              />
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
-              />
-            </svg>
-            <span class="text-sm text-gray-700 dark:text-gray-300"
-              >Lecture seule de vos données financières</span
-            >
-          </div>
-        </div>
-
-        <!-- Warning -->
-        <div
-          class="flex items-start gap-2 px-4 py-3 bg-amber-50 dark:bg-amber-900/10 border border-amber-100 dark:border-amber-800 rounded-lg mb-6"
+        <InlineAlert
+          v-if="answerFailed"
+          class="mt-4"
+          data-testid="consent-error"
         >
-          <svg
-            class="w-5 h-5 text-amber-500 shrink-0 mt-0.5"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"
-            />
-          </svg>
-          <p class="text-xs text-amber-700 dark:text-amber-400">
-            Cette application pourra consulter vos transactions, catégories,
-            budgets et statistiques. Elle ne pourra pas modifier vos données.
-          </p>
-        </div>
+          Votre réponse n’a pas pu être envoyée. Vérifiez votre connexion, puis
+          réessayez.
+        </InlineAlert>
 
-        <!-- Buttons -->
-        <div class="flex gap-3">
+        <div class="mt-5 flex gap-3">
           <BaseButton
             variant="secondary"
             class="flex-1"
-            :disabled="isSubmitting"
-            @click="deny"
+            :loading="answering === 'deny'"
+            :disabled="answering !== null"
+            data-testid="consent-deny"
+            @click="answer('deny')"
           >
             Refuser
           </BaseButton>
-          <BaseButton class="flex-1" :loading="isSubmitting" @click="approve">
-            <span v-if="isSubmitting">Autorisation…</span>
-            <span v-else>Autoriser</span>
+          <BaseButton
+            class="flex-1"
+            :loading="answering === 'approve'"
+            :disabled="answering !== null"
+            data-testid="consent-approve"
+            @click="answer('approve')"
+          >
+            Autoriser
           </BaseButton>
         </div>
-      </div>
-    </div>
+        <p class="mt-3 text-center text-xs text-gray-600 dark:text-gray-400">
+          Refuser vous renvoie aussi vers l’application, sans lui donner accès à
+          rien.
+        </p>
+      </template>
+
+      <template v-else-if="isLeaving">
+        <p class="mt-2 text-gray-600 dark:text-gray-400">
+          <template v-if="state === 'denied'">
+            L’application n’a reçu aucun accès à votre compte.
+          </template>
+          <template v-else-if="state === 'alreadyApproved'">
+            Vous aviez donné votre accord à cette application&nbsp;: elle
+            retrouve son accès sans nouvelle question.
+          </template>
+          <template v-else>L’application a accès à votre compte.</template>
+          Retour vers
+          <span class="font-medium break-words" data-testid="consent-return">{{
+            destination.address
+          }}</span>. Si rien ne s’ouvre, revenez-y vous-même&nbsp;: cette page
+          peut être fermée.
+        </p>
+        <div class="mt-6 flex flex-wrap gap-3">
+          <BaseButton data-testid="consent-leave" @click="leave">
+            Revenir à l’application
+          </BaseButton>
+          <BaseButton variant="secondary" to="/dashboard">
+            Aller au tableau de bord
+          </BaseButton>
+        </div>
+      </template>
+
+      <template v-else>
+        <p
+          class="mt-2 text-gray-600 dark:text-gray-400"
+          data-testid="consent-explanation"
+        >
+          <template v-if="state === 'missing'">
+            Cette page s’ouvre depuis l’application qui demande l’accès.
+            Relancez la connexion depuis celle-ci.
+          </template>
+          <template v-else-if="state === 'invalid'">
+            Une demande expire au bout de quelques minutes et ne sert que pour
+            le compte qui l’a ouverte. Relancez la connexion depuis
+            l’application.
+          </template>
+          <template v-else-if="state === 'answered'">
+            Une réponse ne se donne qu’une fois. Pour recommencer, relancez la
+            connexion depuis l’application.
+          </template>
+          <template v-else>
+            Le serveur n’a pas répondu comme prévu. Réessayez sans
+            attendre&nbsp;: une demande expire au bout de quelques minutes.
+          </template>
+        </p>
+        <div class="mt-6 flex flex-wrap gap-3">
+          <BaseButton
+            v-if="state === 'failed'"
+            data-testid="consent-retry"
+            @click="load"
+          >
+            Réessayer
+          </BaseButton>
+          <BaseButton variant="secondary" to="/dashboard">
+            Aller au tableau de bord
+          </BaseButton>
+        </div>
+      </template>
+    </BaseCard>
   </PageShell>
 </template>
