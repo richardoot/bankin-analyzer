@@ -96,27 +96,26 @@
     props.category?.type === 'EXPENSE' ? 'dépense' : 'revenu'
   )
 
-  watch(
-    () => props.category,
-    async category => {
-      summary.value = null
-      error.value = null
-      if (!category) return
+  async function loadSummary(): Promise<void> {
+    const category = props.category
+    summary.value = null
+    error.value = null
+    if (!category) return
 
-      isLoadingSummary.value = true
-      try {
-        summary.value = await api.getCategoryDeletionSummary(category.id)
-      } catch (err) {
-        error.value =
-          err instanceof Error
-            ? err.message
-            : "Impossible de calculer l'impact de la suppression"
-      } finally {
-        isLoadingSummary.value = false
-      }
-    },
-    { immediate: true }
-  )
+    isLoadingSummary.value = true
+    try {
+      summary.value = await api.getCategoryDeletionSummary(category.id)
+    } catch (err) {
+      error.value =
+        err instanceof Error
+          ? err.message
+          : "Impossible de calculer l'impact de la suppression"
+    } finally {
+      isLoadingSummary.value = false
+    }
+  }
+
+  watch(() => props.category, loadSummary, { immediate: true })
 
   function close(): void {
     if (isDeleting.value) return
@@ -170,8 +169,8 @@
           data-testid="deletion-empty"
         >
           Rien n'est rattaché à cette catégorie de {{ typeLabel }} : aucune
-          transaction, sous-catégorie, ligne de budget, association ni demande
-          de remboursement. Sa suppression n'a aucun autre effet.
+          transaction, sous-catégorie, ligne de budget ni demande de
+          remboursement. Sa suppression n'a aucun autre effet.
         </p>
 
         <template v-else>
@@ -305,7 +304,15 @@
         @submit="confirmDelete"
       />
 
-      <InlineAlert v-if="error" class="mt-4" data-testid="deletion-error">
+      <!-- Without its inventory the dialog cannot confirm: try it again. -->
+      <InlineAlert
+        v-if="error"
+        class="mt-4"
+        :retry-label="summary ? undefined : 'Réessayer'"
+        retry-test-id="deletion-summary-retry"
+        data-testid="deletion-error"
+        @retry="loadSummary"
+      >
         {{ error }}
       </InlineAlert>
     </template>

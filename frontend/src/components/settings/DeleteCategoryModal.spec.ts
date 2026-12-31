@@ -209,6 +209,16 @@ describe('DeleteCategoryModal', () => {
       'Réseau indisponible'
     )
     expect(confirmButton().disabled).toBe(true)
+
+    // Trying again brings the inventory, and the way to go on.
+    mockedApi.getCategoryDeletionSummary.mockResolvedValue(emptySummary)
+    q<HTMLButtonElement>('[data-testid="deletion-summary-retry"]').click()
+    await flushPromises()
+
+    expect(
+      document.body.querySelector('[data-testid="deletion-error"]')
+    ).toBeNull()
+    expect(confirmButton().disabled).toBe(false)
   })
 
   it('offers the rows it would unfile, and closes on the way there', async () => {
