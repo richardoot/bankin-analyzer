@@ -498,7 +498,7 @@
       >
         <EmptyState
           title="Aucune transaction pour l'instant"
-          description="Importez vos transactions depuis un export CSV Bankin, ou connectez votre banque pour les recevoir chaque nuit : la mise en place, guidée, demande de créer une application Enable Banking à votre nom."
+          description="Importez vos transactions depuis un export CSV Bankin : vos comptes sont créés avec. Vous pourrez ensuite connecter votre banque pour les recevoir chaque nuit : la mise en place, guidée, demande de créer une application Enable Banking à votre nom."
         >
           <template #icon>
             <svg
@@ -516,18 +516,17 @@
             </svg>
           </template>
           <template #action>
+            <!-- The file first: it creates the accounts a bank is then
+                 matched with. -->
+            <BaseButton to="/import" data-testid="onboarding-import-csv">
+              Importer un CSV
+            </BaseButton>
             <BaseButton
               to="/settings/accounts"
+              variant="secondary"
               data-testid="onboarding-connect-bank"
             >
               Connecter une banque
-            </BaseButton>
-            <BaseButton
-              to="/import"
-              variant="secondary"
-              data-testid="onboarding-import-csv"
-            >
-              Importer un CSV
             </BaseButton>
           </template>
         </EmptyState>
