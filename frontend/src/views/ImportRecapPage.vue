@@ -17,7 +17,10 @@
   import BackLink from '@/components/ui/BackLink.vue'
   import InlineAlert from '@/components/ui/InlineAlert.vue'
   import SkeletonBlock from '@/components/ui/SkeletonBlock.vue'
-  import { transactionsLink as linkToTransactions } from '@/lib/transactionsLink'
+  import {
+    NO_CATEGORY,
+    transactionsLink as linkToTransactions,
+  } from '@/lib/transactionsLink'
   import IconCheckCircle from '@/components/icons/IconCheckCircle.vue'
 
   const route = useRoute()
@@ -33,6 +36,7 @@
     error.value = null
     try {
       history.value = await api.getImportHistory(importId.value)
+      void countToFile(history.value)
     } catch (err) {
       error.value =
         err instanceof Error
@@ -44,6 +48,36 @@
   }
 
   onMounted(load)
+
+  /**
+   * How many of these rows no category claimed: the next thing to do, and
+   * the reason most people come back to the list. Null until known, and
+   * when it cannot be read: the recap stands without it.
+   */
+  const toFile = ref<number | null>(null)
+
+  async function countToFile(h: ImportHistoryDto): Promise<void> {
+    toFile.value = null
+    if (h.transactionsImported === 0) return
+    try {
+      const { meta } = await api.getTransactions({
+        importId: h.id,
+        categoryId: NO_CATEGORY,
+        limit: 1,
+      })
+      toFile.value = meta.total
+    } catch {
+      // The link to all the rows is there either way.
+    }
+  }
+
+  const toFileLink = computed(() =>
+    linkToTransactions({
+      importId: importId.value,
+      categoryId: NO_CATEGORY,
+      label: 'À classer dans cet import',
+    })
+  )
 
   /** The rows this import wrote — exactly those, by the import's id. */
   const transactionsLink = computed(() => {
@@ -62,7 +96,7 @@
   <PageShell width="narrow">
     <BackLink to="/accounts" class="mb-4">Comptes</BackLink>
     <StepIndicator
-      class="mb-8"
+      class="mb-4 sm:mb-8"
       :steps="['Dépôt', 'Aperçu', 'Doublons', 'Récapitulatif']"
       :current="4"
     />
@@ -93,16 +127,16 @@
     </InlineAlert>
 
     <BaseCard v-else-if="history" padding="lg" data-testid="recap-card">
-      <div class="flex justify-center mb-6">
+      <div class="flex justify-center mb-4 sm:mb-6">
         <div
-          class="flex h-16 w-16 items-center justify-center rounded-full"
+          class="flex h-12 w-12 items-center justify-center rounded-full sm:h-16 sm:w-16"
           :class="
             isStillRunning
               ? 'bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400'
               : 'bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400'
           "
         >
-          <IconCheckCircle class="h-8 w-8" />
+          <IconCheckCircle class="h-6 w-6 sm:h-8 sm:w-8" />
         </div>
       </div>
 
@@ -111,20 +145,20 @@
       >
         {{ isStillRunning ? 'Import en cours' : 'Import terminé' }}
       </h1>
-      <p class="text-gray-600 dark:text-gray-400 text-center mb-8">
+      <p class="text-gray-600 dark:text-gray-400 text-center mb-4 sm:mb-8">
         {{ formatDateTime(history.createdAt) }}
         <template v-if="history.fileName"> · {{ history.fileName }}</template>
       </p>
 
-      <div class="grid grid-cols-2 gap-4 mb-6">
+      <div class="grid grid-cols-2 gap-3 mb-4 sm:gap-4 sm:mb-6">
         <div
-          class="bg-green-50 dark:bg-green-900/20 rounded-xl p-6 text-center"
+          class="bg-green-50 dark:bg-green-900/20 rounded-xl p-3 sm:p-6 text-center"
         >
           <div
-            class="text-4xl font-bold text-green-700 dark:text-green-400 mb-1"
+            class="text-2xl sm:text-4xl font-bold text-green-700 dark:text-green-400 mb-1"
             data-testid="recap-imported"
           >
-            {{ history.transactionsImported }}
+            {{ history.transactionsImported.toLocaleString('fr-FR') }}
           </div>
           <div class="text-sm font-medium text-green-800 dark:text-green-300">
             Transactions importées
@@ -132,34 +166,38 @@
         </div>
 
         <div
-          class="bg-amber-50 dark:bg-amber-900/20 rounded-xl p-6 text-center"
+          class="bg-amber-50 dark:bg-amber-900/20 rounded-xl p-3 sm:p-6 text-center"
         >
           <div
-            class="text-4xl font-bold text-amber-700 dark:text-amber-400 mb-1"
+            class="text-2xl sm:text-4xl font-bold text-amber-700 dark:text-amber-400 mb-1"
             data-testid="recap-duplicates"
           >
-            {{ history.duplicatesSkipped }}
+            {{ history.duplicatesSkipped.toLocaleString('fr-FR') }}
           </div>
           <div class="text-sm font-medium text-amber-800 dark:text-amber-300">
             Doublons ignorés
           </div>
         </div>
 
-        <div class="bg-gray-100 dark:bg-slate-800 rounded-xl p-6 text-center">
+        <div
+          class="bg-gray-100 dark:bg-slate-800 rounded-xl p-3 sm:p-6 text-center"
+        >
           <div
-            class="text-4xl font-bold text-gray-600 dark:text-gray-300 mb-1"
+            class="text-2xl sm:text-4xl font-bold text-gray-600 dark:text-gray-300 mb-1"
             data-testid="recap-total"
           >
-            {{ history.totalInFile }}
+            {{ history.totalInFile.toLocaleString('fr-FR') }}
           </div>
           <div class="text-sm font-medium text-gray-700 dark:text-gray-400">
             Lignes dans le fichier
           </div>
         </div>
 
-        <div class="bg-blue-50 dark:bg-blue-900/20 rounded-xl p-6 text-center">
+        <div
+          class="bg-blue-50 dark:bg-blue-900/20 rounded-xl p-3 sm:p-6 text-center"
+        >
           <div
-            class="text-4xl font-bold text-blue-600 dark:text-blue-400 mb-1"
+            class="text-2xl sm:text-4xl font-bold text-blue-600 dark:text-blue-400 mb-1"
             data-testid="recap-accounts"
           >
             {{ history.accounts.length }}
@@ -176,7 +214,7 @@
 
       <p
         v-if="history.dateRangeStart && history.dateRangeEnd"
-        class="mb-6 text-center text-sm text-gray-600 dark:text-gray-400"
+        class="mb-4 text-center text-sm text-gray-600 sm:mb-6 dark:text-gray-400"
         data-testid="recap-range"
       >
         Du {{ formatDate(history.dateRangeStart) }} au
@@ -186,33 +224,54 @@
         </template>
       </p>
 
-      <InlineAlert
+      <p
         v-if="history.duplicatesSkipped > 0"
-        variant="info"
-        class="mb-6"
+        class="mb-4 text-center text-sm text-gray-600 sm:mb-6 dark:text-gray-400"
+        data-testid="recap-duplicates-note"
       >
-        Les {{ history.duplicatesSkipped }} transactions en doublon ont été
-        automatiquement ignorées pour éviter les doublons dans votre historique.
-      </InlineAlert>
+        {{
+          history.duplicatesSkipped > 1
+            ? `${history.duplicatesSkipped.toLocaleString('fr-FR')} transactions en doublon n'ont pas été ajoutées une seconde fois.`
+            : "1 transaction en doublon n'a pas été ajoutée une seconde fois."
+        }}
+      </p>
 
-      <!-- Where to go from here: the flow closes, it does not end. -->
-      <div class="flex flex-col gap-3 sm:flex-row">
+      <!-- Where to go from here: the rows no category claimed first, the
+           others are already in their place. -->
+      <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
         <BaseButton
+          v-if="toFile"
+          :to="toFileLink"
+          class="flex-1"
+          data-testid="recap-to-file"
+        >
+          {{
+            toFile > 1
+              ? `Classer ${toFile.toLocaleString('fr-FR')} transactions`
+              : 'Classer 1 transaction'
+          }}
+        </BaseButton>
+        <BaseButton
+          v-if="history.transactionsImported > 0"
           :to="transactionsLink"
+          :variant="toFile ? 'secondary' : 'primary'"
           class="flex-1"
           data-testid="recap-transactions"
         >
           Voir les transactions importées
         </BaseButton>
-        <BaseButton
-          to="/import"
-          variant="secondary"
-          class="flex-1"
-          data-testid="recap-new-import"
-        >
-          Nouvel import
-        </BaseButton>
       </div>
+      <p
+        v-if="toFile"
+        class="mt-3 text-center text-sm text-gray-600 dark:text-gray-400"
+      >
+        {{
+          toFile > 1
+            ? "Ces transactions n'ont pas encore de catégorie"
+            : "Cette transaction n'a pas encore de catégorie"
+        }}
+        : sans elle, votre budget et vos analyses restent incomplets.
+      </p>
       <nav
         class="mt-4 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm"
         aria-label="Suite de l'import"
@@ -222,6 +281,13 @@
           class="inline-flex min-h-[44px] items-center font-medium text-primary-700 hover:underline sm:min-h-0 dark:text-primary-400"
         >
           Retour aux comptes
+        </RouterLink>
+        <RouterLink
+          to="/import"
+          class="inline-flex min-h-[44px] items-center font-medium text-primary-700 hover:underline sm:min-h-0 dark:text-primary-400"
+          data-testid="recap-new-import"
+        >
+          Nouvel import
         </RouterLink>
         <RouterLink
           to="/import/history"

@@ -175,6 +175,33 @@
     }
   }
 
+  /**
+   * A row already in the account is skipped whatever happens, and a weekly
+   * export repeats hundreds of them: past a handful they are counted and
+   * folded, then shown a page at a time.
+   */
+  const EXTERNAL_FOLD = 5
+  const EXTERNAL_PAGE = 20
+  const externalShown = ref(0)
+  watch(
+    () => props.previewResult,
+    result => {
+      const count = result?.externalDuplicates.length ?? 0
+      externalShown.value = count <= EXTERNAL_FOLD ? count : 0
+    },
+    { immediate: true }
+  )
+  const shownExternalDuplicates = computed(
+    () =>
+      props.previewResult?.externalDuplicates.slice(0, externalShown.value) ??
+      []
+  )
+  const externalLeft = computed(
+    () =>
+      (props.previewResult?.externalDuplicates.length ?? 0) -
+      externalShown.value
+  )
+
   function handleClose() {
     emit('close')
   }
@@ -222,7 +249,9 @@
             <p class="text-2xl font-bold text-amber-700 dark:text-amber-400">
               {{ previewResult.internalDuplicateCount }}
             </p>
-            <p class="text-gray-600 dark:text-gray-400">Doublons internes</p>
+            <p class="text-gray-600 dark:text-gray-400">
+              En double dans le fichier
+            </p>
           </div>
           <div class="text-center">
             <!-- Already in the account: skipped, nothing goes wrong — neutral,
@@ -243,7 +272,7 @@
       >
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="font-medium text-gray-900 dark:text-gray-100">
-            Doublons internes (dans ce fichier)
+            En double dans ce fichier
           </h3>
           <BaseCheckbox
             :model-value="allInternalSelected"
@@ -254,8 +283,8 @@
           />
         </div>
         <p class="text-sm text-gray-500 dark:text-gray-400">
-          Ces transactions apparaissent plusieurs fois dans votre fichier.
-          Sélectionnez celles à importer.
+          Ces lignes sont identiques : même date, même montant, même libellé.
+          Cochez-les toutes si ce sont bien des achats distincts.
         </p>
 
         <div
@@ -323,9 +352,10 @@
       >
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="font-medium text-gray-900 dark:text-gray-100">
-            Déjà en base de données
+            Déjà dans vos comptes
           </h3>
           <BaseCheckbox
+            v-if="externalShown > 0"
             :model-value="allExternalSelected"
             :indeterminate="someExternalSelected"
             label="Tout sélectionner"
@@ -334,13 +364,19 @@
           />
         </div>
         <p class="text-sm text-gray-500 dark:text-gray-400">
-          Ces transactions existent déjà dans votre historique. Cochez pour les
-          importer quand même.
+          {{
+            previewResult.externalDuplicateCount > 1
+              ? `${previewResult.externalDuplicateCount.toLocaleString('fr-FR')} transactions ont déjà été importées : elles sont ignorées.`
+              : 'Une transaction a déjà été importée : elle est ignorée.'
+          }}
+          <template v-if="externalShown > 0">
+            Cochez pour en importer quand même.
+          </template>
         </p>
 
         <div
-          v-for="dup in previewResult.externalDuplicates"
-          :key="dup.hash"
+          v-for="dup in shownExternalDuplicates"
+          :key="dup.uploaded.index"
           class="overflow-hidden rounded-lg border border-gray-200 dark:border-slate-700"
           :data-testid="`external-row-${dup.uploaded.index}`"
         >
@@ -348,7 +384,7 @@
             class="border-b border-gray-200 bg-gray-50 px-4 py-2 dark:border-slate-700 dark:bg-slate-800"
           >
             <span class="text-sm font-medium text-gray-800 dark:text-gray-200">
-              Transaction #{{ dup.uploaded.index + 1 }} existe déjà
+              {{ dup.uploaded.description }}
             </span>
           </div>
 
@@ -358,7 +394,7 @@
           >
             <!-- Uploaded -->
             <div class="p-4">
-              <SectionLabel class="mb-2">Dans l'import</SectionLabel>
+              <SectionLabel class="mb-2">Dans le fichier</SectionLabel>
               <dl class="space-y-1 text-sm">
                 <div class="flex gap-2">
                   <dt class="shrink-0 text-gray-500 dark:text-gray-400">
@@ -398,7 +434,7 @@
 
             <!-- Existing -->
             <div class="bg-gray-50 p-4 dark:bg-slate-800">
-              <SectionLabel class="mb-2">En base</SectionLabel>
+              <SectionLabel class="mb-2">Dans vos comptes</SectionLabel>
               <dl class="space-y-1 text-sm">
                 <div class="flex gap-2">
                   <dt class="shrink-0 text-gray-500 dark:text-gray-400">
@@ -471,6 +507,20 @@
             />
           </div>
         </div>
+
+        <BaseButton
+          v-if="externalLeft > 0"
+          variant="secondary"
+          size="sm"
+          data-testid="external-show-more"
+          @click="externalShown += EXTERNAL_PAGE"
+        >
+          {{
+            externalShown === 0
+              ? 'Les passer en revue'
+              : `En afficher ${Math.min(EXTERNAL_PAGE, externalLeft)} de plus`
+          }}
+        </BaseButton>
       </section>
     </div>
 
@@ -483,7 +533,7 @@
         <span class="font-medium text-gray-500 dark:text-gray-400">{{
           totalSkipped
         }}</span>
-        ignorées
+        {{ totalSkipped > 1 ? 'ignorées' : 'ignorée' }}
       </p>
     </template>
 
@@ -497,7 +547,8 @@
         data-testid="duplicates-confirm"
         @click="handleConfirm"
       >
-        Importer {{ totalToImport }} transactions
+        Importer {{ totalToImport.toLocaleString('fr-FR') }}
+        {{ totalToImport > 1 ? 'transactions' : 'transaction' }}
       </BaseButton>
     </template>
   </BaseModal>

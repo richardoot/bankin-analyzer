@@ -69,7 +69,8 @@ export class PartialImportError extends Error {
 interface PreDeduplicationResult {
   deduplicated: ImportTransactionDto[]
   internalDuplicates: InternalDuplicateDto[]
-  indexMapping: Map<number, number> // original index -> deduplicated index
+  /** For each deduplicated row, where the file has it. */
+  originalIndices: number[]
 }
 
 /**
@@ -101,7 +102,7 @@ async function preDeduplicateTransactions(
     return {
       deduplicated: [],
       internalDuplicates: [],
-      indexMapping: new Map(),
+      originalIndices: [],
     }
   }
 
@@ -118,14 +119,14 @@ async function preDeduplicateTransactions(
   // Build results
   const internalDuplicates: InternalDuplicateDto[] = []
   const deduplicated: ImportTransactionDto[] = []
-  const indexMapping = new Map<number, number>()
+  const originalIndices: number[] = []
   const seenHashes = new Set<string>()
 
   hashed.forEach(({ transaction, hash }, index) => {
     if (seenHashes.has(hash)) return // duplicate already seen -> skip
 
     const indices = hashToIndices.get(hash) ?? []
-    indexMapping.set(index, deduplicated.length)
+    originalIndices.push(index)
     deduplicated.push(transaction)
     seenHashes.add(hash)
 
@@ -140,7 +141,43 @@ async function preDeduplicateTransactions(
     }
   })
 
-  return { deduplicated, internalDuplicates, indexMapping }
+  return { deduplicated, internalDuplicates, originalIndices }
+}
+
+/**
+ * The rows to send once the user has decided, each marked or not to bypass
+ * the server's duplicate check.
+ *
+ * A row met once goes as it is. Of rows identical within the file, only the
+ * chosen ones go: the first under its plain identity, so that importing the
+ * same file again recognises it, the others forced, since they would be
+ * refused as copies of the first. A row already in the account goes only
+ * when chosen, and then forced.
+ */
+export async function rowsToSend(
+  transactions: ImportTransactionDto[],
+  chosen: Set<number>,
+  alreadyImported: Set<number>
+): Promise<ImportTransactionDto[]> {
+  const hashed = await computeAllHashes(transactions)
+  const occurrences = new Map<string, number>()
+  for (const { hash } of hashed) {
+    occurrences.set(hash, (occurrences.get(hash) ?? 0) + 1)
+  }
+
+  const rows: ImportTransactionDto[] = []
+  const sent = new Set<string>()
+  hashed.forEach(({ transaction, hash }, index) => {
+    if (alreadyImported.has(index)) {
+      if (chosen.has(index)) rows.push({ ...transaction, forceImport: true })
+      return
+    }
+    const repeated = (occurrences.get(hash) ?? 0) > 1
+    if (repeated && !chosen.has(index)) return
+    rows.push({ ...transaction, forceImport: sent.has(hash) })
+    sent.add(hash)
+  })
+  return rows
 }
 
 /**
@@ -164,31 +201,51 @@ function toUploadedDto(
 }
 
 /**
- * Consolidate preview results from multiple chunks
+ * Consolidate preview results from multiple chunks.
+ *
+ * The server numbers rows within the chunk it was given: each is put back
+ * at its place in the file, or « importer quand même » would force another
+ * row. A row repeated in the file and already in the account is reported
+ * once, as already there, for every line that carries it.
  */
 function consolidatePreviewResults(
   chunkResults: ImportPreviewResultDto[],
-  frontendInternalDuplicates: InternalDuplicateDto[],
+  repeated: InternalDuplicateDto[],
+  originalIndices: number[],
   originalTotal: number
 ): ConsolidatedPreview {
   let newCount = 0
-  let externalDuplicateCount = 0
-  const allExternalDuplicates: ExternalDuplicateDto[] = []
+  const externalDuplicates: ExternalDuplicateDto[] = []
+  const repeatedByFirst = new Map(repeated.map(g => [g.indices[0], g]))
+  const known = new Set<InternalDuplicateDto>()
 
-  for (const result of chunkResults) {
+  chunkResults.forEach((result, chunk) => {
     newCount += result.newCount
-    externalDuplicateCount += result.externalDuplicateCount
-    allExternalDuplicates.push(...result.externalDuplicates)
-    // Internal duplicates from backend are ignored (we pre-deduplicated)
-  }
+    for (const duplicate of result.externalDuplicates) {
+      const index =
+        originalIndices[chunk * CHUNK_SIZE + duplicate.uploaded.index] ??
+        duplicate.uploaded.index
+      const group = repeatedByFirst.get(index)
+      if (group) known.add(group)
+      for (const line of group?.indices ?? [index]) {
+        externalDuplicates.push({
+          ...duplicate,
+          uploaded: { ...duplicate.uploaded, index: line },
+        })
+      }
+    }
+  })
 
+  const internalDuplicates = repeated.filter(group => !known.has(group))
   return {
-    newCount,
-    internalDuplicateCount: frontendInternalDuplicates.length,
-    externalDuplicateCount,
+    // The first line of each repeated group was sent, and counted as new,
+    // but it waits for a decision like the others.
+    newCount: Math.max(0, newCount - internalDuplicates.length),
+    internalDuplicateCount: internalDuplicates.length,
+    externalDuplicateCount: externalDuplicates.length,
     total: originalTotal,
-    internalDuplicates: frontendInternalDuplicates,
-    externalDuplicates: allExternalDuplicates,
+    internalDuplicates,
+    externalDuplicates,
   }
 }
 
@@ -217,7 +274,7 @@ export function useChunkedImport() {
     }
 
     // Pre-deduplicate
-    const { deduplicated, internalDuplicates } =
+    const { deduplicated, internalDuplicates, originalIndices } =
       await preDeduplicateTransactions(transactions)
 
     const chunks = chunkArray(deduplicated, CHUNK_SIZE)
@@ -256,6 +313,7 @@ export function useChunkedImport() {
     return consolidatePreviewResults(
       results,
       internalDuplicates,
+      originalIndices,
       transactions.length
     )
   }
@@ -263,13 +321,15 @@ export function useChunkedImport() {
   /**
    * Import transactions with chunking and automatic retry.
    * @param transactions All transactions from CSV
-   * @param forceImportIndices Indices of transactions to force-import (bypass duplicate check)
+   * @param chosenIndices Duplicates the user asked to import all the same
    * @param importHistoryId Optional import history ID to link transactions to
+   * @param alreadyImported Rows the preview found in the account
    */
   async function chunkedImportTransactions(
     transactions: ImportTransactionDto[],
-    forceImportIndices: Set<number> = new Set(),
-    importHistoryId?: string
+    chosenIndices: Set<number> = new Set(),
+    importHistoryId?: string,
+    alreadyImported: Set<number> = new Set()
   ): Promise<ImportResultDto> {
     progress.value = {
       phase: 'hashing',
@@ -279,16 +339,9 @@ export function useChunkedImport() {
       message: "Préparation de l'import…",
     }
 
-    // Apply forceImport flags to selected transactions
-    const withForceFlags = transactions.map((tx, idx) => ({
-      ...tx,
-      forceImport: forceImportIndices.has(idx),
-    }))
+    const rows = await rowsToSend(transactions, chosenIndices, alreadyImported)
 
-    // Pre-deduplicate (keeping forceImport transactions)
-    const { deduplicated } = await preDeduplicateTransactions(withForceFlags)
-
-    const chunks = chunkArray(deduplicated, CHUNK_SIZE)
+    const chunks = chunkArray(rows, CHUNK_SIZE)
 
     progress.value = {
       phase: 'importing',
@@ -375,7 +428,9 @@ export function useChunkedImport() {
 
     return {
       imported: totalImported,
-      duplicates: totalDuplicates,
+      // Every line of the file that added nothing, the ones held back here
+      // included: imported and ignored add up to what the file holds.
+      duplicates: transactions.length - totalImported,
       total: transactions.length,
     }
   }

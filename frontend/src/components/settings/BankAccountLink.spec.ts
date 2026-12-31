@@ -134,11 +134,32 @@ describe('BankAccountLink', () => {
     expect(wrapper.emitted('assign')?.[0]).toEqual(['acc-2'])
   })
 
-  it('emits toggle-ingestion when the toggle is pressed', async () => {
+  it('keeps the toggle off until the account is matched, and says so', () => {
     const wrapper = mount(BankAccountLink, {
       props: {
         discovered: discoveredAccount(),
         account: null,
+        bankName: 'Boursorama Banque',
+        expanded: false,
+        saving: false,
+        accountOptions: [account()],
+      },
+    })
+
+    const toggle = wrapper.get('[data-testid="ingest-toggle"]')
+    expect(toggle.attributes('disabled')).toBeDefined()
+    expect(toggle.attributes('aria-checked')).toBe('false')
+    expect(wrapper.text()).toContain('Pas lu')
+    expect(wrapper.text()).toContain('Une fois le compte choisi')
+    expect(wrapper.text()).toContain('Compte courant')
+    expect(wrapper.text()).not.toContain('CACC')
+  })
+
+  it('emits toggle-ingestion when the toggle is pressed', async () => {
+    const wrapper = mount(BankAccountLink, {
+      props: {
+        discovered: discoveredAccount({ accountId: 'acc-1' }),
+        account: account(),
         bankName: 'Boursorama Banque',
         expanded: false,
         saving: false,

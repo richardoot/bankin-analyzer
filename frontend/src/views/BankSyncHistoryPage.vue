@@ -225,7 +225,7 @@
         >
           <div class="flex min-w-0 flex-1 items-center gap-3">
             <div
-              class="flex h-10 w-10 items-center justify-center rounded-full"
+              class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
               :class="getStatusClass(run).bg"
             >
               <svg

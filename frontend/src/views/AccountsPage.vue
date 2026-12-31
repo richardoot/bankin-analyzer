@@ -30,6 +30,15 @@
   import IconChevronRight from '@/components/icons/IconChevronRight.vue'
   import BaseCard from '@/components/ui/BaseCard.vue'
   import { transactionsLink } from '@/lib/transactionsLink'
+  import SyncRunSummary from '@/components/settings/SyncRunSummary.vue'
+  import { useLastSyncRuns } from '@/composables/useLastSyncRuns'
+  import {
+    bankSyncError,
+    bankSyncMessage,
+    isFreshlyRead,
+    readsSomething,
+    syncOutcomeLabel,
+  } from '@/lib/bankSyncMessages'
 
   const accountsStore = useAccountsStore()
   const toast = useToast()
@@ -51,6 +60,8 @@
   const isSyncingAll = ref(false)
   /** Le dernier résultat de synchro, affiché sur la carte concernée. */
   const outcomeById = ref<Map<string, SyncOutcomeDto>>(new Map())
+  /** Ce que la dernière synchro a rapporté, la nocturne comprise. */
+  const { lastRuns, loadLastRuns } = useLastSyncRuns()
 
   // ── Groupement : quel compte vit sous quelle banque ───────────────────────
   /** Les comptes locaux liés à cette connexion, dans l'ordre du store. */
@@ -109,10 +120,20 @@
     if (connection.action === 'reconnect') {
       return { tone: 'danger', label: 'Reconnexion requise' }
     }
+    if (!readsSomething(connection)) {
+      return { tone: 'warn', label: 'À terminer' }
+    }
     const days = connection.daysUntilConsentExpires
     if (days !== null && days <= 14) {
-      return { tone: 'warn', label: `Consentement expire dans ${days} j` }
+      return {
+        tone: 'warn',
+        label:
+          days > 0
+            ? `Autorisation : encore ${days} j`
+            : 'Autorisation : dernier jour',
+      }
     }
+    if (isFreshlyRead(connection)) return { tone: 'ok', label: 'À jour' }
     if (connection.action === 'skip') {
       return { tone: 'warn', label: 'En attente' }
     }
@@ -126,7 +147,7 @@
   }
 
   const fetchableConnections = computed(() =>
-    connections.value.filter(c => c.action === 'fetch')
+    connections.value.filter(c => c.action === 'fetch' && readsSomething(c))
   )
 
   // ── Logos ─────────────────────────────────────────────────────────────────
@@ -165,20 +186,6 @@
 
   function formatLongDate(value: string | null): string | null {
     return value ? formatDate(value, 'long') : null
-  }
-
-  function outcomeLabel(outcome: SyncOutcomeDto): string {
-    const parts = [
-      `${outcome.inserted} nouvelle(s)`,
-      `${outcome.claimed} déjà connue(s)`,
-    ]
-    if (outcome.skippedAmbiguous > 0) {
-      parts.push(`${outcome.skippedAmbiguous} à trancher`)
-    }
-    if (outcome.skippedTooOld > 0) {
-      parts.push(`${outcome.skippedTooOld} antérieure(s) à l'historique`)
-    }
-    return parts.join(', ')
   }
 
   // ── Actions ───────────────────────────────────────────────────────────────
@@ -232,9 +239,7 @@
       return true
     } catch (err) {
       toast.error(
-        err instanceof Error
-          ? `${connection.aspspName} : ${err.message}`
-          : `${connection.aspspName} : synchronisation impossible`
+        `${connection.aspspName} : ${bankSyncError(err, 'synchronisation impossible')}`
       )
       return false
     } finally {
@@ -246,7 +251,10 @@
     const ok = await synchronise(connection)
     if (ok) {
       const outcome = outcomeById.value.get(connection.id)
-      if (outcome) toast.success(outcomeLabel(outcome))
+      if (outcome) toast.success(syncOutcomeLabel(outcome))
+      await Promise.all([refresh(), loadLastRuns()])
+    } else {
+      // Le refus a pu changer l'état : autorisation expirée, quota atteint.
       await refresh()
     }
   }
@@ -271,10 +279,10 @@
       }
       if (banks > 0) {
         toast.success(
-          `${banks} banque(s) synchronisée(s) · ${inserted} nouvelle(s) transaction(s)`
+          `${banks > 1 ? `${banks} banques synchronisées` : '1 banque synchronisée'} : ${syncOutcomeLabel({ inserted, claimed: 0 }).toLowerCase()}`
         )
       }
-      await refresh()
+      await Promise.all([refresh(), loadLastRuns()])
     } finally {
       isSyncingAll.value = false
     }
@@ -296,7 +304,7 @@
       })
       window.location.href = url
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Reconnexion impossible')
+      toast.error(bankSyncError(err, 'Reconnexion impossible'))
       reconnecting.value = null
     }
   }
@@ -311,8 +319,11 @@
       latestImportDate.value = importDate.value.date
     }
     isLoading.value = false
-    // Après le rendu : la page n'attend pas les logos.
-    void loadLogos()
+    // Après le rendu : la page n'attend ni les logos, ni les synchros passées.
+    if (connections.value.length > 0) {
+      void loadLogos()
+      void loadLastRuns()
+    }
   })
 </script>
 
@@ -434,30 +445,42 @@
                   le
                   {{ formatDateTime(connection.lastSyncErrorAt) }}</template
                 >
-                : {{ connection.lastSyncError }}
+                : {{ bankSyncMessage(connection.lastSyncError) }}
               </p>
               <!-- La raison de la policy, jamais tue : quota, intervalle,
                    demande de la banque. -->
               <p
                 v-if="connection.action === 'skip'"
-                class="mt-1 text-xs text-amber-700 dark:text-amber-400"
+                class="mt-1 text-xs"
+                :class="
+                  isFreshlyRead(connection)
+                    ? 'text-gray-500 dark:text-gray-400'
+                    : 'text-amber-700 dark:text-amber-400'
+                "
                 data-testid="skip-reason"
               >
-                {{ connection.reason }}
+                {{ bankSyncMessage(connection.reason) }}
               </p>
-              <p
-                v-if="outcomeById.get(connection.id)"
-                class="mt-1 text-xs text-primary-700 dark:text-primary-400"
-                aria-live="polite"
-                data-testid="sync-outcome"
-              >
-                {{ outcomeLabel(outcomeById.get(connection.id)!) }}
-              </p>
+              <SyncRunSummary
+                :outcome="outcomeById.get(connection.id)"
+                :last="lastRuns.get(connection.aspspName)"
+              />
             </div>
           </div>
 
+          <!-- Rien n'est lu : synchroniser serait refusé. On finit d'abord. -->
           <BaseButton
-            v-if="connection.action === 'fetch'"
+            v-if="
+              connection.action !== 'reconnect' && !readsSomething(connection)
+            "
+            to="/settings/accounts"
+            size="sm"
+            data-testid="choose-accounts-button"
+          >
+            Choisir les comptes à lire
+          </BaseButton>
+          <BaseButton
+            v-else-if="connection.action === 'fetch'"
             variant="secondary"
             size="sm"
             data-testid="sync-one-button"
@@ -536,14 +559,8 @@
           v-else
           class="mt-4 border-t border-gray-100 pt-3 text-sm text-gray-500 dark:border-slate-800 dark:text-gray-400"
         >
-          Aucun compte relié pour l'instant :
-          <RouterLink
-            to="/settings/accounts"
-            class="inline-flex min-h-[44px] items-center font-medium text-primary-700 hover:underline sm:min-h-0 dark:text-primary-400"
-          >
-            choisissez lesquels lire dans les réglages des comptes
-          </RouterLink>
-          .
+          Aucun compte relié pour l'instant : rien n'arrive encore de cette
+          banque.
         </p>
       </BaseCard>
 
@@ -555,10 +572,20 @@
       >
         <EmptyState
           title="Aucune banque connectée"
-          description="Connectez votre banque pour synchroniser vos transactions automatiquement — ou continuez avec les imports CSV ci-dessous."
+          :description="
+            accountsStore.sortedAccounts.length > 0
+              ? 'Connectez votre banque pour recevoir vos transactions chaque nuit. La mise en place, à faire une seule fois, passe par une application Enable Banking à votre nom.'
+              : 'Commencez par importer un export CSV ci-dessous : il crée vos comptes, auxquels votre banque pourra ensuite être reliée.'
+          "
         >
           <template #action>
-            <BaseButton to="/settings/accounts"
+            <BaseButton
+              to="/settings/accounts"
+              :variant="
+                accountsStore.sortedAccounts.length > 0
+                  ? 'primary'
+                  : 'secondary'
+              "
               >Connecter une banque</BaseButton
             >
           </template>
@@ -570,7 +597,7 @@
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100">
-              Comptes CSV / manuels
+              Comptes alimentés par import CSV
             </h2>
             <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
               <template v-if="latestImportDate">
@@ -580,7 +607,13 @@
               <template v-else>Aucun import pour l'instant.</template>
             </p>
           </div>
-          <BaseButton to="/import" variant="secondary" size="sm">
+          <BaseButton
+            to="/import"
+            :variant="
+              accountsStore.sortedAccounts.length > 0 ? 'secondary' : 'primary'
+            "
+            size="sm"
+          >
             Importer un CSV
           </BaseButton>
         </div>
@@ -607,7 +640,7 @@
           v-else-if="accountsStore.error === null"
           class="mt-4 border-t border-gray-100 pt-3 text-sm text-gray-500 dark:border-slate-800 dark:text-gray-400"
         >
-          Aucun compte alimenté à la main. Un import CSV en créera.
+          Aucun compte ici. Un import CSV crée ceux qu'il contient.
         </p>
       </BaseCard>
 

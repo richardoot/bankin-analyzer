@@ -93,7 +93,7 @@ describe('DuplicatesReviewModal', () => {
 
     await row.find('input').setValue(true)
 
-    expect(summary(wrapper)).toBe('12 à importer, 1 ignorées')
+    expect(summary(wrapper)).toBe('12 à importer, 1 ignorée')
   })
 
   it('offers to force a row already in the base, from a labelled checkbox', async () => {
@@ -105,7 +105,7 @@ describe('DuplicatesReviewModal', () => {
     )
     await force.setValue(true)
 
-    expect(summary(wrapper)).toBe('12 à importer, 1 ignorées')
+    expect(summary(wrapper)).toBe('12 à importer, 1 ignorée')
     await wrapper.get('[data-testid="duplicates-confirm"]').trigger('click')
     expect(wrapper.emitted('confirm')?.[0]?.[0]).toEqual(new Set([3, 9]))
   })
@@ -114,7 +114,7 @@ describe('DuplicatesReviewModal', () => {
     const wrapper = mountModal()
 
     await wrapper.get('[data-testid="internal-select-all"]').setValue(true)
-    expect(summary(wrapper)).toBe('12 à importer, 1 ignorées')
+    expect(summary(wrapper)).toBe('12 à importer, 1 ignorée')
 
     await wrapper.get('[data-testid="internal-select-all"]').setValue(false)
     expect(summary(wrapper)).toBe('10 à importer, 3 ignorées')
@@ -153,5 +153,34 @@ describe('DuplicatesReviewModal', () => {
     const link = wrapper.get('[data-testid="existing-transaction-link-9"]')
     expect(link.attributes('target')).toBe('_blank')
     expect(link.attributes('href')).toBe('/transactions?ids=tx-1&label=Netflix')
+  })
+
+  it('counts a long list of rows already there, and shows it a page at a time', async () => {
+    const [known] = preview.externalDuplicates
+    if (!known) throw new Error('fixture')
+    const wrapper = mountModal({
+      ...preview,
+      externalDuplicateCount: 45,
+      externalDuplicates: Array.from({ length: 45 }, (_, i) => ({
+        ...known,
+        uploaded: { ...known.uploaded, index: 100 + i },
+      })),
+    })
+    const rows = () => wrapper.findAll('[data-testid^="external-row-"]').length
+
+    expect(rows()).toBe(0)
+    expect(wrapper.get('[data-testid="external-duplicates"]').text()).toContain(
+      '45 transactions ont déjà été importées'
+    )
+
+    const more = () => wrapper.get('[data-testid="external-show-more"]')
+    await more().trigger('click')
+    expect(rows()).toBe(20)
+    await more().trigger('click')
+    await more().trigger('click')
+    expect(rows()).toBe(45)
+    expect(wrapper.find('[data-testid="external-show-more"]').exists()).toBe(
+      false
+    )
   })
 })
