@@ -53,7 +53,11 @@ describe('EmailConfirmationPage', () => {
   })
 
   it('says when the resend failed', async () => {
-    authState.resendConfirmation.mockRejectedValue(new Error('Rate limit'))
+    authState.resendConfirmation.mockRejectedValue(
+      Object.assign(new Error('Rate limit'), {
+        code: 'over_email_send_rate_limit',
+      })
+    )
     const wrapper = mount(EmailConfirmationPage, {
       global: { plugins: [router] },
     })
@@ -62,7 +66,7 @@ describe('EmailConfirmationPage', () => {
     await flushPromises()
 
     expect(wrapper.find('[data-testid="email-resend-error"]').text()).toContain(
-      'Rate limit'
+      'Trop d’e-mails demandés'
     )
     expect(
       wrapper.find('[data-testid="email-resend"]').attributes('disabled')

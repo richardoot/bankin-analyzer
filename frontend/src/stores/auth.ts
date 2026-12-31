@@ -4,6 +4,7 @@ import type { User, Session } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
 import { api } from '@/lib/api'
 import type { DbUser } from '@/lib/api'
+import { authErrorCode, describeAuthError } from '@/lib/authErrors'
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<User | null>(null)
@@ -11,6 +12,8 @@ export const useAuthStore = defineStore('auth', () => {
   const dbUser = ref<DbUser | null>(null)
   const loading = ref(true)
   const error = ref<string | null>(null)
+  /** What Supabase called the error, for a screen that offers a way out. */
+  const errorCode = ref<string | null>(null)
   /**
    * The session was opened by a password-recovery link: the only thing to
    * do with it is choose a new password. Raised by Supabase's
@@ -104,6 +107,11 @@ export const useAuthStore = defineStore('auth', () => {
     })
   }
 
+  function fail(err: unknown, fallback: string): void {
+    errorCode.value = authErrorCode(err)
+    error.value = describeAuthError(err, fallback)
+  }
+
   async function signIn(email: string, password: string): Promise<void> {
     try {
       loading.value = true
@@ -116,7 +124,7 @@ export const useAuthStore = defineStore('auth', () => {
         throw signInError
       }
     } catch (err) {
-      error.value = err instanceof Error ? err.message : 'Connexion impossible'
+      fail(err, 'Connexion impossible')
       throw err
     } finally {
       loading.value = false
@@ -135,8 +143,7 @@ export const useAuthStore = defineStore('auth', () => {
         throw signUpError
       }
     } catch (err) {
-      error.value =
-        err instanceof Error ? err.message : 'Inscription impossible'
+      fail(err, 'Inscription impossible')
       throw err
     } finally {
       loading.value = false
@@ -152,8 +159,7 @@ export const useAuthStore = defineStore('auth', () => {
         throw signOutError
       }
     } catch (err) {
-      error.value =
-        err instanceof Error ? err.message : 'Déconnexion impossible'
+      fail(err, 'Déconnexion impossible')
       throw err
     } finally {
       loading.value = false
@@ -175,8 +181,7 @@ export const useAuthStore = defineStore('auth', () => {
         throw oauthError
       }
     } catch (err) {
-      error.value =
-        err instanceof Error ? err.message : 'Connexion avec Google impossible'
+      fail(err, 'Connexion avec Google impossible')
       throw err
     } finally {
       loading.value = false
@@ -185,6 +190,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   function clearError(): void {
     error.value = null
+    errorCode.value = null
   }
 
   /** Where a recovery link lands: the page that asks for the new password. */
@@ -206,10 +212,7 @@ export const useAuthStore = defineStore('auth', () => {
       )
       if (resetError) throw resetError
     } catch (err) {
-      error.value =
-        err instanceof Error
-          ? err.message
-          : "La demande de réinitialisation n'a pas pu être envoyée"
+      fail(err, "La demande de réinitialisation n'a pas pu être envoyée")
       throw err
     } finally {
       loading.value = false
@@ -227,10 +230,7 @@ export const useAuthStore = defineStore('auth', () => {
       if (updateError) throw updateError
       passwordRecovery.value = false
     } catch (err) {
-      error.value =
-        err instanceof Error
-          ? err.message
-          : "Le mot de passe n'a pas pu être modifié"
+      fail(err, "Le mot de passe n'a pas pu être modifié")
       throw err
     } finally {
       loading.value = false
@@ -270,6 +270,7 @@ export const useAuthStore = defineStore('auth', () => {
     dbUser,
     loading,
     error,
+    errorCode,
     isAuthenticated,
     passwordRecovery,
     initialize,

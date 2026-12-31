@@ -7,6 +7,8 @@
   import { computed, onBeforeUnmount, ref } from 'vue'
   import { useRoute } from 'vue-router'
   import { useAuthStore } from '@/stores/auth'
+  import { describeAuthError } from '@/lib/authErrors'
+  import { requestedPath } from '@/lib/authNavigation'
   import PageShell from '@/components/ui/PageShell.vue'
   import IconArrowLeft from '@/components/icons/IconArrowLeft.vue'
   import BaseCard from '@/components/ui/BaseCard.vue'
@@ -18,6 +20,16 @@
   const route = useRoute()
   const authStore = useAuthStore()
   const email = route.query.email as string | undefined
+
+  // Back to the login screen with what it already knew.
+  const loginLink = computed(() => {
+    const redirect = requestedPath(route.query)
+    return {
+      path: '/login',
+      query: redirect ? { redirect } : {},
+      state: { email: email ?? '' },
+    }
+  })
 
   const isResending = ref(false)
   const resendError = ref<string | null>(null)
@@ -50,8 +62,10 @@
       resentAt.value = Date.now()
       startCooldown()
     } catch (err) {
-      resendError.value =
-        err instanceof Error ? err.message : "L'e-mail n'a pas pu être renvoyé"
+      resendError.value = describeAuthError(
+        err,
+        "L'e-mail n'a pas pu être renvoyé"
+      )
     } finally {
       isResending.value = false
     }
@@ -104,7 +118,8 @@
         </p>
 
         <InlineAlert variant="info" class="mt-6 text-left">
-          Si vous ne trouvez pas l'e-mail, vérifiez votre dossier spam.
+          Rien reçu ? Regardez dans vos spams. Si cette adresse a déjà un
+          compte, aucun e-mail ne part : connectez-vous directement.
         </InlineAlert>
 
         <!-- Resend -->
@@ -142,7 +157,7 @@
         <!-- Back to login -->
         <div class="mt-8">
           <RouterLink
-            to="/login"
+            :to="loginLink"
             class="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-primary-700 hover:text-primary-800 dark:text-primary-400 dark:hover:text-primary-300"
           >
             <IconArrowLeft class="h-4 w-4" />

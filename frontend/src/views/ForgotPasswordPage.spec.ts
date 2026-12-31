@@ -48,6 +48,38 @@ describe('ForgotPasswordPage', () => {
     expect(wrapper.find('form').exists()).toBe(false)
   })
 
+  it('starts from the address typed at sign-in, without its error', async () => {
+    window.history.replaceState({ email: 'moi@exemple.com' }, '')
+    authState.clearError.mockClear()
+    const wrapper = mount(ForgotPasswordPage, { global: { plugins: [router] } })
+    window.history.replaceState(null, '')
+
+    const field = wrapper.find<HTMLInputElement>(
+      '[data-testid="forgot-password-email"]'
+    )
+    expect(field.element.value).toBe('moi@exemple.com')
+    expect(authState.clearError).toHaveBeenCalled()
+  })
+
+  it('names the address used, and lets it be corrected', async () => {
+    authState.requestPasswordReset.mockResolvedValue(undefined)
+    const wrapper = mount(ForgotPasswordPage, { global: { plugins: [router] } })
+    await wrapper
+      .find('[data-testid="forgot-password-email"]')
+      .setValue('moi@exmple.com')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(
+      wrapper.find('[data-testid="forgot-password-sent"]').text()
+    ).toContain('moi@exmple.com')
+    await wrapper.find('[data-testid="forgot-password-again"]').trigger('click')
+    expect(
+      wrapper.find<HTMLInputElement>('[data-testid="forgot-password-email"]')
+        .element.value
+    ).toBe('moi@exmple.com')
+  })
+
   it('refuses an empty address without calling the server', async () => {
     const wrapper = mount(ForgotPasswordPage, { global: { plugins: [router] } })
     await wrapper.find('form').trigger('submit')

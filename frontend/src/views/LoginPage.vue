@@ -1,85 +1,114 @@
 <script setup lang="ts">
+  /**
+   * Signing in and signing up, one form. Which of the two is the URL's to
+   * say (`?signup=true`): the navbar's two links lead here too, and must
+   * work from here. What was typed survives the switch.
+   */
   import PageShell from '@/components/ui/PageShell.vue'
-  import { ref, computed, onMounted } from 'vue'
+  import { ref, computed, watch } from 'vue'
   import { useRouter, useRoute } from 'vue-router'
   import { useAuthStore } from '@/stores/auth'
+  import { carriedEmail, requestedPath } from '@/lib/authNavigation'
   import BaseField from '@/components/ui/BaseField.vue'
+  import BaseCheckbox from '@/components/ui/BaseCheckbox.vue'
   import BaseButton from '@/components/ui/BaseButton.vue'
   import BaseCard from '@/components/ui/BaseCard.vue'
+  import InlineAlert from '@/components/ui/InlineAlert.vue'
+
+  const MIN_LENGTH = 6
+
+  const LINK_ERRORS: Record<string, string> = {
+    expired:
+      'Ce lien n’est plus valide : il a déjà servi ou a expiré. Connectez-vous ; si votre adresse reste à confirmer, vous pourrez demander un nouvel e-mail.',
+    failed: 'La connexion n’a pas abouti. Vous pouvez réessayer.',
+  }
 
   const router = useRouter()
   const route = useRoute()
   const authStore = useAuthStore()
 
-  // Initialize signup mode from query param
-  const isSignUp = ref(route.query.signup === 'true')
-  const email = ref('')
+  const isSignUp = computed(() => route.query.signup === 'true')
+  const email = ref(carriedEmail())
   const password = ref('')
   const confirmPassword = ref('')
+  const showPassword = ref(false)
   const localError = ref<string | null>(null)
+  const passwordError = ref<string | undefined>()
+  const confirmError = ref<string | undefined>()
 
   const error = computed(() => localError.value || authStore.error)
+  const linkError = computed(() => LINK_ERRORS[String(route.query.link)])
   const loading = computed(() => authStore.loading)
+  const passwordType = computed(() =>
+    showPassword.value ? 'text' : 'password'
+  )
 
-  // Watch for query param changes
-  onMounted(() => {
-    if (route.query.signup === 'true') {
-      isSignUp.value = true
-    }
-  })
-
-  const toggleMode = (): void => {
-    isSignUp.value = !isSignUp.value
+  function clearErrors(): void {
     localError.value = null
+    passwordError.value = undefined
+    confirmError.value = undefined
     authStore.clearError()
   }
 
+  // An error belongs to the screen, and the mode, that caused it.
+  clearErrors()
+  watch(isSignUp, clearErrors)
+
+  const toggleMode = async (): Promise<void> => {
+    const { signup: _signup, link: _link, ...query } = route.query
+    await router.replace({
+      query: isSignUp.value ? query : { ...query, signup: 'true' },
+    })
+  }
+
   const handleGoogleLogin = async (): Promise<void> => {
-    localError.value = null
-    authStore.clearError()
+    clearErrors()
     try {
-      const redirectPath =
-        typeof route.query.redirect === 'string'
-          ? route.query.redirect
-          : undefined
-      await authStore.signInWithGoogle(redirectPath)
+      await authStore.signInWithGoogle(requestedPath(route.query))
     } catch {
       // Error is handled by the store
     }
   }
 
   const handleSubmit = async (): Promise<void> => {
-    localError.value = null
-    authStore.clearError()
+    clearErrors()
 
     if (!email.value || !password.value) {
       localError.value = 'Veuillez remplir tous les champs'
       return
     }
 
+    // Only a new password has rules to meet; an existing one is the
+    // server's to judge.
+    if (isSignUp.value && password.value.length < MIN_LENGTH) {
+      passwordError.value = `Le mot de passe doit contenir au moins ${MIN_LENGTH} caractères`
+      return
+    }
+
     if (isSignUp.value && password.value !== confirmPassword.value) {
-      localError.value = 'Les mots de passe ne correspondent pas'
+      confirmError.value = 'Les mots de passe ne correspondent pas'
       return
     }
 
-    if (password.value.length < 6) {
-      localError.value = 'Le mot de passe doit contenir au moins 6 caractères'
-      return
-    }
-
+    const target = requestedPath(route.query)
     try {
       if (isSignUp.value) {
         await authStore.signUp(email.value, password.value)
-        // Redirect to email confirmation page
-        await router.push({
-          name: 'email-confirmation',
-          query: { email: email.value },
-        })
+        // No session yet: the address has to be confirmed first.
+        if (!authStore.isAuthenticated) {
+          await router.push({
+            name: 'email-confirmation',
+            query: {
+              email: email.value,
+              ...(target ? { redirect: target } : {}),
+            },
+          })
+          return
+        }
       } else {
         await authStore.signIn(email.value, password.value)
-        const redirectPath = (route.query.redirect as string) || '/dashboard'
-        await router.push(redirectPath)
       }
+      await router.push(target ?? '/dashboard')
     } catch {
       // Error is handled by the store
     }
@@ -91,7 +120,7 @@
     <div class="mx-auto w-full max-w-md">
       <BaseCard variant="raised" padding="lg">
         <!-- Header -->
-        <div class="mb-8 text-center">
+        <div class="mb-6 text-center">
           <h1 class="text-2xl font-bold text-gray-900 dark:text-gray-100">
             {{ isSignUp ? 'Créer un compte' : 'Se connecter' }}
           </h1>
@@ -104,17 +133,38 @@
           </p>
         </div>
 
-        <!-- Error message -->
-        <div
-          v-if="error"
-          role="alert"
-          class="mb-6 rounded-lg bg-red-50 dark:bg-red-900/20 p-4 text-sm text-red-700 dark:text-red-400"
-        >
+        <!-- Error message, with the way out when there is one -->
+        <InlineAlert v-if="error" class="mb-6" data-testid="login-error">
           {{ error }}
-        </div>
+          <button
+            v-if="isSignUp && authStore.errorCode === 'user_already_exists'"
+            type="button"
+            class="inline-flex min-h-[44px] items-center font-medium underline underline-offset-2 sm:min-h-0"
+            data-testid="login-error-sign-in"
+            @click="toggleMode"
+          >
+            Se connecter
+          </button>
+          <RouterLink
+            v-else-if="authStore.errorCode === 'email_not_confirmed'"
+            :to="{ path: '/email-confirmation', query: { email } }"
+            class="inline-flex min-h-[44px] items-center font-medium underline underline-offset-2 sm:min-h-0"
+            data-testid="login-error-confirm"
+          >
+            Recevoir un nouvel e-mail
+          </RouterLink>
+        </InlineAlert>
+        <InlineAlert
+          v-else-if="linkError"
+          variant="warning"
+          class="mb-6"
+          data-testid="login-link-error"
+        >
+          {{ linkError }}
+        </InlineAlert>
 
         <!-- Form -->
-        <form class="space-y-6" @submit.prevent="handleSubmit">
+        <form class="space-y-4" @submit.prevent="handleSubmit">
           <BaseField
             v-model="email"
             label="E-mail"
@@ -125,36 +175,46 @@
             autocomplete="email"
           />
 
-          <div>
-            <BaseField
-              v-model="password"
-              label="Mot de passe"
-              type="password"
-              required
-              data-testid="login-password-input"
-              placeholder="••••••••"
-              :autocomplete="isSignUp ? 'new-password' : 'current-password'"
-            />
-            <div v-if="!isSignUp" class="mt-2 text-right">
-              <RouterLink
-                to="/forgot-password"
-                data-testid="login-forgot-password"
-                class="inline-flex min-h-[44px] items-center text-sm text-primary-700 hover:text-primary-800 sm:min-h-0 dark:text-primary-400 dark:hover:text-primary-300"
-              >
-                Mot de passe oublié ?
-              </RouterLink>
-            </div>
-          </div>
+          <BaseField
+            v-model="password"
+            label="Mot de passe"
+            :type="passwordType"
+            required
+            data-testid="login-password-input"
+            placeholder="••••••••"
+            :autocomplete="isSignUp ? 'new-password' : 'current-password'"
+            :hint="isSignUp ? `Au moins ${MIN_LENGTH} caractères` : undefined"
+            :error="passwordError"
+          />
 
           <BaseField
             v-if="isSignUp"
             v-model="confirmPassword"
             label="Confirmer le mot de passe"
-            type="password"
+            :type="passwordType"
             required
             placeholder="••••••••"
             autocomplete="new-password"
+            :error="confirmError"
+            data-testid="login-confirm-input"
           />
+
+          <div class="flex flex-wrap items-center justify-between gap-x-4">
+            <BaseCheckbox
+              v-model="showPassword"
+              :label="isSignUp ? 'Afficher les mots de passe' : 'Afficher'"
+              :aria-label="isSignUp ? undefined : 'Afficher le mot de passe'"
+              data-testid="login-show-password"
+            />
+            <RouterLink
+              v-if="!isSignUp"
+              :to="{ path: '/forgot-password', state: { email } }"
+              data-testid="login-forgot-password"
+              class="inline-flex min-h-[44px] items-center text-sm text-primary-700 hover:text-primary-800 sm:min-h-0 dark:text-primary-400 dark:hover:text-primary-300"
+            >
+              Mot de passe oublié ?
+            </RouterLink>
+          </div>
 
           <BaseButton
             type="submit"
@@ -164,7 +224,9 @@
             data-testid="login-submit-button"
           >
             <span v-if="loading">Chargement…</span>
-            <span v-else>{{ isSignUp ? "S'inscrire" : 'Se connecter' }}</span>
+            <span v-else>{{
+              isSignUp ? 'Créer mon compte' : 'Se connecter'
+            }}</span>
           </BaseButton>
         </form>
 
@@ -189,11 +251,10 @@
           block
           class="mt-6 gap-3 py-3"
           :disabled="loading"
-          aria-label="Se connecter avec Google"
           data-testid="login-google-button"
           @click="handleGoogleLogin"
         >
-          <svg class="h-5 w-5" viewBox="0 0 24 24">
+          <svg class="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
             <path
               fill="#4285F4"
               d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -219,12 +280,7 @@
           <button
             type="button"
             data-testid="login-toggle-mode-button"
-            :aria-label="
-              isSignUp
-                ? 'Passer au mode connexion'
-                : 'Passer au mode inscription'
-            "
-            class="text-sm text-primary-700 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-300"
+            class="inline-flex min-h-[44px] items-center text-sm text-primary-700 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-300"
             @click="toggleMode"
           >
             {{
@@ -240,7 +296,7 @@
       <div class="mt-6 text-center">
         <RouterLink
           to="/"
-          class="text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200"
+          class="inline-flex min-h-[44px] items-center text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200"
         >
           &larr; Retour à l'accueil
         </RouterLink>

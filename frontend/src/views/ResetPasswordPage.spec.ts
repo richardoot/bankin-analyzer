@@ -85,4 +85,15 @@ describe('ResetPasswordPage', () => {
     expect(wrapper.find('form').exists()).toBe(false)
     expect(wrapper.find('a[href="/forgot-password"]').exists()).toBe(true)
   })
+
+  it('shows both passwords on demand', async () => {
+    const wrapper = mount(ResetPasswordPage, { global: { plugins: [router] } })
+    await wrapper.find('[data-testid="reset-show-password"]').setValue(true)
+
+    for (const id of ['reset-password-input', 'reset-password-confirm']) {
+      expect(wrapper.find(`[data-testid="${id}"]`).attributes('type')).toBe(
+        'text'
+      )
+    }
+  })
 })
