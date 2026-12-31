@@ -284,7 +284,7 @@ describe('TagFamilyPage', () => {
     const envelope = (): string =>
       norm(wrapper.get('[data-testid="family-envelope"]').text())
     expect(envelope()).toContain('Enveloppe annuelle 1 000,00 €')
-    expect(envelope()).toContain('Choisissez une année')
+    expect(envelope()).toContain('Voir ce qu’il en reste en 2026')
 
     vi.mocked(api.getTagFamilyAnalysis).mockResolvedValue({
       ...analysis,
