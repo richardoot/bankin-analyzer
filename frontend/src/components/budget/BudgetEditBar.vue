@@ -6,7 +6,6 @@
     plural,
   } from '@/lib/formatters'
   import { STATE_BADGE_CLASSES, deltaTone } from '@/lib/stateTints'
-  import { AMOUNT_ERROR_TEXT } from '@/components/budget/amountInput'
   import BaseButton from '@/components/ui/BaseButton.vue'
   import InlineAlert from '@/components/ui/InlineAlert.vue'
   import IconCheckCircle from '@/components/icons/IconCheckCircle.vue'
@@ -126,22 +125,16 @@
       </InlineAlert>
     </div>
 
-    <div
-      v-if="status !== 'saved'"
-      role="status"
-      :class="{ hidden: invalidCount === 0 }"
-    >
+    <InlineAlert v-if="status !== 'saved' && invalidCount > 0">
       <button
-        v-if="invalidCount > 0"
         type="button"
         data-testid="budget-edit-invalid"
         class="text-left text-sm font-medium underline underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-        :class="AMOUNT_ERROR_TEXT"
         @click="emit('show-invalid')"
       >
         {{ invalidLabel }}
       </button>
-    </div>
+    </InlineAlert>
 
     <!-- A phone gets the two figures that matter; the full sentence
          cost three lines of a viewport already short of them. -->

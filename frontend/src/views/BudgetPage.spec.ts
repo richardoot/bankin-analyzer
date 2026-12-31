@@ -1098,6 +1098,27 @@ describe('BudgetPage', () => {
       ).toEqual([{ categoryId: 'cat-food', amount: 12.5 }])
     })
 
+    it('forgets an income that cannot be read once the draft is dropped', async () => {
+      const wrapper = await mountEditing()
+      await wrapper
+        .get('[data-testid="budget-reference-income-input"]')
+        .setValue('abc')
+      await wrapper.get('[data-testid="budget-cancel-button"]').trigger('click')
+      await confirmCancel(wrapper)
+
+      await wrapper.get('[data-testid="budget-edit-button"]').trigger('click')
+      await wrapper
+        .get('[data-testid="budget-input-Alimentation"]')
+        .setValue('30')
+      expect(wrapper.find('[data-testid="budget-edit-invalid"]').exists()).toBe(
+        false
+      )
+      expect(
+        wrapper.get<HTMLButtonElement>('[data-testid="budget-save-button"]')
+          .element.disabled
+      ).toBe(false)
+    })
+
     it('saves the savings decided, set after the creation', async () => {
       const wrapper = await mountEditing()
       await wrapper

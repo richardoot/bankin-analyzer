@@ -1420,6 +1420,7 @@
   function enterEditMode(options: { focusIncome?: boolean } = {}): void {
     clearSaveStatus()
     draft.restore()
+    invalidFields.value.clear()
     isEditing.value = true
     void nextTick(() => {
       document
@@ -1454,6 +1455,7 @@
     isConfirmingCancel.value = false
     clearSaveStatus()
     draft.restore()
+    invalidFields.value.clear()
     isEditing.value = false
   }
 
