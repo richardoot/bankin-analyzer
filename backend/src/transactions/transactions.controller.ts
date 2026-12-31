@@ -26,6 +26,7 @@ import {
   type RawTransactionFilters,
 } from './transaction-filters'
 import {
+  FilingSuggestionResponseDto,
   ImportTransactionsDto,
   ImportResultDto,
   ImportPreviewResultDto,
@@ -481,6 +482,20 @@ export class TransactionsController {
   ): Promise<TransactionResponseDto> {
     const tx = await this.transactionsService.findOne(id, user.id)
     return this.mapToResponseDto(tx as TransactionWithRelations)
+  }
+
+  @Get(':id/filing-suggestion')
+  @ApiOperation({
+    summary: 'The category the user already gave to the same merchant, if any',
+  })
+  @ApiResponse({ status: 200, type: FilingSuggestionResponseDto })
+  async filingSuggestion(
+    @CurrentUser() user: User,
+    @Param('id') id: string
+  ): Promise<FilingSuggestionResponseDto> {
+    return {
+      suggestion: await this.transactionsService.filingSuggestion(id, user.id),
+    }
   }
 
   @Patch('bulk')

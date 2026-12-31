@@ -10,6 +10,10 @@
    * take the filing back instead. From the keyboard, Enter in the search
    * takes the highlighted match.
    *
+   * An operation not filed yet opens on the category already given to the same
+   * merchant, one tap to file. Its place is held from the start: every choice
+   * files at once, so nothing may move under a finger when the answer comes.
+   *
    * With `run`, the dialog stays open from one transaction to the next: the
    * page changes `operation` after each choice, and the footer carries
    * « Précédente » and « Passer ».
@@ -31,6 +35,7 @@
   import {
     api,
     type CategoryDto,
+    type FilingSuggestionDto,
     type SubcategoryDto,
     type TransactionDto,
   } from '@/lib/api'
@@ -251,6 +256,43 @@
       .slice(0, MAX_RECENTS)
   )
 
+  /** What the merchant was filed under before; undefined while it is read. */
+  const suggestion = ref<FilingSuggestionDto | null | undefined>(null)
+
+  const asksSuggestion = computed(
+    () => !!props.operation && props.currentCategoryId === null
+  )
+
+  async function loadSuggestion(): Promise<void> {
+    const id = props.operation?.id
+    if (!id || !asksSuggestion.value) {
+      suggestion.value = null
+      return
+    }
+    suggestion.value = undefined
+    let found: FilingSuggestionDto | null = null
+    try {
+      found = await api.getFilingSuggestion(id)
+    } catch {
+      // A help, not a step: the catalogue below is enough to file.
+    }
+    if (props.operation?.id === id) suggestion.value = found
+  }
+
+  const suggestedChoice = computed(() => {
+    const filing = suggestion.value
+    if (!filing) return null
+    const category = categories.value.find(c => c.id === filing.categoryId)
+    if (!category) return null
+    const sub = subcategories.value.find(s => s.id === filing.subcategoryId)
+    return {
+      categoryId: category.id,
+      subcategoryId: sub?.id ?? null,
+      icon: category.icon,
+      path: sub ? `${category.name} › ${sub.name}` : category.name,
+    }
+  })
+
   function canAddSubcategory(category: CategoryDto): boolean {
     return isCatalogCategory(category) && kindOf(category) !== 'TRANSFER'
   }
@@ -283,6 +325,7 @@
     async isOpen => {
       if (!isOpen) return
       reset()
+      void loadSuggestion()
       await load()
       revealPanel()
     },
@@ -296,6 +339,7 @@
       if (!props.isOpen || !id || !previous) return
       steppedAt = Date.now()
       reset()
+      void loadSuggestion()
       await nextTick()
       content.value?.scrollIntoView?.({ block: 'start' })
       revealPanel()
@@ -479,6 +523,38 @@
       </div>
 
       <template v-else>
+        <!-- What this merchant was filed under before. The row keeps its
+             height whatever the answer. -->
+        <div
+          v-if="!term && asksSuggestion"
+          class="mb-4"
+          data-testid="filing-suggestion"
+        >
+          <SectionLabel class="mb-2">Déjà choisi pour ce marchand</SectionLabel>
+          <div class="flex h-10 items-center">
+            <button
+              v-if="suggestedChoice"
+              type="button"
+              :class="[CHIP_BASE, CHIP_IDLE]"
+              :title="suggestedChoice.path"
+              data-testid="pick-suggestion"
+              @click="
+                file(suggestedChoice.categoryId, suggestedChoice.subcategoryId)
+              "
+            >
+              <span v-if="suggestedChoice.icon" aria-hidden="true">{{
+                suggestedChoice.icon
+              }}</span>
+              <span class="min-w-0 truncate">{{ suggestedChoice.path }}</span>
+            </button>
+            <p v-else class="text-sm text-gray-600 dark:text-gray-400">
+              {{
+                suggestion === undefined ? 'Recherche…' : 'Rien pour le moment'
+              }}
+            </p>
+          </div>
+        </div>
+
         <!-- The last filings, one tap each -->
         <div v-if="!term && recentChoices.length > 0" class="mb-4">
           <SectionLabel class="mb-2">Derniers choix</SectionLabel>

@@ -1,13 +1,19 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import CategorySubcategoryModal from './CategorySubcategoryModal.vue'
-import type { CategoryDto, SubcategoryDto, TransactionDto } from '@/lib/api'
+import type {
+  CategoryDto,
+  FilingSuggestionDto,
+  SubcategoryDto,
+  TransactionDto,
+} from '@/lib/api'
 
 vi.mock('@/lib/api', () => ({
   api: {
     getCategories: vi.fn(),
     getSubcategories: vi.fn(),
     createSubcategory: vi.fn(),
+    getFilingSuggestion: vi.fn(),
   },
 }))
 
@@ -121,6 +127,78 @@ describe('CategorySubcategoryModal', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(localStorage.getItem).mockReturnValue(null)
+    vi.mocked(api.getFilingSuggestion).mockResolvedValue(null)
+  })
+
+  describe('the category already given to the same merchant', () => {
+    const row = '[data-testid="filing-suggestion"]'
+    const pick = '[data-testid="pick-suggestion"]'
+
+    it('is proposed first, and files in one tap', async () => {
+      vi.mocked(api.getFilingSuggestion).mockResolvedValue({
+        categoryId: 'cat-housing',
+        subcategoryId: 'sub-rent',
+        matches: 3,
+      })
+      const wrapper = await mountModal({ operation })
+
+      expect(api.getFilingSuggestion).toHaveBeenCalledExactlyOnceWith('tx-1')
+      expect(wrapper.get(pick).text()).toContain(
+        'Logement › Loyer ou crédit immobilier'
+      )
+      await wrapper.get(pick).trigger('click')
+      expect(wrapper.emitted('select')).toEqual([['cat-housing', 'sub-rent']])
+    })
+
+    it('holds its place while it is read, and when there is none', async () => {
+      let answer: (value: null) => void = () => {}
+      vi.mocked(api.getFilingSuggestion).mockReturnValue(
+        new Promise(resolve => {
+          answer = resolve
+        })
+      )
+      const wrapper = await mountModal({ operation })
+      expect(wrapper.get(row).text()).toContain('Recherche')
+
+      answer(null)
+      await flushPromises()
+      expect(wrapper.get(row).text()).toContain('Rien pour le moment')
+      expect(wrapper.find(pick).exists()).toBe(false)
+    })
+
+    it('never shows on the next operation of a run what the one before asked', async () => {
+      const answers = new Map<string, (value: FilingSuggestionDto) => void>()
+      vi.mocked(api.getFilingSuggestion).mockImplementation(
+        id => new Promise(resolve => answers.set(id, resolve))
+      )
+      const wrapper = await mountModal({
+        operation,
+        run: { position: 1, total: 2 },
+      })
+      await wrapper.setProps({ operation: { ...operation, id: 'tx-2' } })
+      answers.get('tx-1')?.({
+        categoryId: 'cat-food',
+        subcategoryId: null,
+        matches: 1,
+      })
+      await flushPromises()
+      expect(wrapper.find(pick).exists()).toBe(false)
+    })
+
+    it('is not asked for an operation already filed, and its failure blocks nothing', async () => {
+      const filed = await mountModal({
+        operation,
+        currentCategoryId: 'cat-food',
+      })
+      expect(api.getFilingSuggestion).not.toHaveBeenCalled()
+      expect(filed.find(row).exists()).toBe(false)
+
+      vi.mocked(api.getFilingSuggestion).mockRejectedValue(new Error('down'))
+      const wrapper = await mountModal({ operation })
+      expect(
+        wrapper.find('[data-testid="pick-category-cat-food"]').exists()
+      ).toBe(true)
+    })
   })
 
   it('offers the catalogue categories of the transaction type, and no way to create one', async () => {
