@@ -108,7 +108,9 @@ Rares ou d'administration ; repris après les huit principaux.
 - S3 Régler l'application : thème, réglages généraux (`/settings/general`).
 - S4 Son profil : menu du compte → se déconnecter (retour à `/`), ou `/profile` → « Supprimer mon
   compte… » → taper SUPPRIMER → la page dit ce qui est effacé, ou pourquoi rien ne l'est.
-- S5 Autoriser une application tierce à lire ses données (`/oauth/consent`).
+- S5 Donner ou refuser à une application extérieure l'accès à son compte, en lecture et en
+  écriture (`/oauth/consent`) : se connecter au besoin → lire qui demande, quoi, et où l'on
+  est renvoyé → autoriser ou refuser → retour à l'application.
 - S6 Lire les pages légales (`/privacy`, `/terms`).
 
 ## Passages d'un parcours à l'autre
