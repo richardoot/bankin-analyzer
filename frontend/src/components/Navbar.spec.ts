@@ -51,6 +51,15 @@ async function mountNavbar(path = '/') {
   return wrapper
 }
 
+describe('Navbar theme button', () => {
+  it('says which theme it leads to', async () => {
+    const wrapper = await mountNavbar()
+    expect(wrapper.find('[aria-label="Passer au thème sombre"]').exists()).toBe(
+      true
+    )
+  })
+})
+
 describe('Navbar logo', () => {
   beforeEach(() => {
     authState.isAuthenticated = false

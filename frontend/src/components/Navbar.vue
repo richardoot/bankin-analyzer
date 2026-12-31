@@ -20,6 +20,10 @@
   const route = useRoute()
   const authStore = useAuthStore()
   const themeStore = useThemeStore()
+  // The button says where it leads, not only that something will change.
+  const themeToggleLabel = computed(() =>
+    themeStore.isDark ? 'Passer au thème clair' : 'Passer au thème sombre'
+  )
 
   // One menu below lg. Its door is the hamburger up here on the pages
   // without a tab bar (the pitch, login, legal pages); on the product's
@@ -163,7 +167,10 @@
         <!-- Desktop User Actions -->
         <div class="hidden items-center gap-4 lg:flex">
           <!-- Theme Toggle -->
-          <BaseIconButton label="Changer le thème" @click="themeStore.toggle()">
+          <BaseIconButton
+            :label="themeToggleLabel"
+            @click="themeStore.toggle()"
+          >
             <IconSun v-if="themeStore.isDark" />
             <IconMoon v-else />
           </BaseIconButton>
@@ -192,7 +199,10 @@
         <!-- Mobile menu button -->
         <div class="flex items-center gap-2 lg:hidden">
           <!-- Mobile Theme Toggle -->
-          <BaseIconButton label="Changer le thème" @click="themeStore.toggle()">
+          <BaseIconButton
+            :label="themeToggleLabel"
+            @click="themeStore.toggle()"
+          >
             <IconSun v-if="themeStore.isDark" />
             <IconMoon v-else />
           </BaseIconButton>

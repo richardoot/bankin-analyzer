@@ -105,7 +105,8 @@ Rares ou d'administration ; repris après les huit principaux.
 - S2 Migrer d'anciennes catégories vers le catalogue (`/settings/categories/migration`) : bandeau →
   une catégorie → une destination par ligne (proposée, choix gardés) → aperçu, sans retour possible →
   bilan, puis la suivante.
-- S3 Régler l'application : thème, réglages généraux (`/settings/general`).
+- S3 Régler l'application : `/settings/general` → thème (ce navigateur ; aussi dans la barre du
+  haut), import des catégories (le compte, prochains imports de fichier).
 - S4 Son profil : menu du compte → se déconnecter (retour à `/`), ou `/profile` → « Supprimer mon
   compte… » → taper SUPPRIMER → la page dit ce qui est effacé, ou pourquoi rien ne l'est.
 - S5 Donner ou refuser à une application extérieure l'accès à son compte, en lecture et en
