@@ -101,7 +101,8 @@ Rares ou d'administration ; recensés, hors de cette passe.
 - S1 Tenir ses catégories : créer, renommer, attributs, icônes, supprimer (`/settings/categories`).
 - S2 Migrer d'anciennes catégories vers le catalogue (`/settings/categories/migration`).
 - S3 Régler l'application : thème, réglages généraux (`/settings/general`).
-- S4 Son profil : se déconnecter, supprimer son compte (`/profile`).
+- S4 Son profil : menu du compte → se déconnecter (retour à `/`), ou `/profile` → « Supprimer mon
+  compte… » → taper SUPPRIMER → la page dit ce qui est effacé, ou pourquoi rien ne l'est.
 - S5 Autoriser une application tierce à lire ses données (`/oauth/consent`).
 - S6 Lire les pages légales (`/privacy`, `/terms`).
 
