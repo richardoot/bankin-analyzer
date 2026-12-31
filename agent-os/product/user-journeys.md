@@ -98,7 +98,10 @@ But : savoir ce qu'un voyage ou des travaux ont coûté. Fréquence : quelques f
 
 Rares ou d'administration ; recensés, hors de cette passe.
 
-- S1 Tenir ses catégories : créer, renommer, attributs, icônes, supprimer (`/settings/categories`).
+- S1 Tenir ses catégories (`/settings/categories`) : catégories fixes ; ouvrir une ligne →
+  « Vos sous-catégories » → ajouter (nom, nature, rythme) ou supprimer (transactions
+  reclassées dans « Autre ») ; générer les icônes manquantes. Renommer et supprimer une
+  catégorie : seulement celles d'avant le catalogue.
 - S2 Migrer d'anciennes catégories vers le catalogue (`/settings/categories/migration`).
 - S3 Régler l'application : thème, réglages généraux (`/settings/general`).
 - S4 Son profil : se déconnecter, supprimer son compte (`/profile`).
