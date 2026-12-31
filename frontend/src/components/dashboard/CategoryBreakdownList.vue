@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { computed, ref } from 'vue'
+  import { computed } from 'vue'
   import { useRouter } from 'vue-router'
   import {
     UNCATEGORIZED_CATEGORY_ID,
@@ -139,18 +139,17 @@
     )
   }
 
-  const expanded = ref<Set<string>>(new Set())
+  /** The rows unfolded, by category id; the page may keep them. */
+  const expanded = defineModel<string[]>('expanded', { default: () => [] })
 
   function toggleExpanded(key: string) {
-    if (expanded.value.has(key)) {
-      expanded.value.delete(key)
-    } else {
-      expanded.value.add(key)
-    }
+    expanded.value = isExpanded(key)
+      ? expanded.value.filter(id => id !== key)
+      : [...expanded.value, key]
   }
 
   function isExpanded(key: string): boolean {
-    return expanded.value.has(key)
+    return expanded.value.includes(key)
   }
 
   // Display labels (Jan 2025 etc.) for the bar chart x-axis
@@ -342,17 +341,17 @@
   /**
    * One grid for the whole list: the header and every row are subgrids of
    * it, so each `auto` track is sized over all the rows and a column falls
-   * on one vertical. Name · share · [trend] · figure · link.
+   * on one vertical. Name · share · [trend] · figure · link. The trend
+   * waits for `lg`: on a tablet it left the names four letters.
    */
-  const gridTemplate = computed(() =>
+  const gridColumns = (withTrend: boolean): string =>
     [
       'minmax(0, 1fr)',
       'minmax(6rem, 15rem)',
-      ...(showTrend.value ? ['auto'] : []),
+      ...(withTrend ? ['auto'] : []),
       'auto',
       'auto',
     ].join(' ')
-  )
 
   /** The sparkline in words: its span, its ends, the dashed average. */
   function sparklineLabel(cat: CategoryDataDto): string {
@@ -430,8 +429,11 @@
     <div
       v-else
       data-testid="category-table"
-      class="sm:grid sm:gap-x-4 sm:[grid-template-columns:var(--row-grid)]"
-      :style="{ '--row-grid': gridTemplate }"
+      class="sm:grid sm:gap-x-4 sm:[grid-template-columns:var(--row-grid)] lg:[grid-template-columns:var(--row-grid-wide)]"
+      :style="{
+        '--row-grid': gridColumns(false),
+        '--row-grid-wide': gridColumns(showTrend),
+      }"
     >
       <div
         data-testid="category-table-header"
@@ -446,7 +448,10 @@
         <!-- A short title over a 130px sparkline, the dashed line's key
              under it in small type: the column stays as narrow as the
              chart, which sits centered on the same vertical. -->
-        <span v-if="showTrend" class="whitespace-nowrap text-center">
+        <span
+          v-if="showTrend"
+          class="hidden whitespace-nowrap text-center lg:block"
+        >
           <span class="block">Tendance · {{ monthCount }} mois</span>
           <span class="block font-normal normal-case tracking-normal">
             <span
@@ -469,6 +474,7 @@
         <div
           v-for="cat in categories"
           :key="rowKey(cat)"
+          :data-place="`category-${rowKey(cat)}`"
           class="sm:col-span-full sm:grid sm:grid-cols-subgrid"
         >
           <!-- Row: the toggle on the name, then share, trend, figure, and
@@ -545,7 +551,7 @@
             <div
               v-if="showTrend"
               :data-testid="`category-trend-${cat.category}`"
-              class="hidden sm:flex sm:justify-center"
+              class="hidden lg:flex lg:justify-center"
             >
               <SparklineChart
                 v-if="showsSparkline(cat)"

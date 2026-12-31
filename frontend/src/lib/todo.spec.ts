@@ -153,7 +153,7 @@ describe('todoItems', () => {
       const [first] = todoItems(null, trends([line]))
       expect(first).toEqual({
         key: 'to-file',
-        text: '12 lignes à classer',
+        text: '12 dépenses de septembre à classer',
         to: trendMonthLink(line, 'everyday'),
         testId: 'todo-item-to-file',
       })
@@ -167,8 +167,19 @@ describe('todoItems', () => {
 
     it('says one line in the singular', () => {
       expect(todoItems(null, trends([toFile(1)]))[0]?.text).toBe(
-        '1 ligne à classer'
+        '1 dépense de septembre à classer'
       )
+    })
+
+    it('elides before a vowel', () => {
+      const line = toFile(2)
+      const current = { start: '2026-10-01', end: '2026-10-31' }
+      expect(
+        todoItems(
+          null,
+          trends([{ ...line, windows: { ...line.windows, current } }])
+        )[0]?.text
+      ).toBe("2 dépenses d'octobre à classer")
     })
 
     it('says nothing for zero lines', () => {

@@ -982,7 +982,7 @@ describe('DashboardPage', () => {
       await flushPromises()
 
       expect(wrapper.get('[data-testid="todo-item-to-file"]').text()).toContain(
-        '3 lignes à classer'
+        '3 dépenses de décembre à classer'
       )
       // The compact card leaves them to « À faire ».
       expect(wrapper.find('[data-testid="trends-to-file"]').exists()).toBe(

@@ -187,7 +187,7 @@ describe('CategoryBreakdownList', () => {
     // The chart sits centered in its column, under its short title.
     expect(
       wrapper.get('[data-testid="category-trend-Alimentation"]').classes()
-    ).toContain('sm:justify-center')
+    ).toContain('lg:justify-center')
 
     const sparkline = wrapper.findAllComponents({ name: 'SparklineChart' })[0]
     expect(sparkline?.props('baseline')).toBe('zero')
@@ -209,7 +209,7 @@ describe('CategoryBreakdownList', () => {
     // The trend cell is out below sm: its sparkline waits in the unfolded row.
     expect(
       wrapper.get('[data-testid="category-trend-Alimentation"]').classes()
-    ).toEqual(expect.arrayContaining(['hidden', 'sm:flex']))
+    ).toEqual(expect.arrayContaining(['hidden', 'lg:flex']))
     // The bar and its share take the second line.
     const share = wrapper.get('[data-testid="category-share-Alimentation"]')
       .element.parentElement as HTMLElement

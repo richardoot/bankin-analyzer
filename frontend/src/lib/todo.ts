@@ -5,7 +5,7 @@ import type {
   TrendInsightDto,
   TrendsResponseDto,
 } from '@/lib/api'
-import { formatCompactCurrency } from '@/lib/formatters'
+import { formatCompactCurrency, formatMonth } from '@/lib/formatters'
 import { trendMonthLink } from '@/lib/trends'
 
 /**
@@ -59,6 +59,16 @@ function item(
   }
 }
 
+/** « de novembre », « d'octobre »: the closed month the lines are counted in. */
+function ofMonth(insight: TrendInsightDto): string {
+  const name = formatMonth(insight.windows.current.start, {
+    style: 'long',
+    capitalize: false,
+    year: false,
+  })
+  return /^[ao]/.test(name) ? `d'${name}` : `de ${name}`
+}
+
 /**
  * A charge's sentence, shortened for a line: its name and its price, the
  * month it started or stopped left to the recurrences screen.
@@ -99,7 +109,7 @@ export function todoItems(
     items.push(
       item(
         'to-file',
-        `${n} ${n >= 2 ? 'lignes' : 'ligne'} à classer`,
+        `${n} ${n >= 2 ? 'dépenses' : 'dépense'} ${ofMonth(toFile)} à classer`,
         trendMonthLink(toFile, trends.reading)
       )
     )
