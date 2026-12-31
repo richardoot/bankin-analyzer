@@ -28,6 +28,7 @@
   import SingleSettlementModal from '@/components/settlements/SingleSettlementModal.vue'
   import IncomeSettlementModal from '@/components/settlements/IncomeSettlementModal.vue'
   import { availableAmountOf, sureMatch } from '@/lib/settlements'
+  import { mergeSaved } from '@/lib/transactionEdits'
   import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
   import PageShell from '@/components/ui/PageShell.vue'
   import PageHeader from '@/components/ui/PageHeader.vue'
@@ -1006,6 +1007,27 @@
     return current ? { current, index } : null
   }
 
+  /**
+   * Rows edited since the list was loaded: the only ones that may have
+   * stopped matching the filters while staying on screen.
+   */
+  const editedIds = ref<Set<string>>(new Set())
+
+  /**
+   * Change a row where it stands now. Located at the moment of writing, never
+   * from a slot kept across a request: the list may have been sorted, paged
+   * or refreshed in between, and the slot would name another transaction.
+   */
+  function patchRow(
+    id: string,
+    change: (current: TransactionDto) => TransactionDto
+  ): void {
+    const found = locate(id)
+    if (!found) return
+    transactions.value[found.index] = change(found.current)
+    editedIds.value = new Set(editedIds.value).add(id)
+  }
+
   function startEditNote(tx: TransactionDto) {
     editingNoteId.value = tx.id
   }
@@ -1020,31 +1042,17 @@
       return
     }
 
-    // Optimistic update
-    const found = locate(tx.id)
-    const previousNote = tx.note
-    if (found) {
-      transactions.value[found.index] = { ...tx, note: newNote || null }
-    }
+    const previousNote = tx.note ?? null
+    patchRow(tx.id, row => ({ ...row, note: newNote || null }))
     cancelEditNote()
 
     try {
-      // Omitted rather than sent as `undefined`: clearing a note is saying
-      // nothing, not saying nothing-in-particular.
-      const updated = await api.updateTransaction(tx.id, {
-        ...(newNote && { note: newNote }),
-      })
-      if (found) {
-        transactions.value[found.index] = updated
-      }
+      // An emptied note is sent as an empty string: left out, the server
+      // would keep the old one and send it back.
+      const updated = await api.updateTransaction(tx.id, { note: newNote })
+      patchRow(tx.id, row => mergeSaved(row, updated))
     } catch {
-      // Rollback
-      if (found) {
-        transactions.value[found.index] = {
-          ...found.current,
-          note: previousNote ?? null,
-        }
-      }
+      patchRow(tx.id, row => ({ ...row, note: previousNote }))
       toast.error('Échec de la mise à jour de la note')
     }
   }
@@ -1087,21 +1095,15 @@
       return
     }
 
-    // Optimistic update — resolve category name for immediate display
-    const found = locate(tx.id)
-    const previousTx = { ...tx }
-    if (found) {
-      const newCategory = categoryId
-        ? allCategories.value.find(c => c.id === categoryId)
-        : null
-      transactions.value[found.index] = {
-        ...tx,
-        categoryId,
-        categoryName: newCategory?.name,
-        categoryIcon: newCategory?.icon ?? null,
-        subcategoryId: subcategoryId ?? null,
-      }
-    }
+    const previous = tx
+    const category = allCategories.value.find(c => c.id === categoryId)
+    patchRow(tx.id, row => ({
+      ...row,
+      categoryId,
+      categoryName: category?.name,
+      categoryIcon: category?.icon ?? null,
+      subcategoryId,
+    }))
     closeCategoryModal()
 
     try {
@@ -1111,9 +1113,7 @@
         categoryId,
         subcategoryId,
       })
-      if (found) {
-        transactions.value[found.index] = updated
-      }
+      patchRow(tx.id, row => mergeSaved(row, updated))
 
       // The modal can create subcategories on the fly: refresh the list so the
       // filter dropdown offers them too.
@@ -1125,38 +1125,27 @@
       // category in step, and getting it wrong silently credited the deduction
       // to another category.
     } catch {
-      // Rollback
-      if (found) {
-        transactions.value[found.index] = previousTx
-      }
+      patchRow(tx.id, row => ({
+        ...row,
+        categoryId: previous.categoryId ?? null,
+        categoryName: previous.categoryName,
+        categoryIcon: previous.categoryIcon ?? null,
+        subcategoryId: previous.subcategoryId ?? null,
+      }))
       toast.error('Échec de la mise à jour de la catégorie')
     }
   }
 
   // Toggle pointed status
   async function togglePointed(tx: TransactionDto) {
-    // Optimistic update
-    const found = locate(tx.id)
-    const previousPointed = tx.isPointed
-    if (found) {
-      transactions.value[found.index] = { ...tx, isPointed: !tx.isPointed }
-    }
+    const isPointed = !tx.isPointed
+    patchRow(tx.id, row => ({ ...row, isPointed }))
 
     try {
-      const updated = await api.updateTransaction(tx.id, {
-        isPointed: !previousPointed,
-      })
-      if (found) {
-        transactions.value[found.index] = updated
-      }
+      const updated = await api.updateTransaction(tx.id, { isPointed })
+      patchRow(tx.id, row => mergeSaved(row, updated))
     } catch {
-      // Rollback
-      if (found) {
-        transactions.value[found.index] = {
-          ...found.current,
-          isPointed: previousPointed,
-        }
-      }
+      patchRow(tx.id, row => ({ ...row, isPointed: !isPointed }))
       toast.error('Échec de la mise à jour du pointage')
     }
   }
@@ -1787,9 +1776,7 @@
       const updated = await api.updateTransaction(tx.id, {
         amortizationMonths: months,
       })
-      // Located again: the list may have been replaced while waiting.
-      const found = locate(tx.id)
-      if (found) transactions.value[found.index] = updated
+      patchRow(tx.id, row => mergeSaved(row, updated))
       toast.success(
         months === null
           ? `« ${tx.description} » n'est plus étalé`
@@ -1812,32 +1799,24 @@
     tagId: string
   ): Promise<void> {
     const tag = tagsStore.tags.find(t => t.id === tagId)
-    const found = locate(tx.id)
-    if (!tag || !found) return
-
-    const { current } = found
+    const current = locate(tx.id)?.current
+    if (!tag || !current) return
     if ((current.tags ?? []).some(t => t.id === tagId)) return
 
-    // Optimistic add
-    transactions.value[found.index] = {
-      ...current,
+    patchRow(tx.id, row => ({
+      ...row,
       tags: [
-        ...(current.tags ?? []),
+        ...(row.tags ?? []),
         { id: tag.id, name: tag.name, color: tag.color, icon: tag.icon },
       ],
-    }
+    }))
 
     const attached = await tagsStore.attachToTransactions(tagId, [tx.id])
     if (attached === 0) {
-      // Rollback. Located again rather than reusing the slot above: awaiting
-      // the request gives the list time to be replaced under us.
-      const after = locate(tx.id)
-      if (after) {
-        transactions.value[after.index] = {
-          ...after.current,
-          tags: (after.current.tags ?? []).filter(t => t.id !== tagId),
-        }
-      }
+      patchRow(tx.id, row => ({
+        ...row,
+        tags: (row.tags ?? []).filter(t => t.id !== tagId),
+      }))
     }
   }
 
@@ -1845,24 +1824,16 @@
     tx: TransactionDto,
     tagId: string
   ): Promise<void> {
-    const found = locate(tx.id)
-    if (!found) return
+    const previous = locate(tx.id)?.current.tags
+    if (!previous) return
 
-    const previous = found.current.tags ?? []
-    // Optimistic remove
-    transactions.value[found.index] = {
-      ...found.current,
-      tags: previous.filter(t => t.id !== tagId),
-    }
+    patchRow(tx.id, row => ({
+      ...row,
+      tags: (row.tags ?? []).filter(t => t.id !== tagId),
+    }))
 
     const ok = await tagsStore.detachFromTransaction(tagId, tx.id)
-    if (!ok) {
-      // Located again: awaiting the request gives the list time to change.
-      const after = locate(tx.id)
-      if (after) {
-        transactions.value[after.index] = { ...after.current, tags: previous }
-      }
-    }
+    if (!ok) patchRow(tx.id, row => ({ ...row, tags: previous }))
   }
 
   async function handleCreateTag(

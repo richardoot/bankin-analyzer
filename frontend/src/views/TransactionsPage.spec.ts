@@ -162,12 +162,29 @@ describe('TransactionsPage — optimistic updates', () => {
     vi.mocked(api.getTags).mockResolvedValue([])
   }
 
-  const mountPage = async () => {
-    setupDefaultMocks()
+  const mountPage = () => mountWith()
+
+  const mountWith = async (
+    txList?: TransactionDto[],
+    {
+      query = {},
+      total,
+    }: { query?: Record<string, string>; total?: number } = {}
+  ) => {
+    setupDefaultMocks(txList)
+    if (total !== undefined)
+      vi.mocked(api.getTransactions).mockResolvedValue({
+        data: txList ?? [makeTx()],
+        meta: {
+          ...defaultPaginationMeta,
+          total,
+          totalPages: Math.ceil(total / 20),
+        },
+      })
     // The page mirrors its filters into the URL and lets a URL override
     // localStorage; the shared test router must not leak one test's query
     // into the next mount.
-    await router.replace({ query: {} })
+    await router.replace({ query })
     const wrapper = mount(TransactionsPage, {
       global: {
         plugins: [router],
@@ -563,92 +580,91 @@ describe('TransactionsPage — optimistic updates', () => {
   })
 
   describe('saveNote', () => {
-    it('should close editor and show new note immediately before API responds', async () => {
-      let resolveApi!: (value: TransactionDto) => void
-      vi.mocked(api.updateTransaction).mockReturnValue(
-        new Promise(r => {
-          resolveApi = r
-        })
+    const editNote = async (wrapper: VueWrapper, text: string) => {
+      await wrapper
+        .get('[data-testid="row-grid"] button[title="Ajouter une note"]')
+        .trigger('click')
+      const field = wrapper.get(
+        '[data-testid="row-grid"] input[aria-label="Note de la transaction"]'
       )
+      await field.setValue(text)
+      await field.trigger('keyup', { key: 'Enter' })
+    }
 
+    it('closes the editor and shows the note before the API responds', async () => {
+      vi.mocked(api.updateTransaction).mockReturnValue(new Promise(() => {}))
       const wrapper = await mountPage()
 
-      // Find and click the edit note button (pencil icon)
-      const editButtons = wrapper.findAll('button[title="Modifier la note"]')
-      if (editButtons.length === 0) return // skip if not rendered (mobile/desktop layout)
+      await editNote(wrapper, 'Ma nouvelle note')
 
-      await nth(editButtons, 0).trigger('click')
-      await flushPromises()
-
-      // Find the note input and type a new value
-      const noteInput = wrapper.find('input[type="text"][placeholder]')
-      if (!noteInput.exists()) return
-
-      await noteInput.setValue('Ma nouvelle note')
-
-      // Find and click the save button
-      const saveBtn = wrapper.find('button[title="Sauvegarder"]')
-      if (!saveBtn.exists()) return
-
-      await saveBtn.trigger('click')
-
-      // API should have been called
       expect(api.updateTransaction).toHaveBeenCalledWith('tx-1', {
         note: 'Ma nouvelle note',
       })
-
-      // Resolve API
-      resolveApi(makeTx({ note: 'Ma nouvelle note' }))
-      await flushPromises()
+      expect(
+        wrapper.find('input[aria-label="Note de la transaction"]').exists()
+      ).toBe(false)
+      expect(wrapper.get('[data-testid="row-grid"]').text()).toContain(
+        'Ma nouvelle note'
+      )
     })
 
-    it('should rollback note and show error toast on API failure', async () => {
+    it('puts the old note back and says so when the API fails', async () => {
       vi.mocked(api.updateTransaction).mockRejectedValue(
         new Error('Server error')
       )
-
       const wrapper = await mountPage()
 
-      const editButtons = wrapper.findAll('button[title="Modifier la note"]')
-      if (editButtons.length === 0) return
-
-      await nth(editButtons, 0).trigger('click')
-      await flushPromises()
-
-      const noteInput = wrapper.find('input[type="text"][placeholder]')
-      if (!noteInput.exists()) return
-
-      await noteInput.setValue('Bad note')
-
-      const saveBtn = wrapper.find('button[title="Sauvegarder"]')
-      if (!saveBtn.exists()) return
-
-      await saveBtn.trigger('click')
+      await editNote(wrapper, 'Bad note')
       await flushPromises()
 
       expect(mockToast.error).toHaveBeenCalledWith(
         'Échec de la mise à jour de la note'
       )
+      expect(wrapper.text()).not.toContain('Bad note')
     })
 
-    it('should not call API when note value has not changed', async () => {
+    it('does not call the API when the note has not changed', async () => {
       const wrapper = await mountPage()
-
-      const editButtons = wrapper.findAll('button[title="Modifier la note"]')
-      if (editButtons.length === 0) return
-
-      await nth(editButtons, 0).trigger('click')
+      await editNote(wrapper, '')
       await flushPromises()
-
-      // Don't modify the input, just save (empty note → same as original null)
-      const saveBtn = wrapper.find('button[title="Sauvegarder"]')
-      if (!saveBtn.exists()) return
-
-      await saveBtn.trigger('click')
-      await flushPromises()
-
       expect(api.updateTransaction).not.toHaveBeenCalled()
     })
+
+    it('sends an emptied note, so that it really goes away', async () => {
+      setupDefaultMocks()
+      vi.mocked(api.updateTransaction).mockResolvedValue(makeTx({ note: '' }))
+      const wrapper = await mountWith([makeTx({ note: 'à effacer' })])
+
+      await wrapper
+        .get('[data-testid="row-grid"] button[title="à effacer"]')
+        .trigger('click')
+      const field = wrapper.get(
+        '[data-testid="row-grid"] input[aria-label="Note de la transaction"]'
+      )
+      await field.setValue('')
+      await field.trigger('keyup', { key: 'Enter' })
+      await flushPromises()
+
+      expect(api.updateTransaction).toHaveBeenCalledWith('tx-1', { note: '' })
+      expect(wrapper.text()).not.toContain('à effacer')
+    })
+  })
+
+  it('keeps the tags of a line the server answers without', async () => {
+    vi.mocked(api.updateTransaction).mockResolvedValue(
+      makeTx({ isPointed: true })
+    )
+    const wrapper = await mountWith([
+      makeTx({
+        tags: [{ id: 'tag-1', name: 'Lisbonne', color: null, icon: null }],
+      }),
+    ])
+
+    await wrapper.get('button[title="Pointer"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('button[title="Dépointer"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="row-tags"]').text()).toContain('Lisbonne')
   })
 
   describe('settlement links on income transactions', () => {
