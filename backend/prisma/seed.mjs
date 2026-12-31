@@ -542,15 +542,23 @@ async function main() {
   }
 
   const tagByName = {} // key (or name) -> tag row
+  const takenNames = new Set()
   for (const t of TAGS) {
     const window = windowOf(t.period)
-    const editionYear = window
+    let editionYear = window
       ? window.start.getUTCFullYear()
       : t.yearIdx !== undefined
         ? months[t.yearIdx].y
         : null
-    const name =
+    const nameOf = () =>
       t.yearSuffix && editionYear !== null ? `${t.name} ${editionYear}` : t.name
+    // Two editions can fall in one year (the last ski weekend and the next,
+    // from June to September): the later one takes the year after.
+    while (t.yearSuffix && editionYear !== null && takenNames.has(nameOf())) {
+      editionYear += 1
+    }
+    const name = nameOf()
+    takenNames.add(name)
     tagByName[t.key ?? t.name] = await prisma.tag.create({
       data: {
         userId,

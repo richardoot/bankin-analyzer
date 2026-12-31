@@ -40,9 +40,10 @@ describe('Demo seed (e2e)', () => {
     await database.close()
   }, 30_000)
 
-  it('gives the trends card at least three trends of different kinds, a merchant, a subscription, a drift and the savings among them', async () => {
+  /** A user of its own, seeded as if today were `day`. */
+  const seedOn = async (day: string): Promise<{ id: string }> => {
     const user = await database.prisma.user.create({
-      data: { supabaseId: 'demo-seed', email: 'demo@e2e.invalid' },
+      data: { supabaseId: `demo-seed ${day}`, email: `${day}@e2e.invalid` },
     })
     await run(process.execPath, ['prisma/seed.mjs'], {
       cwd: BACKEND,
@@ -50,9 +51,14 @@ describe('Demo seed (e2e)', () => {
         ...process.env,
         SEED_DATABASE_URL: database.connectionString,
         SEED_USER_EMAIL: user.email,
-        SEED_NOW: TODAY,
+        SEED_NOW: day,
       },
     })
+    return user
+  }
+
+  it('gives the trends card at least three trends of different kinds, a merchant, a subscription, a drift and the savings among them', async () => {
+    const user = await seedOn(TODAY)
 
     const prisma = database.prisma as unknown as PrismaService
     const trends = new TrendsService(
@@ -107,5 +113,20 @@ describe('Demo seed (e2e)', () => {
     expect(result.insights[0]?.sentence).toMatch(
       /^7 dépenses d(e |')\S+ sont à classer/
     )
+  }, 180_000)
+
+  // From June to September the last ski weekend and the next one fall in the
+  // same year: one name for two tags stopped the seed.
+  it('names two editions of one year apart', async () => {
+    const user = await seedOn('2027-07-15T12:00:00Z')
+
+    const tags = await database.prisma.tag.findMany({
+      where: { userId: user.id, name: { startsWith: 'Week-end Ski' } },
+      orderBy: { eventStartDate: 'asc' },
+    })
+    expect(tags.map(t => t.name)).toEqual([
+      'Week-end Ski 2027',
+      'Week-end Ski 2028',
+    ])
   }, 180_000)
 })
