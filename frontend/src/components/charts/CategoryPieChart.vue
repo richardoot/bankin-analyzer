@@ -139,7 +139,13 @@
         blur: 8,
         opacity: isDark.value ? 0.3 : 0.15,
       },
-      animations: chartAnimations.value,
+      // A redraw (the window resized, the legend moved) must land in place:
+      // Apex morphs a donut from the chart's top-left corner, so for a third
+      // of a second it sat at the left of its card, away from its legend.
+      animations: {
+        ...chartAnimations.value,
+        dynamicAnimation: { enabled: false },
+      },
       ...(selectable.value && {
         events: {
           dataPointSelection: (

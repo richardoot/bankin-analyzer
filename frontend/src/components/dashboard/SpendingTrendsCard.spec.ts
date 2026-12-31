@@ -15,15 +15,24 @@ import SpendingTrendsCard from './SpendingTrendsCard.vue'
 
 enableAutoUnmount(afterEach)
 
-const { getSpendingTrends, getTrendDigest, regenerateTrendDigest } = vi.hoisted(
-  () => ({
-    getSpendingTrends: vi.fn(),
-    getTrendDigest: vi.fn(),
-    regenerateTrendDigest: vi.fn(),
-  })
-)
+const {
+  getSpendingTrends,
+  getTrendDigest,
+  regenerateTrendDigest,
+  getDashboardSummary,
+} = vi.hoisted(() => ({
+  getSpendingTrends: vi.fn(),
+  getTrendDigest: vi.fn(),
+  regenerateTrendDigest: vi.fn(),
+  getDashboardSummary: vi.fn(),
+}))
 vi.mock('@/lib/api', () => ({
-  api: { getSpendingTrends, getTrendDigest, regenerateTrendDigest },
+  api: {
+    getSpendingTrends,
+    getTrendDigest,
+    regenerateTrendDigest,
+    getDashboardSummary,
+  },
 }))
 
 const windows = {
@@ -480,12 +489,72 @@ describe('SpendingTrendsCard', () => {
     expect(wrapper.find('[data-testid="trends-heading"]').text()).toBe(
       'Septembre 2026, vie courante · par rapport aux 6 mois précédents'
     )
-    // The period above does not move it: the card says so, in small.
+    // The running month is not here: the card says where it reads.
     const scope = wrapper.find('[data-testid="trends-scope"]')
-    expect(scope.text()).toBe(
-      'Un mois clos, quelle que soit la période choisie plus haut'
+    expect(scope.text().replace(/\s+/g, ' ')).toBe(
+      'Seuls les mois clos se comparent. Le mois en cours se lit sur le Dashboard'
     )
     expect(scope.classes()).toContain('text-xs')
+  })
+
+  describe('the month as a whole', () => {
+    const month = (key: string, everyday: number, net = everyday) => ({
+      month: key,
+      netExpenses: net,
+      everydayNetExpenses: everyday,
+    })
+    const spring = [
+      month('2026-03', 1000),
+      month('2026-04', 1000),
+      month('2026-05', 1000),
+      month('2026-06', 1000),
+      month('2026-07', 1000),
+      month('2026-08', 1000, 4000),
+      month('2026-09', 1400, 1500),
+    ]
+    const lineOf = (wrapper: Wrapper) =>
+      wrapper.find('[data-testid="trends-total"]').text().replace(/\s+/g, ' ')
+
+    beforeEach(() => {
+      getDashboardSummary.mockReset()
+    })
+
+    it('says whether it cost more than the habit, before on what', async () => {
+      const wrapper = await mountCard({ months: spring })
+
+      expect(lineOf(wrapper)).toContain('Vie courante en septembre')
+      expect(lineOf(wrapper)).toContain('+40 %')
+      expect(lineOf(wrapper)).toMatch(/d'habitude 1 000 €/)
+      expect(
+        wrapper.find('[data-testid="trends-total-badge"]').attributes()[
+          'data-tone'
+        ]
+      ).toBe('over')
+      expect(getDashboardSummary).not.toHaveBeenCalled()
+    })
+
+    it('asks for its months alone when the page does not hold them', async () => {
+      getDashboardSummary.mockResolvedValue({ monthlyData: spring })
+      const wrapper = await mountCard()
+
+      expect(getDashboardSummary).toHaveBeenCalledTimes(1)
+      expect(getDashboardSummary).toHaveBeenCalledWith({
+        startDate: '2026-03-01',
+        endDate: '2026-09-30',
+        deductReimbursements: true,
+        deductPendingReimbursements: true,
+        includeCategoryBreakdown: false,
+      })
+      expect(lineOf(wrapper)).toContain('+40 %')
+    })
+
+    it('stays out of the way when it cannot be read', async () => {
+      getDashboardSummary.mockRejectedValue(new Error('down'))
+      const wrapper = await mountCard()
+
+      expect(wrapper.find('[data-testid="trends-total"]').exists()).toBe(false)
+      expect(tiles(wrapper)).not.toHaveLength(0)
+    })
   })
 
   describe('the tabs', () => {
@@ -627,7 +696,7 @@ describe('SpendingTrendsCard', () => {
 
       const more = wrapper.find('[data-testid="trends-more"]')
       expect(more.text().replace(/\s+/g, ' ')).toBe(
-        '1 autre tendance ce mois-ci Voir par groupe'
+        '1 autre tendance en septembre Voir par groupe'
       )
       await more.find('button').trigger('click')
       await flushPromises()
@@ -1307,7 +1376,7 @@ describe('SpendingTrendsCard', () => {
       await flushPromises()
 
       expect(wrapper.find('[data-testid="trends-digest-stale"]').text()).toBe(
-        'figures qui ont changé depuis'
+        'les chiffres ont changé depuis'
       )
       expect(
         wrapper.find('[data-testid="trends-digest-regenerate"]').text()
