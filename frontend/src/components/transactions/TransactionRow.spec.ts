@@ -293,6 +293,11 @@ describe('TransactionRow', () => {
       const mark = '[data-testid="row-unpointed-mark"]'
 
       expect(toggle(false).find(mark).exists()).toBe(true)
+      // The circle fills the button, as the disc of a pointed line does.
+      expect(toggle(false).get(mark).classes()).toEqual(
+        expect.arrayContaining(['h-full', 'w-full', 'rounded-full'])
+      )
+      expect(toggle(true).classes()).toContain('rounded-full')
       expect(toggle(false).find('svg').exists()).toBe(false)
       expect(toggle(true).find(mark).exists()).toBe(false)
       expect(toggle(true).find('svg').exists()).toBe(true)

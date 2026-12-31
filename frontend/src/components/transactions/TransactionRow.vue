@@ -579,7 +579,7 @@
             <div class="-my-1 -mr-2 flex shrink-0 items-center gap-0.5">
               <button
                 type="button"
-                class="relative flex h-7 w-7 items-center justify-center rounded-lg transition-colors pointer-coarse:before:absolute pointer-coarse:before:-inset-2 pointer-coarse:before:content-[''] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
+                class="relative flex h-7 w-7 items-center justify-center rounded-full transition-colors pointer-coarse:before:absolute pointer-coarse:before:-inset-2 pointer-coarse:before:content-[''] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
                 :class="
                   transaction.isPointed
                     ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
@@ -596,7 +596,7 @@
                 />
                 <span
                   v-else
-                  class="h-4 w-4 rounded-full border-[1.5px] border-current"
+                  class="h-full w-full rounded-full border-[1.5px] border-current"
                   data-testid="row-unpointed-mark"
                   aria-hidden="true"
                 />
@@ -749,7 +749,8 @@
       </div>
 
       <!-- Pointed status (toggle): an empty circle to tick, then the
-           check. A cross here read as « supprimer ». -->
+           check on a disc of the same size. A cross here read as
+           « supprimer ». -->
       <div class="flex justify-center">
         <button
           type="button"
@@ -770,7 +771,7 @@
           />
           <span
             v-else
-            class="h-4 w-4 rounded-full border-[1.5px] border-current"
+            class="h-full w-full rounded-full border-[1.5px] border-current"
             data-testid="row-unpointed-mark"
             aria-hidden="true"
           />
