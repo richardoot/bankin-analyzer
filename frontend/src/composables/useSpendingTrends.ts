@@ -1,4 +1,11 @@
-import { computed, ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import {
+  computed,
+  ref,
+  toValue,
+  watch,
+  type MaybeRefOrGetter,
+  type Ref,
+} from 'vue'
 import {
   api,
   type TrendInsightDto,
@@ -64,6 +71,9 @@ export interface SpendingTrendsInputs {
   reading: MaybeRefOrGetter<TrendReading>
   deductReimbursements: MaybeRefOrGetter<boolean>
   deductPendingReimbursements: MaybeRefOrGetter<boolean>
+  /** Held by the page when it keeps them in its address; the card's own otherwise. */
+  month?: Ref<string | null> | undefined
+  tab?: Ref<TrendTab> | undefined
 }
 
 /**
@@ -84,10 +94,10 @@ export function useSpendingTrends(inputs: SpendingTrendsInputs) {
   const isLoading = ref(false)
   const error = ref<string | null>(null)
   /** The month picked on the card; null reads the last closed month. */
-  const month = ref<string | null>(null)
+  const month = inputs.month ?? ref<string | null>(null)
   const referenceWindow = computed<TrendWindow>(() => filtersStore.trendsWindow)
-  /** The tab picked; never remembered past the session. */
-  const tab = ref<TrendTab>('essential')
+  /** The tab picked; never a remembered preference. */
+  const tab = inputs.tab ?? ref<TrendTab>('essential')
 
   // A later answer always wins: switching the window twice quickly must not
   // leave the first answer on screen.
@@ -133,8 +143,9 @@ export function useSpendingTrends(inputs: SpendingTrendsInputs) {
     }
   )
 
+  /** The last closed month is the default, not a choice: it moves on. */
   function setMonth(value: string): void {
-    month.value = value
+    month.value = value === data.value?.availableMonths[0] ? null : value
   }
 
   function setWindow(value: TrendWindow): void {

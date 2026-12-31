@@ -1,10 +1,14 @@
 <script setup lang="ts">
   import { computed, onMounted, ref } from 'vue'
+  import { useRoute, useRouter } from 'vue-router'
   import { api } from '@/lib/api'
   import PageShell from '@/components/ui/PageShell.vue'
   import PageHeader from '@/components/ui/PageHeader.vue'
   import ReadingMenu from '@/components/dashboard/ReadingMenu.vue'
   import SpendingTrendsCard from '@/components/dashboard/SpendingTrendsCard.vue'
+  import type { TrendTab } from '@/composables/useSpendingTrends'
+  import { useReturnPlace } from '@/composables/useReturnPlace'
+  import { TREND_GROUPS } from '@/lib/trends'
   import { useDashboardData } from '@/composables/useDashboardData'
 
   /**
@@ -31,6 +35,37 @@
       ? 'Ce qui change dans la vie courante'
       : 'Ce qui change dans toutes les dépenses'
   )
+
+  const route = useRoute()
+  const router = useRouter()
+
+  // The month and the tab are kept in the address, so that Back from a
+  // trend's transactions returns to the tiles it was opened from.
+  function setQuery(key: 'month' | 'tab', value: string | null): void {
+    const { [key]: _previous, ...rest } = route.query
+    void router.replace({ query: value ? { ...rest, [key]: value } : rest })
+  }
+  const month = computed<string | null>({
+    get: () => {
+      const value = String(route.query.month ?? '')
+      return /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? value : null
+    },
+    set: value => setQuery('month', value),
+  })
+  const tab = computed<TrendTab>({
+    get: () =>
+      TREND_GROUPS.find(group => group.key === route.query.tab)?.key ??
+      'essential',
+    set: value => setQuery('tab', value === 'essential' ? null : value),
+  })
+
+  const { restore } = useReturnPlace(() => null)
+  let restored = false
+  function onLoaded(data: unknown): void {
+    if (!data || restored) return
+    restored = true
+    void restore()
+  }
 
   /** The expense categories' names by id: a tile names a subcategory's parent. */
   const categoryNames = ref<Record<string, string>>({})
@@ -64,10 +99,13 @@
     </PageHeader>
 
     <SpendingTrendsCard
+      v-model:month="month"
+      v-model:tab="tab"
       :reading="breakdownMode"
       :deduct-reimbursements="deductReimbursements"
       :deduct-pending-reimbursements="deductPendingReimbursements"
       :category-names="categoryNames"
+      @loaded="onLoaded"
     />
   </PageShell>
 </template>

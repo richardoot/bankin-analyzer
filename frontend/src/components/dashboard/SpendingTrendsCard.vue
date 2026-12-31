@@ -19,6 +19,9 @@
   import SegmentedControl from '@/components/ui/SegmentedControl.vue'
   import SkeletonBlock from '@/components/ui/SkeletonBlock.vue'
   import SpendingTrendTile from './SpendingTrendTile.vue'
+  import MonthTotalLine from './MonthTotalLine.vue'
+  import { useMonthTotal } from '@/composables/useMonthTotal'
+  import type { MonthSpending } from '@/lib/monthTotal'
 
   /**
    * « Ce qui change »: what moved in a closed month against the habit of
@@ -49,13 +52,20 @@
     categoryNames?: Record<string, string> | undefined
     /** The dashboard's short reading; the full card otherwise. */
     compact?: boolean | undefined
+    /**
+     * Whole months the page already holds: the month's total is read off
+     * them when they reach far enough, asked otherwise.
+     */
+    months?: readonly MonthSpending[] | undefined
   }>()
   /**
    * The trends as loaded, for the page around the card: the dashboard
    * composes « À faire » from them without a second request.
    */
   const emit = defineEmits<{ loaded: [data: TrendsResponseDto | null] }>()
-
+  /** The month and the tab picked: the trends page keeps them in its address. */
+  const pickedMonth = defineModel<string | null>('month', { default: null })
+  const pickedTab = defineModel<TrendTab>('tab', { default: 'essential' })
   const {
     data,
     isLoading,
@@ -77,6 +87,16 @@
     setTab,
   } = useSpendingTrends({
     reading: () => props.reading,
+    deductReimbursements: () => props.deductReimbursements,
+    deductPendingReimbursements: () => props.deductPendingReimbursements,
+    month: pickedMonth,
+    tab: pickedTab,
+  })
+
+  /** « Est-ce que je dépense plus qu'avant ? »: the month as a whole. */
+  const { total } = useMonthTotal({
+    trends: data,
+    months: () => props.months,
     deductReimbursements: () => props.deductReimbursements,
     deductPendingReimbursements: () => props.deductPendingReimbursements,
   })
@@ -107,6 +127,7 @@
   const windowOptions = TREND_WINDOWS.map(value => ({
     value,
     label: `${value} mois`,
+    shortLabel: `${value}M`,
     testId: `trends-window-${value}`,
   }))
 
@@ -117,6 +138,17 @@
     everyday: 'vie courante',
     real: 'toutes les dépenses',
   }
+
+  /** « novembre »: the month read, never the running one. */
+  const monthName = computed(() =>
+    data.value
+      ? formatMonth(`${data.value.month}-01`, {
+          style: 'long',
+          year: false,
+          capitalize: false,
+        })
+      : ''
+  )
 
   /** « Septembre 2026, vie courante · par rapport aux 6 mois précédents ». */
   const heading = computed(() => {
@@ -222,11 +254,7 @@
   /** « septembre, contre les 6 mois précédents »; the month alone on a short history. */
   const compactHeading = computed(() => {
     if (!data.value) return null
-    const month = formatMonth(`${data.value.month}-01`, {
-      style: 'long',
-      year: false,
-      capitalize: false,
-    })
+    const month = monthName.value
     return missingMonths.value === 0
       ? `${month}, contre les ${data.value.window} mois précédents`
       : month
@@ -362,7 +390,9 @@
             {{ monthLabel(option) }}
           </option>
         </BaseField>
+        <!-- No habit yet: no window to pick for it. -->
         <SegmentedControl
+          v-if="missingMonths === 0"
           :model-value="referenceWindow"
           size="sm"
           label="Fenêtre de référence"
@@ -412,6 +442,12 @@
       </p>
 
       <template v-else-if="compactInsights.length > 0">
+        <MonthTotalLine
+          v-if="total"
+          class="mb-3"
+          :total="total"
+          :reading="reading"
+        />
         <figure v-if="compactDigest" class="mb-4" data-testid="trends-lead">
           <blockquote
             class="text-sm leading-relaxed text-gray-800 dark:text-gray-200"
@@ -550,6 +586,12 @@
           class="mt-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
           data-testid="trends-list"
         >
+          <MonthTotalLine
+            v-if="total && activeTab === 'essential'"
+            class="mb-3"
+            :total="total"
+            :reading="reading"
+          />
           <p
             v-if="activeTab === 'essential'"
             class="mb-4 text-lg leading-snug font-semibold text-gray-900 sm:text-xl dark:text-gray-100"
@@ -578,11 +620,8 @@
                 class="text-[13px] text-gray-600 sm:text-center dark:text-gray-400"
               >
                 {{ otherCount }}
-                {{
-                  otherCount >= 2
-                    ? 'autres tendances ce mois-ci'
-                    : 'autre tendance ce mois-ci'
-                }}
+                {{ otherCount >= 2 ? 'autres tendances' : 'autre tendance' }}
+                en {{ monthName }}
               </p>
               <button
                 type="button"
@@ -661,10 +700,16 @@
           >
         </button>
         <p
-          class="text-xs text-gray-400 sm:ml-auto sm:text-right dark:text-gray-500"
+          class="text-xs text-gray-500 sm:ml-auto sm:text-right dark:text-gray-400"
           data-testid="trends-scope"
         >
-          Un mois clos, quelle que soit la période choisie plus haut
+          Seuls les mois clos se comparent. Le mois en cours se lit sur le
+          <RouterLink
+            to="/dashboard"
+            class="font-medium text-primary-700 underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-primary-400"
+            data-testid="trends-dashboard-link"
+            >Dashboard</RouterLink
+          >
         </p>
       </div>
 
@@ -702,7 +747,7 @@
               class="text-amber-700 dark:text-amber-400"
               data-testid="trends-digest-stale"
             >
-              figures qui ont changé depuis
+              les chiffres ont changé depuis
             </span>
             <button
               type="button"

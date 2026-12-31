@@ -8,6 +8,7 @@ import {
 import { ref } from 'vue'
 import type { TrendInsightDto, TrendsResponseDto } from '@/lib/api'
 import { resetTrendDigestSession } from '@/composables/useTrendDigest'
+import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import TrendsPage from './TrendsPage.vue'
 
 enableAutoUnmount(afterEach)
@@ -139,10 +140,16 @@ function response(): TrendsResponseDto {
   }
 }
 
-async function mountPage() {
+let router: Router
+async function mountPage(path = '/trends') {
+  router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/trends', component: TrendsPage }],
+  })
+  await router.push(path)
   const wrapper = mount(TrendsPage, {
     attachTo: document.body,
-    global: { stubs: { RouterLink: RouterLinkStub } },
+    global: { plugins: [router], stubs: { RouterLink: RouterLinkStub } },
   })
   await flushPromises()
   return wrapper
@@ -191,7 +198,7 @@ describe('TrendsPage', () => {
     expect(card.find('[data-testid="trends-all-link"]').exists()).toBe(false)
   })
 
-  it('asks the trends alone, never the dashboard summary', async () => {
+  it('asks the trends, and the summary for its months alone', async () => {
     await mountPage()
 
     expect(getSpendingTrends).toHaveBeenCalledTimes(1)
@@ -202,7 +209,51 @@ describe('TrendsPage', () => {
       deductReimbursements: true,
       deductPendingReimbursements: true,
     })
-    expect(getDashboardSummary).not.toHaveBeenCalled()
+    // The month's total and its habit: seven months, no breakdown.
+    expect(getDashboardSummary).toHaveBeenCalledTimes(1)
+    expect(getDashboardSummary).toHaveBeenCalledWith({
+      startDate: '2026-03-01',
+      endDate: '2026-09-30',
+      deductReimbursements: true,
+      deductPendingReimbursements: true,
+      includeCategoryBreakdown: false,
+    })
+  })
+
+  it('keeps the month and the tab in its address, and opens on them', async () => {
+    getSpendingTrends.mockImplementation(({ month }: { month?: string }) =>
+      Promise.resolve({ ...response(), month: month ?? '2026-09' })
+    )
+    const wrapper = await mountPage('/trends?month=2026-08&tab=categories')
+
+    expect(getSpendingTrends).toHaveBeenCalledWith(
+      expect.objectContaining({ month: '2026-08' })
+    )
+    expect(
+      wrapper
+        .get('[data-testid="trends-tab-categories"]')
+        .attributes('aria-selected')
+    ).toBe('true')
+
+    await wrapper.get('[data-testid="trends-tab-essential"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ month: '2026-08' })
+
+    // The last closed month is the default: nothing to keep.
+    await wrapper.get('select').setValue('2026-09')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({})
+    expect(getSpendingTrends).toHaveBeenLastCalledWith(
+      expect.objectContaining({ month: undefined })
+    )
+  })
+
+  it('ignores an address it cannot read', async () => {
+    await mountPage('/trends?month=hier&tab=inconnu')
+
+    expect(getSpendingTrends).toHaveBeenCalledWith(
+      expect.objectContaining({ month: undefined })
+    )
   })
 
   it('names a subcategory’s parent from the expense categories', async () => {
