@@ -17,6 +17,8 @@
     TransactionDto,
   } from '@/lib/api'
   import { formatCurrency } from '@/lib/formatters'
+  import { PERIOD_LABELS } from '@/lib/recurrences'
+  import InlineAlert from '@/components/ui/InlineAlert.vue'
   import TransactionsLink from '@/components/ui/TransactionsLink.vue'
   import { transactionsLink } from '@/lib/transactionsLink'
 
@@ -37,10 +39,13 @@
     /** The series it can be attached to; null while they load. */
     recurrences: RecurrenceDto[] | null
     loading?: boolean | undefined
+    /** The series could not be loaded: said, never shown as « none ». */
+    recurrencesFailed?: boolean | undefined
   }>()
 
   const emit = defineEmits<{
     cancel: []
+    'retry-recurrences': []
     confirm: [choice: MarkRecurringChoice]
   }>()
 
@@ -51,14 +56,6 @@
     { value: 'FOUR_WEEKLY', label: 'Toutes les 4 semaines' },
     { value: 'WEEKLY', label: 'Chaque semaine' },
   ]
-
-  const PERIOD_LABELS: Record<RecurrencePeriod, string> = {
-    WEEKLY: 'par semaine',
-    FOUR_WEEKLY: 'toutes les 4 semaines',
-    MONTHLY: 'par mois',
-    QUARTERLY: 'par trimestre',
-    YEARLY: 'par an',
-  }
 
   type Mode = 'new' | 'link'
   const mode = ref<Mode>('new')
@@ -76,12 +73,19 @@
     }
   )
 
-  /** Series it can join: followed ones (not candidates), by name. */
-  const targets = computed(() =>
-    (props.recurrences ?? [])
+  /**
+   * Series it can join: followed ones (not candidates). Those of the
+   * expense's own category first, the running before the ended, by name.
+   */
+  const targets = computed(() => {
+    const rank = (r: RecurrenceDto): number =>
+      (r.categoryId !== null && r.categoryId === props.transaction?.categoryId
+        ? 0
+        : 2) + (r.status === 'STOPPED' ? 1 : 0)
+    return (props.recurrences ?? [])
       .filter(r => r.status !== 'CANDIDATE')
-      .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
-  )
+      .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'fr'))
+  })
 
   const keyOf = (r: RecurrenceDto): string =>
     `${r.amountBucket}:${r.merchantKey}`
@@ -173,17 +177,25 @@
         </label>
       </div>
       <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">
-        Il apparaîtra dans les récurrences en cours et comptera en engagé. Les
+        Il apparaîtra dans Récurrences et comptera dans vos charges fixes. Les
         prochains prélèvements s'y rattacheront.
       </p>
     </fieldset>
 
     <fieldset v-else data-testid="link-targets">
       <legend class="mb-2 text-sm font-medium text-gray-800 dark:text-gray-200">
-        C'est une échéance de…
+        C'est un paiement de…
       </legend>
+      <InlineAlert
+        v-if="recurrencesFailed"
+        retry-label="Réessayer"
+        data-testid="link-targets-error"
+        @retry="emit('retry-recurrences')"
+      >
+        Vos abonnements n'ont pas pu être chargés.
+      </InlineAlert>
       <p
-        v-if="recurrences === null"
+        v-else-if="recurrences === null"
         class="text-sm text-gray-500 dark:text-gray-400"
       >
         Chargement…

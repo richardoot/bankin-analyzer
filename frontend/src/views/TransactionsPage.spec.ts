@@ -259,6 +259,44 @@ describe('TransactionsPage — optimistic updates', () => {
         wrapper.find('[data-testid="mark-recurring-confirm"]').exists()
       ).toBe(false)
     })
+
+    it('names the series as it was chosen, even once its key has moved', async () => {
+      vi.mocked(api.getRecurrences).mockResolvedValue({
+        recurrences: [
+          {
+            merchantKey: 'assurance habitation',
+            amountBucket: 25,
+            name: 'Assurance Habitation',
+            amount: 12.25,
+            period: 'MONTHLY',
+            status: 'ACTIVE',
+            categoryId: null,
+          },
+        ],
+      } as unknown as Awaited<ReturnType<typeof api.getRecurrences>>)
+      // The attached line's price became the series' own.
+      vi.mocked(api.linkTransactionToRecurrence).mockResolvedValue({
+        recurrences: [],
+      } as unknown as Awaited<
+        ReturnType<typeof api.linkTransactionToRecurrence>
+      >)
+      const wrapper = await mountPage()
+
+      await wrapper.find('[data-testid="mark-recurring"]').trigger('click')
+      await flushPromises()
+      await wrapper.find('[data-testid="mode-link"]').trigger('click')
+      await wrapper
+        .find('[data-testid="target-25:assurance habitation"]')
+        .setValue(true)
+      await wrapper
+        .find('[data-testid="mark-recurring-confirm"]')
+        .trigger('click')
+      await flushPromises()
+
+      expect(mockToast.success).toHaveBeenCalledWith(
+        'Rattaché à « Assurance Habitation »'
+      )
+    })
   })
 
   describe('smoothing an expense over several months', () => {

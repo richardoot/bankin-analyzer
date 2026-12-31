@@ -126,4 +126,52 @@ describe('MarkRecurringModal', () => {
       ).checked
     ).toBe(false)
   })
+
+  it('offers the series of the same category first, running before ended', async () => {
+    const wrapper = mount(MarkRecurringModal, {
+      props: {
+        open: true,
+        transaction: { ...transaction, categoryId: 'sport' },
+        recurrences: [
+          { ...strava, name: 'Assurance', amountBucket: 1, categoryId: 'home' },
+          {
+            ...strava,
+            name: 'Basic Fit',
+            amountBucket: 2,
+            categoryId: 'sport',
+            status: 'STOPPED',
+          },
+          { ...strava, name: 'Strava', amountBucket: 3, categoryId: 'sport' },
+        ],
+      },
+      global: { plugins: [router], stubs: { Teleport: true } },
+    })
+    await wrapper.find('[data-testid="mode-link"]').trigger('click')
+
+    expect(
+      wrapper
+        .findAll('[data-testid="link-targets"] .font-medium.truncate')
+        .map(n => n.text())
+    ).toEqual(['Strava', 'Basic Fit', 'Assurance'])
+  })
+
+  it('does not call a failed loading an empty list', async () => {
+    const wrapper = mount(MarkRecurringModal, {
+      props: {
+        open: true,
+        transaction,
+        recurrences: null,
+        recurrencesFailed: true,
+      },
+      global: { plugins: [router], stubs: { Teleport: true } },
+    })
+    await wrapper.find('[data-testid="mode-link"]').trigger('click')
+
+    const error = wrapper.get('[data-testid="link-targets-error"]')
+    expect(wrapper.find('[data-testid="link-targets-empty"]').exists()).toBe(
+      false
+    )
+    await error.get('button').trigger('click')
+    expect(wrapper.emitted('retry-recurrences')).toHaveLength(1)
+  })
 })
