@@ -16,6 +16,11 @@ describe('HeroSection', () => {
     expect(wrapper.text()).toContain('Synchronisation bancaire')
   })
 
+  it('says the code is public, not open source: it carries no licence', () => {
+    expect(mountHero().text()).toContain('code public')
+    expect(mountHero().text()).not.toContain('open source')
+  })
+
   it('offers sign-up as the one primary action — the page is for visitors only', () => {
     const wrapper = mountHero()
 
