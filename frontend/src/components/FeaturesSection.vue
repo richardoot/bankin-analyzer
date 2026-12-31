@@ -1,4 +1,6 @@
 <script setup lang="ts">
+  import BaseButton from '@/components/ui/BaseButton.vue'
+
   /**
    * What the product does, for a visitor deciding whether to sign up. Bank
    * synchronisation gets its own spotlight before the grid: it is the
@@ -174,7 +176,7 @@
 <template>
   <section
     id="fonctionnalites"
-    class="bg-white dark:bg-slate-900 py-20 transition-colors scroll-mt-16"
+    class="bg-white dark:bg-slate-900 py-12 sm:py-20 transition-colors scroll-mt-16"
   >
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
       <!-- How it works -->
@@ -193,7 +195,7 @@
       </div>
 
       <!-- Steps -->
-      <ol class="mt-16 grid gap-8 sm:grid-cols-3" data-testid="steps">
+      <ol class="mt-10 grid gap-8 sm:mt-16 sm:grid-cols-3" data-testid="steps">
         <li
           v-for="step in steps"
           :key="step.number"
@@ -243,7 +245,7 @@
       <div
         id="synchronisation"
         data-testid="sync-spotlight"
-        class="mt-24 rounded-3xl bg-gradient-to-br from-primary-50 to-white dark:from-primary-950/40 dark:to-slate-900 border border-primary-100 dark:border-primary-900/40 p-8 sm:p-12 scroll-mt-16"
+        class="mt-14 sm:mt-24 rounded-3xl bg-gradient-to-br from-primary-50 to-white dark:from-primary-950/40 dark:to-slate-900 border border-primary-100 dark:border-primary-900/40 p-6 sm:p-12 scroll-mt-16"
       >
         <div class="grid gap-10 lg:grid-cols-5 lg:gap-16">
           <div class="lg:col-span-2">
@@ -302,7 +304,7 @@
       </div>
 
       <!-- Features -->
-      <div class="mt-24">
+      <div class="mt-14 sm:mt-24">
         <div class="text-center">
           <h2
             class="text-3xl font-bold tracking-tight text-gray-900 dark:text-gray-100 sm:text-4xl"
@@ -312,16 +314,16 @@
         </div>
 
         <ul
-          class="mt-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-3"
+          class="mt-8 grid gap-4 sm:mt-12 sm:gap-8 sm:grid-cols-2 lg:grid-cols-3"
           data-testid="features"
         >
           <li
             v-for="feature in features"
             :key="feature.title"
-            class="rounded-2xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-8 shadow-sm dark:shadow-slate-900/20 transition-shadow hover:shadow-md dark:hover:shadow-slate-900/30"
+            class="flex gap-4 rounded-2xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 sm:block sm:p-8 shadow-sm dark:shadow-slate-900/20 transition-shadow hover:shadow-md dark:hover:shadow-slate-900/30"
           >
             <div
-              class="flex h-12 w-12 items-center justify-center rounded-xl"
+              class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:h-12 sm:w-12"
               :class="colorClasses[feature.color].box"
               aria-hidden="true"
             >
@@ -341,16 +343,31 @@
               </svg>
             </div>
 
-            <h3
-              class="mt-4 text-xl font-semibold text-gray-900 dark:text-gray-100"
-            >
-              {{ feature.title }}
-            </h3>
-            <p class="mt-2 text-gray-600 dark:text-gray-400">
-              {{ feature.description }}
-            </p>
+            <div>
+              <h3
+                class="text-lg font-semibold text-gray-900 sm:mt-4 sm:text-xl dark:text-gray-100"
+              >
+                {{ feature.title }}
+              </h3>
+              <p
+                class="mt-1 text-sm text-gray-600 sm:mt-2 sm:text-base dark:text-gray-400"
+              >
+                {{ feature.description }}
+              </p>
+            </div>
           </li>
         </ul>
+      </div>
+
+      <!-- Read to the end: the next step is here, not back at the top -->
+      <div class="mt-12 text-center sm:mt-16">
+        <BaseButton
+          to="/login?signup=true"
+          class="px-6 py-3"
+          data-testid="features-sign-up"
+        >
+          Créer mon compte
+        </BaseButton>
       </div>
     </div>
   </section>

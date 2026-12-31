@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount as mountRaw, RouterLinkStub } from '@vue/test-utils'
 import FeaturesSection from './FeaturesSection.vue'
+
+const mount = (component: typeof FeaturesSection) =>
+  mountRaw(component, { global: { stubs: { RouterLink: RouterLinkStub } } })
 
 describe('FeaturesSection', () => {
   it('is the target of the hero’s secondary action', () => {
@@ -40,5 +43,12 @@ describe('FeaturesSection', () => {
         'Import CSV Bankin',
       ])
     )
+  })
+
+  it('ends on the next step, for someone who read the page through', () => {
+    const cta = mount(FeaturesSection).findComponent<typeof RouterLinkStub>(
+      '[data-testid="features-sign-up"]'
+    )
+    expect(cta.props('to')).toBe('/login?signup=true')
   })
 })
