@@ -528,6 +528,99 @@ Attente Remb. Danaé";"Oui"
     })
   })
 
+  describe('what stops a file, and what is already there', () => {
+    const HEADER =
+      'Date;Description;Compte;Montant;Catégorie;Sous-Catégorie;Note;Pointée'
+
+    async function choose(content: string, name = 'export.csv') {
+      const wrapper = mount(ImportPage, { global: { plugins: [router] } })
+      const input = wrapper.find('input[type="file"]')
+      Object.defineProperty(input.element, 'files', {
+        value: [new File([content], name, { type: 'text/csv' })],
+      })
+      await input.trigger('change')
+      await flushPromises()
+      return wrapper
+    }
+    const problem = (wrapper: Awaited<ReturnType<typeof choose>>) =>
+      wrapper.get('[data-testid="file-problem"]').text()
+
+    it('tells an empty file, one without rows and another format apart', async () => {
+      expect(problem(await choose(''))).toContain('Ce fichier est vide')
+      expect(problem(await choose(HEADER))).toContain(
+        'Aucune transaction dans ce fichier'
+      )
+      const other = problem(await choose('date_op,label\n2026-01-01,x'))
+      expect(other).toContain('Colonnes manquantes : Date, Compte, Montant')
+      expect(other).toContain('points-virgules')
+    })
+
+    it('refuses rows without an account rather than file them under no name', async () => {
+      const wrapper = await choose('Date;Montant\n15/01/2024;-5')
+      expect(problem(wrapper)).toContain('Colonne manquante : Compte')
+    })
+
+    it('says when the file covers and which accounts before importing', async () => {
+      const wrapper = await choose(`${HEADER}
+"15/01/2024";"Pain";"Livret";"-5";"Cat";"Sub";"";"Oui"
+"02/01/2024";"Lait";"Courant";"-2";"Cat";"Sub";"";"Oui"`)
+      const facts = wrapper.get('[data-testid="import-summary-facts"]').text()
+      expect(facts).toContain('2 transactions')
+      expect(facts).toContain('du 02/01/2024 au 15/01/2024')
+      expect(facts).toContain('Courant, Livret')
+    })
+
+    it('answers « rien de nouveau » instead of a list of duplicates', async () => {
+      vi.mocked(api.previewImport).mockResolvedValue({
+        newCount: 0,
+        internalDuplicateCount: 0,
+        externalDuplicateCount: 1,
+        total: 1,
+        internalDuplicates: [],
+        externalDuplicates: [
+          {
+            hash: 'h',
+            uploaded: {
+              index: 0,
+              date: '2024-01-15',
+              description: 'Pain',
+              amount: -5,
+              account: 'Courant',
+              category: 'Cat',
+              type: 'EXPENSE',
+            },
+            existing: {
+              id: 'tx',
+              date: '2024-01-15',
+              description: 'Pain',
+              amount: -5,
+              account: 'Courant',
+              type: 'EXPENSE',
+              createdAt: '2024-01-16',
+            },
+          },
+        ],
+      })
+      const wrapper = await choose(`${HEADER}
+"15/01/2024";"Pain";"Courant";"-5";"Cat";"Sub";"";"Oui"`)
+      await wrapper
+        .findAll('button')
+        .find(b => b.text().startsWith('Importer'))
+        ?.trigger('click')
+      await flushPromises()
+
+      expect(wrapper.get('[data-testid="nothing-new"]').text()).toContain(
+        'Rien de nouveau dans ce fichier'
+      )
+      expect(api.startImport).not.toHaveBeenCalled()
+
+      await wrapper
+        .get('[data-testid="nothing-new-other-file"]')
+        .trigger('click')
+      expect(wrapper.text()).toContain('Glissez-déposez votre fichier CSV')
+    })
+  })
+
   describe('cancel functionality', () => {
     it('should reset state when cancel is clicked', async () => {
       const csvContent = `Date;Description;Compte;Montant;Catégorie;Sous-Catégorie;Note;Pointée

@@ -14,12 +14,14 @@
   } from '@/composables/useChunkedImport'
   import DuplicatesReviewModal from '@/components/DuplicatesReviewModal.vue'
   import StepIndicator from '@/components/ui/StepIndicator.vue'
-  import { formatCurrency } from '@/lib/formatters'
+  import { formatCurrency, formatDate } from '@/lib/formatters'
   import BaseButton from '@/components/ui/BaseButton.vue'
   import BaseIconButton from '@/components/ui/BaseIconButton.vue'
   import IconClose from '@/components/icons/IconClose.vue'
   import BaseCard from '@/components/ui/BaseCard.vue'
   import BackLink from '@/components/ui/BackLink.vue'
+  import InlineAlert from '@/components/ui/InlineAlert.vue'
+  import IconCheckCircle from '@/components/icons/IconCheckCircle.vue'
   import TransactionsLink from '@/components/ui/TransactionsLink.vue'
   import { transactionsLink } from '@/lib/transactionsLink'
 
@@ -28,6 +30,18 @@
     line: number
     reason: string
     excerpt: string
+  }
+
+  /** What stopped the file, and what to do about it. */
+  interface FileProblem {
+    title: string
+    detail: string
+  }
+
+  class UnreadableFileError extends Error {
+    constructor(readonly problem: FileProblem) {
+      super(problem.title)
+    }
   }
 
   const router = useRouter()
@@ -43,6 +57,7 @@
   const isUploading = ref(false)
   const isPreviewLoading = ref(false)
   const error = ref<string | null>(null)
+  const fileProblem = ref<FileProblem | null>(null)
   const parsedTransactions = ref<ImportTransactionDto[]>([])
   /** Rows the parser refused, surfaced instead of dropped. */
   const skippedRows = ref<SkippedRow[]>([])
@@ -53,12 +68,17 @@
   /** The history of the import under way, so a partial one can show its rows. */
   const currentImportHistoryId = ref<string | null>(null)
 
-  // AI Suggestions state
+  /**
+   * Everything in the file is already in the account: the usual answer to a
+   * weekly export that overlaps the last one. Said as a result, not as a
+   * pile of duplicates to go through.
+   */
+  const nothingNew = ref(false)
 
   /** Where the flow stands: dépôt → aperçu → doublons (→ récapitulatif). */
   const IMPORT_STEPS = ['Dépôt', 'Aperçu', 'Doublons', 'Récapitulatif']
   const currentStep = computed(() => {
-    if (showDuplicatesModal.value) return 3
+    if (showDuplicatesModal.value || nothingNew.value) return 3
     if (showPreview.value) return 2
     return 1
   })
@@ -92,17 +112,26 @@
     const input = e.target as HTMLInputElement
     const file = input.files?.[0]
     if (file) processFile(file)
+    // Corrected on disk, the same file must be selectable again: with its
+    // old value kept, the browser sees no change and says nothing.
+    input.value = ''
   }
 
   async function processFile(selectedFile: File) {
     // Case-insensitive: Windows and some banks name it `export.CSV`.
     if (!selectedFile.name.toLowerCase().endsWith('.csv')) {
-      error.value = 'Veuillez sélectionner un fichier CSV'
+      error.value = null
+      skippedRows.value = []
+      fileProblem.value = {
+        title: 'Veuillez sélectionner un fichier CSV',
+        detail: `« ${selectedFile.name} » n'en est pas un : l'export Bankin se termine par .csv.`,
+      }
       return
     }
 
     file.value = selectedFile
     error.value = null
+    fileProblem.value = null
     skippedRows.value = []
 
     try {
@@ -111,8 +140,14 @@
       parsedTransactions.value = transactions
       showPreview.value = true
     } catch (err) {
-      error.value =
-        err instanceof Error ? err.message : 'Erreur lors du parsing du CSV'
+      fileProblem.value =
+        err instanceof UnreadableFileError
+          ? err.problem
+          : {
+              title: "Le fichier n'a pas pu être lu",
+              detail:
+                'Refaites l’export depuis Bankin, puis choisissez-le ici.',
+            }
     }
   }
 
@@ -121,8 +156,11 @@
     // splitting on newlines turned it into two short fragments that were both
     // dropped without a word.
     const records = parseCsvRecords(csvText)
-    if (records.length < 2) {
-      throw new Error('Le fichier CSV est vide ou invalide')
+    if (records.length === 0) {
+      throw new UnreadableFileError({
+        title: 'Ce fichier est vide',
+        detail: 'Refaites l’export depuis Bankin, puis choisissez-le ici.',
+      })
     }
 
     // Parse header - Bankin format uses semicolon
@@ -144,10 +182,26 @@
     const noteIdx = headers.findIndex(h => h === 'note')
     const pointedIdx = headers.findIndex(h => h.includes('point'))
 
-    if (dateIdx === -1 || amountIdx === -1) {
-      throw new Error(
-        'Format CSV invalide: colonnes Date ou Montant manquantes'
-      )
+    // Without an account the rows would all land in one without a name.
+    const missing = [
+      dateIdx === -1 && 'Date',
+      accountIdx === -1 && 'Compte',
+      amountIdx === -1 && 'Montant',
+    ].filter(name => name !== false)
+    if (missing.length > 0) {
+      throw new UnreadableFileError({
+        title: 'Format CSV invalide',
+        detail:
+          `${missing.length > 1 ? 'Colonnes manquantes' : 'Colonne manquante'} : ${missing.join(', ')}. ` +
+          'Seul l’export CSV de Bankin est lu, avec ses colonnes séparées par des points-virgules.',
+      })
+    }
+    if (records.length === 1) {
+      throw new UnreadableFileError({
+        title: 'Aucune transaction dans ce fichier',
+        detail:
+          'Il ne contient que les titres des colonnes. Vérifiez la période choisie dans Bankin, puis refaites l’export.',
+      })
     }
 
     const transactions: ImportTransactionDto[] = []
@@ -238,7 +292,10 @@
     skippedRows.value = skipped
 
     if (transactions.length === 0) {
-      throw new Error('Aucune transaction valide trouvée dans le fichier')
+      throw new UnreadableFileError({
+        title: 'Aucune transaction valide trouvée dans le fichier',
+        detail: 'La raison est donnée ligne par ligne ci-dessous.',
+      })
     }
 
     return transactions
@@ -263,7 +320,11 @@
       ) {
         // Convert ConsolidatedPreview to ImportPreviewResultDto format
         previewResult.value = preview as ImportPreviewResultDto
-        showDuplicatesModal.value = true
+        if (preview.newCount === 0 && preview.internalDuplicateCount === 0) {
+          nothingNew.value = true
+        } else {
+          showDuplicatesModal.value = true
+        }
         return
       }
 
@@ -271,7 +332,9 @@
       await performImport(new Set())
     } catch (err) {
       error.value =
-        err instanceof Error ? err.message : 'Erreur lors du preview'
+        err instanceof Error
+          ? err.message
+          : "Le fichier n'a pas pu être analysé"
     } finally {
       isPreviewLoading.value = false
     }
@@ -297,7 +360,10 @@
       const result = await chunkedImportTransactions(
         parsedTransactions.value,
         forceIndices,
-        importHistory.id
+        importHistory.id,
+        new Set(
+          previewResult.value?.externalDuplicates.map(d => d.uploaded.index)
+        )
       )
 
       // Calculate date range from transactions
@@ -346,14 +412,19 @@
 
   function handleDuplicatesClose() {
     showDuplicatesModal.value = false
-    previewResult.value = null
+    // Opened from « rien de nouveau », it closes back onto it.
+    if (!nothingNew.value) previewResult.value = null
   }
 
   function cancelImport() {
     file.value = null
     parsedTransactions.value = []
     showPreview.value = false
+    nothingNew.value = false
+    previewResult.value = null
+    skippedRows.value = []
     error.value = null
+    fileProblem.value = null
     partialImportError.value = null
     resetProgress()
   }
@@ -363,10 +434,30 @@
     // already imported transactions will be detected as duplicates
     partialImportError.value = null
     error.value = null
+    previewResult.value = null
     submitImport()
   }
 
   const formatAmount = formatCurrency
+
+  const countLabel = (n: number): string =>
+    `${n.toLocaleString('fr-FR')} transaction${n > 1 ? 's' : ''}`
+
+  /** What tells the right export from another: when, and which accounts. */
+  const previewRange = computed(() => {
+    const dates = parsedTransactions.value.map(t => t.date).sort()
+    const first = dates[0]
+    const last = dates[dates.length - 1]
+    if (!first || !last) return ''
+    return first === last
+      ? formatDate(first)
+      : `du ${formatDate(first)} au ${formatDate(last)}`
+  })
+  const previewAccounts = computed(() =>
+    [...new Set(parsedTransactions.value.map(t => t.account || 'Sans nom'))]
+      .sort((a, b) => a.localeCompare(b, 'fr'))
+      .join(', ')
+  )
 </script>
 
 <template>
@@ -412,12 +503,6 @@
           class="bg-primary-600 h-2.5 rounded-full transition-all duration-300"
           :style="{ width: `${progress.percent}%` }"
         ></div>
-      </div>
-      <div
-        v-if="progress.totalChunks > 1"
-        class="mt-2 text-xs text-primary-700 dark:text-primary-400"
-      >
-        Chunk {{ progress.completedChunks }}/{{ progress.totalChunks }}
       </div>
     </div>
 
@@ -480,14 +565,20 @@
       </div>
     </div>
 
-    <!-- Error message -->
-    <div
-      v-if="error && !partialImportError"
-      role="alert"
-      class="mb-6 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 px-4 py-3 rounded-lg"
+    <!-- What stopped the file, with the way out -->
+    <InlineAlert
+      v-if="fileProblem"
+      class="mb-6"
+      :title="fileProblem.title"
+      data-testid="file-problem"
     >
+      {{ fileProblem.detail }}
+    </InlineAlert>
+
+    <!-- What stopped the import: the file is kept, the button still there -->
+    <InlineAlert v-if="error && !partialImportError" class="mb-6">
       {{ error }}
-    </div>
+    </InlineAlert>
 
     <!--
         A row the parser refused used to vanish without a trace, which is how a
@@ -565,6 +656,12 @@
           class="mt-1 hidden text-sm text-gray-500 sm:inline dark:text-gray-400"
           >ou cliquez pour parcourir</span
         >
+        <span
+          class="mt-3 max-w-sm px-4 text-center text-sm text-gray-500 dark:text-gray-400"
+        >
+          Un export déjà importé peut l'être de nouveau : seules les nouvelles
+          transactions sont ajoutées.
+        </span>
         <!-- sr-only, not hidden: the input stays in the tab order, and the
                ring on the drop zone shows where the focus is. -->
         <input
@@ -577,8 +674,52 @@
       </label>
     </div>
 
+    <!-- Everything is already there: a result, not a chore -->
+    <BaseCard
+      v-if="nothingNew"
+      padding="lg"
+      class="text-center"
+      data-testid="nothing-new"
+      role="status"
+    >
+      <IconCheckCircle
+        class="mx-auto h-12 w-12 text-gray-500 dark:text-gray-400"
+      />
+      <h2 class="mt-4 text-xl font-semibold text-gray-900 dark:text-gray-100">
+        Rien de nouveau dans ce fichier
+      </h2>
+      <p class="mt-2 text-gray-600 dark:text-gray-400">
+        {{
+          parsedTransactions.length > 1
+            ? `Ses ${countLabel(parsedTransactions.length)}, ${previewRange}, sont déjà dans vos comptes.`
+            : `Sa transaction, ${previewRange}, est déjà dans vos comptes.`
+        }}
+        Rien n'a été ajouté ni modifié.
+      </p>
+      <div class="mt-6 flex flex-col gap-3 sm:flex-row">
+        <BaseButton to="/accounts" class="flex-1">Voir mes comptes</BaseButton>
+        <BaseButton
+          variant="secondary"
+          class="flex-1"
+          data-testid="nothing-new-other-file"
+          @click="cancelImport"
+        >
+          Choisir un autre fichier
+        </BaseButton>
+      </div>
+      <BaseButton
+        variant="ghost"
+        size="sm"
+        class="mt-4"
+        data-testid="nothing-new-review"
+        @click="showDuplicatesModal = true"
+      >
+        En importer quand même
+      </BaseButton>
+    </BaseCard>
+
     <!-- Preview -->
-    <BaseCard v-if="showPreview">
+    <BaseCard v-else-if="showPreview">
       <div class="flex items-center justify-between mb-6">
         <div>
           <h2 class="text-xl font-semibold text-gray-900 dark:text-gray-100">
@@ -593,30 +734,30 @@
         </BaseIconButton>
       </div>
 
-      <!-- Stats -->
-      <div class="grid grid-cols-3 gap-4 mb-6">
-        <div class="bg-blue-50 dark:bg-blue-900/30 rounded-lg p-4 text-center">
-          <div class="text-2xl font-bold text-blue-600 dark:text-blue-400">
-            {{ parsedTransactions.length }}
-          </div>
-          <div class="text-sm text-blue-800 dark:text-blue-300">
-            Transactions
-          </div>
-        </div>
-        <!-- Three counts, none good nor bad: one neutral blue for all. -->
-        <div class="bg-blue-50 dark:bg-blue-900/30 rounded-lg p-4 text-center">
-          <div class="text-2xl font-bold text-blue-600 dark:text-blue-400">
-            {{ new Set(parsedTransactions.map(t => t.category)).size }}
-          </div>
-          <div class="text-sm text-blue-800 dark:text-blue-300">Catégories</div>
-        </div>
-        <div class="bg-blue-50 dark:bg-blue-900/30 rounded-lg p-4 text-center">
-          <div class="text-2xl font-bold text-blue-600 dark:text-blue-400">
-            {{ new Set(parsedTransactions.map(t => t.account)).size }}
-          </div>
-          <div class="text-sm text-blue-800 dark:text-blue-300">Comptes</div>
-        </div>
-      </div>
+      <!-- Enough to tell the right export from another -->
+      <dl
+        class="mb-6 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-lg bg-gray-50 p-4 text-sm dark:bg-slate-800"
+        data-testid="import-summary-facts"
+      >
+        <dt class="text-gray-500 dark:text-gray-400">Contenu</dt>
+        <dd class="font-medium text-gray-900 dark:text-gray-100">
+          {{ countLabel(parsedTransactions.length) }}
+        </dd>
+        <dt class="text-gray-500 dark:text-gray-400">Période</dt>
+        <dd
+          class="font-medium text-gray-900 first-letter:uppercase dark:text-gray-100"
+        >
+          {{ previewRange }}
+        </dd>
+        <dt class="text-gray-500 dark:text-gray-400">
+          {{ previewAccounts.includes(', ') ? 'Comptes' : 'Compte' }}
+        </dt>
+        <dd
+          class="min-w-0 font-medium break-words text-gray-900 dark:text-gray-100"
+        >
+          {{ previewAccounts }}
+        </dd>
+      </dl>
 
       <!-- Transaction preview list -->
       <div
@@ -626,7 +767,11 @@
           class="bg-gray-50 dark:bg-slate-800 px-4 py-2 border-b border-gray-200 dark:border-slate-700"
         >
           <span class="text-sm font-medium text-gray-700 dark:text-gray-300">
-            Aperçu des 5 premières transactions
+            {{
+              parsedTransactions.length > 5
+                ? 'Les 5 premières lignes'
+                : 'Lignes du fichier'
+            }}
           </span>
         </div>
         <div
@@ -673,7 +818,7 @@
           <span v-if="isPreviewLoading">Analyse en cours…</span>
           <span v-else-if="isUploading">Import en cours…</span>
           <span v-else
-            >Importer {{ parsedTransactions.length }} transactions</span
+            >Importer {{ countLabel(parsedTransactions.length) }}</span
           >
         </BaseButton>
       </div>
