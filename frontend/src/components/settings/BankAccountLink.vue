@@ -16,6 +16,8 @@
   import type { AccountDto, DiscoveredAccountDto } from '@/lib/api'
   import AccountCard from '@/components/settings/AccountCard.vue'
   import BaseField from '@/components/ui/BaseField.vue'
+  import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
+  import { accountTypeLabel, bankSyncMessage } from '@/lib/bankSyncMessages'
 
   defineProps<{
     discovered: DiscoveredAccountDto
@@ -68,32 +70,30 @@
             v-if="discovered.cashAccountType"
             class="ml-2 rounded bg-gray-200 px-1.5 py-0.5 text-xs font-normal text-gray-700 dark:bg-slate-700 dark:text-gray-300"
           >
-            {{ discovered.cashAccountType }}
+            {{ accountTypeLabel(discovered.cashAccountType) }}
           </span>
           <span v-if="discovered.iban"> · {{ discovered.iban }}</span>
         </p>
-        <button
-          type="button"
-          data-testid="ingest-toggle"
-          :aria-pressed="discovered.isIngested"
-          :disabled="saving || isCard(discovered)"
-          class="shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
-          :class="
-            discovered.isIngested
-              ? 'bg-primary-100 text-primary-800 dark:bg-primary-900/40 dark:text-primary-200'
-              : 'bg-gray-200 text-gray-700 dark:bg-slate-700 dark:text-gray-300'
-          "
-          @click="emit('toggle-ingestion')"
-        >
-          {{ discovered.isIngested ? 'Lu' : 'Ignoré' }}
-        </button>
+        <span class="flex shrink-0 items-center gap-2">
+          <span class="text-sm text-gray-700 dark:text-gray-300">
+            {{ discovered.isIngested ? 'Lu' : 'Pas lu' }}
+          </span>
+          <ToggleSwitch
+            data-testid="ingest-toggle"
+            :checked="discovered.isIngested"
+            :label="`Lire ${discovered.accountName}`"
+            :loading="saving"
+            :disabled="isCard(discovered)"
+            @change="emit('toggle-ingestion')"
+          />
+        </span>
       </div>
       <p
         v-if="discovered.warning"
         class="mt-3 rounded bg-amber-50 p-2 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-200"
         data-testid="account-warning"
       >
-        {{ discovered.warning }}
+        {{ bankSyncMessage(discovered.warning) }}
       </p>
     </template>
     <template #bank-link>
@@ -135,7 +135,7 @@
             v-if="discovered.cashAccountType"
             class="ml-2 rounded bg-gray-200 px-1.5 py-0.5 text-xs font-normal text-gray-700 dark:bg-slate-700 dark:text-gray-300"
           >
-            {{ discovered.cashAccountType }}
+            {{ accountTypeLabel(discovered.cashAccountType) }}
           </span>
         </p>
         <p class="text-sm text-gray-500 dark:text-gray-400">
@@ -146,34 +146,38 @@
         </p>
       </div>
 
-      <button
-        type="button"
-        data-testid="ingest-toggle"
-        :aria-pressed="discovered.isIngested"
-        :disabled="saving || isCard(discovered)"
-        class="shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
-        :class="
-          discovered.isIngested
-            ? 'bg-primary-100 text-primary-800 dark:bg-primary-900/40 dark:text-primary-200'
-            : 'bg-gray-200 text-gray-700 dark:bg-slate-700 dark:text-gray-300'
-        "
-        @click="emit('toggle-ingestion')"
-      >
-        {{ discovered.isIngested ? 'Lu' : 'Ignoré' }}
-      </button>
+      <!-- Locked until the question below has its answer: its
+           transactions would have nowhere to go. -->
+      <span class="flex shrink-0 items-center gap-2">
+        <span class="text-sm text-gray-700 dark:text-gray-300">
+          {{ discovered.isIngested ? 'Lu' : 'Pas lu' }}
+        </span>
+        <ToggleSwitch
+          data-testid="ingest-toggle"
+          :checked="discovered.isIngested"
+          :label="`Lire ${discovered.accountName}`"
+          :loading="saving"
+          :disabled="
+            isCard(discovered) ||
+            (!discovered.isIngested && !discovered.accountId)
+          "
+          @change="emit('toggle-ingestion')"
+        />
+      </span>
     </div>
 
-    <div class="mt-3">
+    <!-- A card account is never read: nothing to ask about it. -->
+    <div v-if="!isCard(discovered) && accountOptions.length > 0" class="mt-3">
       <BaseField
         as="select"
         size="sm"
-        label="Correspond à"
+        label="Quel compte est-ce, ici ?"
         data-testid="account-select"
         :model-value="discovered.accountId ?? ''"
         :disabled="saving"
         @update:model-value="emit('assign', String($event))"
       >
-        <option value="">— aucun —</option>
+        <option value="">— choisir —</option>
         <option
           v-for="option in accountOptions"
           :key="option.id"
@@ -200,6 +204,9 @@
           associer
         </button>
       </p>
+      <p v-else class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+        Une fois le compte choisi, vous pourrez activer sa lecture.
+      </p>
     </div>
 
     <p
@@ -207,7 +214,7 @@
       class="mt-3 rounded bg-amber-50 p-2 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-200"
       data-testid="account-warning"
     >
-      {{ discovered.warning }}
+      {{ bankSyncMessage(discovered.warning) }}
     </p>
   </li>
 </template>

@@ -25,6 +25,7 @@
     AccountDto,
     BankConnectionDto,
     DiscoveredAccountDto,
+    SyncOutcomeDto,
   } from '@/lib/api'
   import { useAccountsStore } from '@/stores/accounts'
   import { useToast } from '@/composables/useToast'
@@ -37,6 +38,16 @@
   import type { PendingReassignment } from '@/components/settings/ReassignAccountModal.vue'
   import EnableBankingCredentialCard from '@/components/settings/EnableBankingCredentialCard.vue'
   import { formatDate } from '@/lib/formatters'
+  import SyncRunSummary from '@/components/settings/SyncRunSummary.vue'
+  import { useLastSyncRuns } from '@/composables/useLastSyncRuns'
+  import {
+    bankSyncError,
+    bankSyncMessage,
+    INACTIVE_APPLICATION,
+    isInactiveApplication,
+    readsSomething,
+    syncOutcomeLabel,
+  } from '@/lib/bankSyncMessages'
   import InlineAlert from '@/components/ui/InlineAlert.vue'
   import BaseButton from '@/components/ui/BaseButton.vue'
   import BaseField from '@/components/ui/BaseField.vue'
@@ -48,6 +59,15 @@
   const configured = ref<boolean | null>(null)
   const connections = ref<BankConnectionDto[]>([])
   const banks = ref<{ name: string; beta: boolean; logo: string | null }[]>([])
+  /**
+   * Why the bank list could not be read, in the server's words. Kept apart
+   * from the page's own error: Enable Banking refuses the list until the
+   * application is activated, which is where everyone stands right after
+   * saving it — and the accounts, the application and its tutorial are
+   * exactly what they need on screen then.
+   */
+  const banksError = ref<string | null>(null)
+  const retryingBanks = ref(false)
   const chosenBank = ref('')
   const connecting = ref(false)
   const syncing = ref<string | null>(null)
@@ -70,15 +90,29 @@
     'Connecter une banque',
     'Choisir les comptes à lire',
   ]
+  const applicationInactive = computed(
+    () => banksError.value !== null && isInactiveApplication(banksError.value)
+  )
   const onboardingStep = computed<number | null>(() => {
     if (configured.value === null) return null
     if (!configured.value) return 1
-    if (connections.value.length === 0) return 2
+    // Saved but not activated is still the first step: no bank list yet.
+    if (connections.value.length === 0) return applicationInactive.value ? 1 : 2
     const anyIngested = connections.value.some(c =>
       c.accounts.some(a => a.isIngested)
     )
     return anyIngested ? null : 3
   })
+
+  /**
+   * A bank account has to be matched with an account here before it can be
+   * read, and only an import creates one: said before the bank is connected,
+   * not discovered once it is.
+   */
+  const hasNoAccount = computed(
+    () =>
+      accountsStore.error === null && accountsStore.sortedAccounts.length === 0
+  )
   const isOnboarding = computed(() => onboardingStep.value !== null)
 
   /**
@@ -121,14 +155,28 @@
       api.getBankConnections(),
       api.getBankSyncNeedsReview(),
       // Only once: the list is long and does not change between two loads.
-      banks.value.length === 0
-        ? api.getBanks().then(list => {
-            banks.value = list
-          })
-        : Promise.resolve(),
+      banks.value.length === 0 ? loadBanks() : Promise.resolve(),
     ])
     connections.value = freshConnections
     needsReview.value = freshNeedsReview
+  }
+
+  async function loadBanks(): Promise<void> {
+    try {
+      banks.value = await api.getBanks()
+      banksError.value = null
+    } catch (err) {
+      banksError.value =
+        err instanceof Error
+          ? err.message
+          : 'Impossible de charger la liste des banques'
+    }
+  }
+
+  async function retryBanks(): Promise<void> {
+    retryingBanks.value = true
+    await loadBanks()
+    retryingBanks.value = false
   }
 
   async function load(): Promise<void> {
@@ -228,11 +276,21 @@
   }
 
   function consentLabel(connection: BankConnectionDto): string {
-    if (connection.daysUntilConsentExpires === null)
-      return 'Sans échéance connue'
+    // The server only counts the days once they are few: beyond, the date
+    // the bank gave is the answer.
     const days = connection.daysUntilConsentExpires
-    if (days < 0) return `Expiré depuis ${-days} jours`
-    return `Expire dans ${days} jours`
+    if (days === null) {
+      return connection.consentValidUntil
+        ? `Autorisation valable jusqu'au ${formatDate(connection.consentValidUntil)}`
+        : 'Autorisation sans échéance connue'
+    }
+    if (days < 0) {
+      return days === -1
+        ? 'Autorisation expirée depuis hier'
+        : `Autorisation expirée depuis ${-days} jours`
+    }
+    if (days === 0) return "L'autorisation expire aujourd'hui"
+    return `L'autorisation expire dans ${days} jour${days > 1 ? 's' : ''}`
   }
 
   // ── Logos ─────────────────────────────────────────────────────────────────
@@ -297,7 +355,7 @@
         preview,
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Association impossible')
+      toast.error(bankSyncError(err, 'Association impossible'))
     } finally {
       savingLink.value = null
     }
@@ -330,9 +388,7 @@
     } catch (err) {
       // The server refuses a card account and an unidentified one, and says
       // why. Showing its words beats inventing our own.
-      toast.error(
-        err instanceof Error ? err.message : 'Modification impossible'
-      )
+      toast.error(bankSyncError(err, 'Modification impossible'))
     } finally {
       savingLink.value = null
     }
@@ -355,7 +411,7 @@
       })
       window.location.href = url
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Connexion impossible')
+      toast.error(bankSyncError(err, 'Connexion impossible'))
       connecting.value = false
     }
   }
@@ -376,31 +432,25 @@
       })
       window.location.href = url
     } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : 'Renouvellement impossible'
-      )
+      toast.error(bankSyncError(err, 'Renouvellement impossible'))
       renewing.value = null
     }
   }
+
+  /** What a sync made here brought, on the bank's own card. */
+  const outcomeById = ref<Map<string, SyncOutcomeDto>>(new Map())
+  const { lastRuns, loadLastRuns } = useLastSyncRuns()
 
   async function synchronise(connection: BankConnectionDto): Promise<void> {
     syncing.value = connection.id
     try {
       const outcome = await api.syncBankConnection(connection.id)
-      toast.success(
-        `${outcome.inserted} nouvelle(s), ${outcome.claimed} déjà connue(s)` +
-          (outcome.skippedAmbiguous > 0
-            ? `, ${outcome.skippedAmbiguous} à trancher`
-            : '') +
-          (outcome.skippedTooOld > 0
-            ? `, ${outcome.skippedTooOld} ignorée(s) (antérieure(s) à l'historique connu)`
-            : '')
-      )
+      outcomeById.value = new Map(outcomeById.value).set(connection.id, outcome)
+      toast.success(syncOutcomeLabel(outcome))
+      await loadLastRuns()
       await refresh()
     } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : 'Synchronisation impossible'
-      )
+      toast.error(bankSyncError(err, 'Synchronisation impossible'))
     } finally {
       syncing.value = null
     }
@@ -468,21 +518,44 @@
             class="mt-3 text-center text-sm text-gray-600 dark:text-gray-400"
             data-testid="bank-onboarding-hint"
           >
-            <template v-if="onboardingStep === 1">
-              La synchronisation se fait au nom de votre propre application
-              Enable Banking : créez-la, puis enregistrez-la ci-dessous.
+            <template v-if="applicationInactive">
+              Application enregistrée. Il reste à l'activer chez Enable Banking
+              pour voir la liste des banques.
+            </template>
+            <template v-else-if="onboardingStep === 1">
+              Enable Banking est le service agréé qui relie cette application à
+              votre banque. Il demande à chacun sa propre application : une mise
+              en place à faire une seule fois, guidée ci-dessous, de préférence
+              sur un ordinateur.
             </template>
             <template v-else-if="onboardingStep === 2">
               Application enregistrée. Choisissez votre banque ci-dessous : vous
-              l'autoriserez chez elle, puis reviendrez ici.
+              donnerez votre accord chez elle, puis reviendrez ici. Votre mot de
+              passe bancaire ne passe jamais par cette application.
             </template>
             <template v-else>
-              Banque connectée. Il reste à dire quels comptes lire : chacun
-              arrive éteint, pour qu'une carte ne compte pas ses achats deux
-              fois.
+              Banque connectée. Pour chaque compte, dites lequel il est ici,
+              puis activez sa lecture : rien n'est lu avant.
             </template>
           </p>
         </div>
+
+        <InlineAlert
+          v-if="isOnboarding && hasNoAccount"
+          variant="warning"
+          class="mb-6"
+          title="Importez d'abord un export CSV"
+          data-testid="needs-account-first"
+        >
+          Un compte bancaire se relie à un compte d'ici, et c'est l'import qui
+          crée vos comptes. Sans lui, votre banque se connecterait sans pouvoir
+          être lue.
+          <template #actions>
+            <BaseButton to="/import" size="sm" data-testid="import-first">
+              Importer un CSV
+            </BaseButton>
+          </template>
+        </InlineAlert>
 
         <!-- Nothing else bank-related is offered until this user has their
              own application: a "Connecter" button that only produces a
@@ -495,47 +568,7 @@
         </div>
 
         <template v-if="configured">
-          <div
-            class="mb-8 flex flex-wrap items-end gap-3 rounded-xl bg-gray-50 p-4 dark:bg-slate-800"
-          >
-            <div class="min-w-0 flex-1 basis-56">
-              <BaseField
-                v-model="chosenBank"
-                as="select"
-                size="sm"
-                label="Connecter une banque"
-                data-testid="bank-picker"
-              >
-                <option value="">— choisir —</option>
-                <option
-                  v-for="bank in banks"
-                  :key="bank.name"
-                  :value="bank.name"
-                >
-                  {{ bank.name }}{{ bank.beta ? ' (beta)' : '' }}
-                </option>
-              </BaseField>
-            </div>
-            <BaseButton
-              data-testid="connect-button"
-              class="w-full sm:w-auto"
-              :disabled="!chosenBank"
-              :loading="connecting"
-              @click="connect"
-            >
-              {{ connecting ? 'Redirection…' : 'Connecter' }}
-            </BaseButton>
-          </div>
-
-          <p
-            v-if="connections.length === 0"
-            class="mb-8 text-gray-500 dark:text-gray-400"
-            data-testid="bank-sync-empty"
-          >
-            Aucune banque connectée pour l'instant.
-          </p>
-
-          <div v-else class="mb-8 space-y-8">
+          <div v-if="connections.length > 0" class="mb-8 space-y-8">
             <section
               v-for="connection in connections"
               :key="connection.id"
@@ -563,6 +596,10 @@
                         {{ formatDate(connection.lastSyncAt) }}
                       </span>
                     </p>
+                    <SyncRunSummary
+                      :outcome="outcomeById.get(connection.id)"
+                      :last="lastRuns.get(connection.aspspName)"
+                    />
                   </div>
                 </div>
 
@@ -583,7 +620,10 @@
                     v-else
                     data-testid="sync-button"
                     class="w-full sm:w-auto"
-                    :disabled="connection.action !== 'fetch'"
+                    :disabled="
+                      connection.action !== 'fetch' ||
+                      !readsSomething(connection)
+                    "
                     :loading="syncing === connection.id"
                     @click="synchronise(connection)"
                   >
@@ -593,15 +633,30 @@
                         : 'Synchroniser'
                     }}
                   </BaseButton>
-                  <!-- The server's own words for why the button is off: a
-                     lapsed consent needs the user at their bank, an exhausted
-                     quota needs tomorrow. -->
+                  <!-- Why the button is off: a lapsed consent needs the user
+                       at their bank, an exhausted quota needs tomorrow, a
+                       bank nothing is read from needs a choice below. -->
                   <p
                     v-if="connection.action !== 'fetch'"
                     class="mt-2 max-w-xs text-xs text-gray-500 dark:text-gray-400"
                     data-testid="sync-reason"
                   >
-                    {{ connection.reason }}
+                    {{ bankSyncMessage(connection.reason) }}
+                  </p>
+                  <p
+                    v-else-if="!readsSomething(connection)"
+                    class="mt-2 max-w-xs text-xs text-gray-500 dark:text-gray-400"
+                    data-testid="sync-reason"
+                  >
+                    Possible dès qu'un compte est lu.
+                  </p>
+                  <p
+                    v-else-if="!connection.lastSyncAt"
+                    class="mt-2 max-w-xs text-xs text-gray-500 dark:text-gray-400"
+                    data-testid="first-sync-hint"
+                  >
+                    Tout est prêt : lancez la première synchronisation. Les
+                    suivantes se feront seules, chaque nuit.
                   </p>
                 </div>
               </div>
@@ -694,6 +749,74 @@
               </div>
             </section>
           </div>
+
+          <!-- After the banks already there: what they still need comes
+               before adding another. -->
+          <InlineAlert
+            v-if="banksError"
+            :variant="applicationInactive ? 'warning' : 'error'"
+            class="mb-8"
+            :title="
+              applicationInactive
+                ? 'Il reste à activer votre application'
+                : 'La liste des banques n\'a pas pu être chargée.'
+            "
+            retry-label="Réessayer"
+            retry-test-id="banks-retry"
+            :retrying="retryingBanks"
+            data-testid="banks-error"
+            @retry="retryBanks"
+          >
+            {{
+              applicationInactive
+                ? INACTIVE_APPLICATION
+                : bankSyncMessage(banksError)
+            }}
+            <a
+              v-if="applicationInactive"
+              href="https://enablebanking.com/sign-in/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="mt-1 block font-medium underline underline-offset-2"
+              >Ouvrir Enable Banking</a
+            >
+          </InlineAlert>
+          <div
+            v-else
+            class="mb-8 flex flex-wrap items-end gap-3 rounded-xl bg-gray-50 p-4 dark:bg-slate-800"
+          >
+            <div class="min-w-0 flex-1 basis-56">
+              <BaseField
+                v-model="chosenBank"
+                as="select"
+                size="sm"
+                :label="
+                  connections.length > 0
+                    ? 'Connecter une autre banque'
+                    : 'Votre banque'
+                "
+                data-testid="bank-picker"
+              >
+                <option value="">— choisir —</option>
+                <option
+                  v-for="bank in banks"
+                  :key="bank.name"
+                  :value="bank.name"
+                >
+                  {{ bank.name }}{{ bank.beta ? ' (beta)' : '' }}
+                </option>
+              </BaseField>
+            </div>
+            <BaseButton
+              data-testid="connect-button"
+              class="w-full sm:w-auto"
+              :disabled="!chosenBank"
+              :loading="connecting"
+              @click="connect"
+            >
+              {{ connecting ? 'Redirection…' : 'Connecter' }}
+            </BaseButton>
+          </div>
         </template>
 
         <!-- Every account not spoken for by a bank above — the whole list
@@ -713,8 +836,8 @@
             v-if="accountsStore.sortedAccounts.length === 0"
             class="rounded-lg bg-gray-50 p-4 text-sm italic text-gray-500 dark:bg-slate-800 dark:text-gray-400"
           >
-            Aucun compte disponible. Importez des transactions pour voir vos
-            comptes.
+            Aucun compte disponible pour l'instant : ils arrivent avec votre
+            premier import.
           </p>
 
           <ul

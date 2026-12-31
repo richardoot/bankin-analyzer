@@ -21,6 +21,8 @@ vi.mock('@/lib/api', () => ({
     previewLinkReassignment: vi.fn(),
     reassignLink: vi.fn(),
     syncBankConnection: vi.fn(),
+    getBankSyncRuns: vi.fn(),
+    getTransactions: vi.fn(),
     getEnableBankingCredential: vi.fn(),
     saveEnableBankingCredential: vi.fn(),
     removeEnableBankingCredential: vi.fn(),
@@ -142,6 +144,7 @@ async function mountPage(
 beforeEach(() => {
   setActivePinia(createPinia())
   vi.clearAllMocks()
+  vi.mocked(api.getBankSyncRuns).mockResolvedValue([])
 })
 
 describe('AccountsSettingsPage — accounts', () => {
@@ -326,7 +329,10 @@ describe('AccountsSettingsPage — grouped under a bank connection', () => {
     })
 
     expect(wrapper.text()).toContain('FR7630006000011234567890189')
-    expect(wrapper.get('[data-testid="ingest-toggle"]').text()).toBe('Lu')
+    expect(
+      wrapper.get('[data-testid="ingest-toggle"]').attributes('aria-checked')
+    ).toBe('true')
+    expect(wrapper.text()).toContain('Lu')
   })
 
   it("shows the bank's logo next to its name, resized rather than shipped full-size", async () => {
@@ -373,7 +379,7 @@ describe('AccountsSettingsPage — grouped under a bank connection', () => {
     const renew = wrapper.get('[data-testid="renew-consent-button"]')
     expect(renew.text()).toContain('Renouveler le consentement')
     expect(wrapper.get('[data-testid="sync-reason"]').text()).toContain(
-      'consent has lapsed'
+      "L'autorisation donnée à cette banque a expiré"
     )
 
     await renew.trigger('click')
@@ -445,7 +451,9 @@ describe('AccountsSettingsPage — grouped under a bank connection', () => {
     })
     const wrapper = await mountPage({
       configured: true,
-      connections: [connection()],
+      connections: [
+        connection({ accounts: [discoveredAccount({ isIngested: true })] }),
+      ],
     })
 
     await wrapper.get('[data-testid="sync-button"]').trigger('click')
@@ -661,8 +669,11 @@ describe('AccountsSettingsPage — grouped under a bank connection', () => {
       new Error('its transactions have nowhere to go')
     )
     const wrapper = await mountPage({
+      accounts: [account()],
       configured: true,
-      connections: [connection()],
+      connections: [
+        connection({ accounts: [discoveredAccount({ accountId: 'acc-1' })] }),
+      ],
     })
 
     await wrapper.get('[data-testid="ingest-toggle"]').trigger('click')
@@ -716,7 +727,9 @@ describe('AccountsSettingsPage — grouped under a bank connection', () => {
     })
     const wrapper = await mountPage({
       configured: true,
-      connections: [connection()],
+      connections: [
+        connection({ accounts: [discoveredAccount({ isIngested: true })] }),
+      ],
       banks: [
         { name: 'Boursorama Banque', country: 'FR', beta: false, logo: null },
       ],
@@ -776,6 +789,52 @@ describe('AccountsSettingsPage — connecting a bank', () => {
     ])
   })
 
+  it('keeps the page and says how to activate when Enable Banking refuses the list', async () => {
+    vi.mocked(api.getBanks).mockRejectedValueOnce(
+      new Error(
+        'Enable Banking refused this request (403): Application is not active. Activate it from the Enable Banking Control Panel.'
+      )
+    )
+    const wrapper = await mountPage({ configured: true, accounts: [account()] })
+    // mountPage sets the resolved list; the refusal queued above goes first.
+    const alert = wrapper.get('[data-testid="banks-error"]')
+    expect(alert.text()).toContain('Il reste à activer votre application')
+    expect(alert.text()).not.toContain('refused')
+    expect(wrapper.find('[data-testid="account-card"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="bank-picker"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="banks-retry"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="banks-error"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="bank-picker"]').exists()).toBe(true)
+  })
+
+  it('asks for an import first when no account could receive the bank', async () => {
+    const bare = await mountPage({ configured: true })
+    expect(bare.find('[data-testid="needs-account-first"]').exists()).toBe(true)
+
+    const ready = await mountPage({ configured: true, accounts: [account()] })
+    expect(ready.find('[data-testid="needs-account-first"]').exists()).toBe(
+      false
+    )
+  })
+
+  it('offers no sync while nothing is read, and says what is missing', async () => {
+    const wrapper = await mountPage({
+      configured: true,
+      accounts: [account()],
+      connections: [connection()],
+    })
+
+    expect(
+      wrapper.get('[data-testid="sync-button"]').attributes('disabled')
+    ).toBeDefined()
+    expect(wrapper.get('[data-testid="sync-reason"]').text()).toContain(
+      "dès qu'un compte est lu"
+    )
+  })
+
   it('cannot connect before a bank is chosen', async () => {
     const wrapper = await mountPage({ configured: true })
     expect(
@@ -807,7 +866,7 @@ describe('AccountsSettingsPage — connecting a bank', () => {
     })
   })
 
-  it('shows why a bank refused rather than redirecting anyway', async () => {
+  it('says how to fix a refused redirect rather than redirecting anyway', async () => {
     vi.mocked(api.startBankAuthorization).mockRejectedValue(
       new Error('Redirect URI not allowed')
     )
@@ -824,7 +883,9 @@ describe('AccountsSettingsPage — connecting a bank', () => {
     await wrapper.get('[data-testid="connect-button"]').trigger('click')
     await flushPromises()
 
-    expect(toastError).toHaveBeenCalledWith('Redirect URI not allowed')
+    expect(toastError).toHaveBeenCalledWith(
+      expect.stringContaining('/bank-callback aux URL de redirection')
+    )
   })
 
   it('drops the "Comptes sans banque" title when every account has a bank', async () => {
