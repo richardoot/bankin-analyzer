@@ -2,6 +2,7 @@
   import { computed, onMounted, ref, watch } from 'vue'
   import { RouterLink, useRoute } from 'vue-router'
   import PageShell from '@/components/ui/PageShell.vue'
+  import BaseButton from '@/components/ui/BaseButton.vue'
   import BackLink from '@/components/ui/BackLink.vue'
   import BaseCard from '@/components/ui/BaseCard.vue'
   import InlineAlert from '@/components/ui/InlineAlert.vue'
@@ -45,7 +46,12 @@
       shortLabel: 'Événement',
       testId: 'family-basis-event',
     },
-    { value: 'cash', label: 'Trésorerie', testId: 'family-basis-cash' },
+    {
+      value: 'cash',
+      label: 'Année du paiement',
+      shortLabel: 'Paiement',
+      testId: 'family-basis-cash',
+    },
   ]
 
   /**
@@ -141,6 +147,17 @@
       ratio: budget > 0 ? weighed.spentEventBasis / budget : 0,
       remaining: weighed.remaining,
     }
+  })
+
+  /** The year the envelope is worth reading in: this one, else the last. */
+  const envelopeYear = computed<number | null>(() => {
+    const years = analysis.value?.availableYears ?? []
+    const current = new Date().getFullYear()
+    return years.includes(current)
+      ? current
+      : years.length > 0
+        ? Math.max(...years)
+        : null
   })
 
   const hasEditions = computed(() =>
@@ -270,13 +287,20 @@
             d’avant compte dans l’année du voyage.
           </p>
         </template>
-        <p v-else class="mt-1 text-xs text-primary-700 dark:text-primary-400">
-          Choisissez une année pour lire sa consommation.
-        </p>
+        <BaseButton
+          v-else-if="envelopeYear !== null"
+          variant="tinted"
+          size="sm"
+          class="mt-2"
+          data-testid="family-envelope-year"
+          @click="year = envelopeYear"
+        >
+          Voir ce qu’il en reste en {{ envelopeYear }}
+        </BaseButton>
       </div>
 
       <!-- Scope: a year, and how a year is read -->
-      <div class="mb-6 flex flex-col gap-2">
+      <div class="mb-6 flex flex-col items-start gap-2">
         <!-- Nothing to choose until a line gives the family a year. -->
         <SegmentedControl
           v-if="yearOptions.length > 1"
@@ -284,7 +308,7 @@
           :options="yearOptions"
           label="Année"
           size="sm"
-          scrollable
+          :scrollable="yearOptions.length > 5"
           data-testid="family-year-filter"
         />
         <SegmentedControl
