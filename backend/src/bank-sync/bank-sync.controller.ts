@@ -43,6 +43,7 @@ import type {
 import type { PsuContext } from './enable-banking.client'
 import {
   CompleteAuthorizationDto,
+  CreateAccountFromLinkDto,
   ReassignLinkDto,
   SaveEnableBankingCredentialDto,
   StartAuthorizationDto,
@@ -310,6 +311,25 @@ export class BankSyncController {
     return this.bankSync.updateLink(user.id, id, {
       ...(dto.accountId !== undefined && { accountId: dto.accountId }),
       ...(dto.isIngested !== undefined && { isIngested: dto.isIngested }),
+    })
+  }
+
+  @Post('links/:id/account')
+  @ApiOperation({
+    summary: 'Open an account here for this bank account, and read it',
+    description:
+      'For someone who starts with their bank and has no account to match ' +
+      'it with. Refused for a card account, whose purchases already appear ' +
+      'on the account it settles onto.',
+  })
+  createAccount(
+    @CurrentUser() user: User,
+    @Param('id') id: string,
+    @Body() dto: CreateAccountFromLinkDto
+  ): Promise<{ account: DiscoveredAccount; moved: number }> {
+    return this.bankSync.createAccountFromLink(user.id, id, {
+      name: dto.name,
+      ...(dto.type !== undefined && { type: dto.type }),
     })
   }
 

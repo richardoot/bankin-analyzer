@@ -1,6 +1,8 @@
 import {
   Controller,
   Get,
+  HttpCode,
+  Post,
   Put,
   Delete,
   Param,
@@ -18,6 +20,8 @@ import {
   AccountDeletionResultDto,
   AccountDeletionSummaryDto,
   AccountDto,
+  ImportLabelDto,
+  ImportLabelsDto,
   UpdateAccountDto,
 } from './dto'
 import { SupabaseGuard, CurrentUser } from '../auth'
@@ -66,6 +70,30 @@ export class AccountsController {
       createdAt: account.createdAt,
       updatedAt: account.updatedAt,
     }
+  }
+
+  @Post('import-labels')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Which account each label of an export already stands for',
+    description:
+      'Nothing is written. A label nobody has seen comes back without an ' +
+      'account, so the interface can ask which one it is before importing.',
+  })
+  @ApiResponse({ status: 200, type: [ImportLabelDto] })
+  async importLabels(
+    @CurrentUser() user: User,
+    @Body() dto: ImportLabelsDto
+  ): Promise<ImportLabelDto[]> {
+    const known = await this.accountsService.findByImportLabels(
+      user.id,
+      dto.labels
+    )
+    return [...known].map(([label, account]) => ({
+      label,
+      accountId: account?.id ?? null,
+      accountName: account?.name ?? null,
+    }))
   }
 
   @Get(':id/deletion-summary')

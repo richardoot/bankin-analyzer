@@ -155,4 +155,126 @@ describe('Import account aliases (e2e)', () => {
     expect(await prisma.account.count({ where: { userId } })).toBe(1)
     expect(await prisma.accountAlias.count({ where: { userId } })).toBe(1)
   })
+
+  describe('asking which account an unknown label is', () => {
+    const labels = (names: string[]) =>
+      request(ctx.server)
+        .post('/accounts/import-labels')
+        .set(ctx.auth(owner))
+        .send({ labels: names })
+
+    it('previews without opening an account or recording a label', async () => {
+      // Leaving the preview used to leave an empty account behind — and with
+      // it a label « already known », so the question would never be asked.
+      await preview([row('Perso Bourso')]).expect(201)
+
+      expect(await prisma.account.count({ where: { userId } })).toBe(0)
+      expect(await prisma.accountAlias.count({ where: { userId } })).toBe(0)
+    })
+
+    it('says which labels are known, by alias or by name, and which are not', async () => {
+      await doImport([row('Perso Bourso')]).expect(201)
+      const account = await prisma.account.findFirstOrThrow({
+        where: { userId },
+      })
+      await prisma.account.update({
+        where: { id: account.id },
+        data: { name: 'Bourso' },
+      })
+      const livret = await prisma.account.create({
+        data: { userId, name: 'Livret A' },
+      })
+
+      const response = await labels([
+        'Perso Bourso',
+        'Livret A',
+        'Inconnu',
+      ]).expect(200)
+
+      expect(response.body).toEqual([
+        {
+          label: 'Perso Bourso',
+          accountId: account.id,
+          accountName: 'Bourso',
+        },
+        { label: 'Livret A', accountId: livret.id, accountName: 'Livret A' },
+        { label: 'Inconnu', accountId: null, accountName: null },
+      ])
+    })
+
+    it('files the rows on the account the user chose, and remembers it', async () => {
+      const bank = await prisma.account.create({
+        data: { userId, name: 'BoursoBank', type: 'JOINT', divisor: 2 },
+      })
+      const accountChoices = [{ label: 'Perso Bourso', accountId: bank.id }]
+
+      await request(ctx.server)
+        .post('/transactions/import')
+        .set(ctx.auth(owner))
+        .send({ transactions: [row('Perso Bourso')], accountChoices })
+        .expect(201)
+      // The next export needs no answer.
+      await doImport([row('Perso Bourso', 'CB Carrefour')]).expect(201)
+
+      expect(await prisma.account.count({ where: { userId } })).toBe(1)
+      expect(
+        await prisma.transaction.count({ where: { accountId: bank.id } })
+      ).toBe(2)
+    })
+
+    it('previews against the chosen account, so a synced row is recognised', async () => {
+      const bank = await prisma.account.create({
+        data: { userId, name: 'BoursoBank' },
+      })
+      await prisma.transaction.create({
+        data: {
+          userId,
+          accountId: bank.id,
+          hash: 'synced',
+          date: new Date('2026-08-25'),
+          description: 'CARTE 25/08/26 FITNESS PARK',
+          amount: -39.99,
+          type: 'EXPENSE',
+          source: 'BANK_API',
+          externalId: 'ENTRY-1',
+        },
+      })
+      const send = (accountChoices?: unknown) =>
+        request(ctx.server)
+          .post('/transactions/import/preview')
+          .set(ctx.auth(owner))
+          .send({ transactions: [row('Perso Bourso')], accountChoices })
+          .expect(201)
+
+      expect((await send()).body).toMatchObject({
+        newCount: 1,
+        newAccounts: ['Perso Bourso'],
+      })
+      expect(
+        (await send([{ label: 'Perso Bourso', accountId: bank.id }])).body
+      ).toMatchObject({
+        newCount: 0,
+        externalDuplicateCount: 1,
+        newAccounts: [],
+      })
+    })
+
+    it('refuses an account that belongs to someone else', async () => {
+      const other = await prisma.user.create({
+        data: { supabaseId: 'someone-else', email: 'else@example.com' },
+      })
+      const theirs = await prisma.account.create({
+        data: { userId: other.id, name: 'Le leur' },
+      })
+      const accountChoices = [{ label: 'Perso Bourso', accountId: theirs.id }]
+      for (const path of ['import/preview', 'import']) {
+        await request(ctx.server)
+          .post(`/transactions/${path}`)
+          .set(ctx.auth(owner))
+          .send({ transactions: [row('Perso Bourso')], accountChoices })
+          .expect(404)
+      }
+      expect(await prisma.transaction.count()).toBe(0)
+    })
+  })
 })

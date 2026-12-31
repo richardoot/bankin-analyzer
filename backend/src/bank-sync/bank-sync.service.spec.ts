@@ -19,6 +19,7 @@ import {
 } from './enable-banking.client'
 import { EnableBankingCredentialsService } from './enable-banking-credentials.service'
 import { AiSuggestionsService } from '../ai-suggestions/ai-suggestions.service'
+import { AccountsService } from '../accounts/accounts.service'
 import { RecurrencesService } from '../recurrences/recurrences.service'
 
 /** The recurrences refresh after a sync; a cache these tests do not read. */
@@ -140,6 +141,7 @@ describe('BankSyncService — authorization', () => {
         },
         { provide: AiSuggestionsService, useValue: mockAiSuggestions },
         { provide: RecurrencesService, useValue: mockRecurrences },
+        { provide: AccountsService, useValue: {} },
       ],
     }).compile()
     service = module.get<BankSyncService>(BankSyncService)
@@ -1317,6 +1319,7 @@ describe('runScheduledSync', () => {
         },
         { provide: AiSuggestionsService, useValue: mockAiSuggestions },
         { provide: RecurrencesService, useValue: mockRecurrences },
+        { provide: AccountsService, useValue: {} },
       ],
     }).compile()
     service = module.get<BankSyncService>(BankSyncService)
@@ -1399,6 +1402,7 @@ describe('recordSyncFailure', () => {
         },
         { provide: AiSuggestionsService, useValue: mockAiSuggestions },
         { provide: RecurrencesService, useValue: mockRecurrences },
+        { provide: AccountsService, useValue: {} },
       ],
     }).compile()
     service = module.get<BankSyncService>(BankSyncService)

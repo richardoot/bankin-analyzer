@@ -103,6 +103,7 @@ describe('TransactionsController', () => {
       expect(mockTransactionsService.importTransactions).toHaveBeenCalledWith(
         mockUser.id,
         importDto.transactions,
+        undefined,
         undefined
       )
     })
@@ -160,6 +161,7 @@ describe('TransactionsController', () => {
         expect.arrayContaining([
           expect.objectContaining({ forceImport: true }),
         ]),
+        undefined,
         undefined
       )
     })
@@ -195,7 +197,8 @@ describe('TransactionsController', () => {
       expect(result).toEqual(previewResult)
       expect(mockTransactionsService.previewImport).toHaveBeenCalledWith(
         mockUser.id,
-        importDto.transactions
+        importDto.transactions,
+        undefined
       )
     })
 
