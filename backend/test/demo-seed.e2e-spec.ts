@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import { execFile } from 'node:child_process'
 import path from 'node:path'
 import { promisify } from 'node:util'
@@ -14,6 +14,13 @@ const run = promisify(execFile)
 const BACKEND = path.join(__dirname, '..')
 
 /**
+ * The day the seed and the trends are read on. The seed draws its groceries
+ * at random around it, so another day is another ledger: three trips to one
+ * shop can fall on a quarterly rhythm and read as a subscription.
+ */
+const TODAY = '2026-10-21T12:00:00Z'
+
+/**
  * The demo account is how « Ce qui change » is shown to anyone who is not
  * Richard: the plan asks that its last closed month say at least three
  * things, of different kinds, or the card is invisible in a demonstration.
@@ -25,9 +32,11 @@ describe('Demo seed (e2e)', () => {
 
   beforeAll(async () => {
     database = await createE2eDatabase()
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(TODAY) })
   })
 
   afterAll(async () => {
+    vi.useRealTimers()
     await database.close()
   }, 30_000)
 
@@ -41,6 +50,7 @@ describe('Demo seed (e2e)', () => {
         ...process.env,
         SEED_DATABASE_URL: database.connectionString,
         SEED_USER_EMAIL: user.email,
+        SEED_NOW: TODAY,
       },
     })
 

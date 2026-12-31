@@ -488,7 +488,9 @@ async function main() {
   /** @type {TxSpec[]} */
   const specs = []
 
-  const now = new Date()
+  // Every line is placed relative to today. SEED_NOW sets another day, so that
+  // a test reads the same ledger whenever it runs.
+  const now = process.env.SEED_NOW ? new Date(process.env.SEED_NOW) : new Date()
   // 18 months so the 12-month rolling baseline of the earliest event still has
   // real history in front of it, instead of being clamped to a few weeks.
   const MONTHS = 18

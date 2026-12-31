@@ -24,6 +24,22 @@ exports[`Reimbursement baseline (e2e) > golden master > budget — nothing deduc
       "subcategories": [
         {
           "averagePerMonth": 600,
+          "everydayMonthlyAmounts": [
+            0,
+            0,
+          ],
+          "everydayMonthlyCounts": [
+            0,
+            0,
+          ],
+          "monthlyAmounts": [
+            1200,
+            0,
+          ],
+          "monthlyCounts": [
+            1,
+            0,
+          ],
           "subcategory": "",
           "subcategoryId": null,
           "totalAmount": 1200,
@@ -52,6 +68,14 @@ exports[`Reimbursement baseline (e2e) > golden master > budget — nothing deduc
       "subcategories": [
         {
           "averagePerMonth": 400,
+          "monthlyAmounts": [
+            800,
+            0,
+          ],
+          "monthlyCounts": [
+            1,
+            0,
+          ],
           "subcategory": "Dentiste",
           "subcategoryId": "subcategory:Dentiste",
           "totalAmount": 800,
@@ -59,6 +83,14 @@ exports[`Reimbursement baseline (e2e) > golden master > budget — nothing deduc
         },
         {
           "averagePerMonth": 100,
+          "monthlyAmounts": [
+            200,
+            0,
+          ],
+          "monthlyCounts": [
+            1,
+            0,
+          ],
           "subcategory": "Pharmacie",
           "subcategoryId": "subcategory:Pharmacie",
           "totalAmount": 200,
@@ -87,6 +119,14 @@ exports[`Reimbursement baseline (e2e) > golden master > budget — nothing deduc
       "subcategories": [
         {
           "averagePerMonth": 350,
+          "monthlyAmounts": [
+            300,
+            400,
+          ],
+          "monthlyCounts": [
+            1,
+            1,
+          ],
           "subcategory": "",
           "subcategoryId": null,
           "totalAmount": 700,
@@ -110,6 +150,14 @@ exports[`Reimbursement baseline (e2e) > golden master > budget — nothing deduc
       "subcategories": [
         {
           "averagePerMonth": 1500,
+          "monthlyAmounts": [
+            3000,
+            0,
+          ],
+          "monthlyCounts": [
+            1,
+            0,
+          ],
           "subcategory": "",
           "subcategoryId": null,
           "totalAmount": 3000,
@@ -131,6 +179,14 @@ exports[`Reimbursement baseline (e2e) > golden master > budget — nothing deduc
       "subcategories": [
         {
           "averagePerMonth": 300,
+          "monthlyAmounts": [
+            0,
+            600,
+          ],
+          "monthlyCounts": [
+            0,
+            1,
+          ],
           "subcategory": "",
           "subcategoryId": null,
           "totalAmount": 600,
@@ -176,6 +232,22 @@ exports[`Reimbursement baseline (e2e) > golden master > budget — received and 
       "subcategories": [
         {
           "averagePerMonth": 600,
+          "everydayMonthlyAmounts": [
+            0,
+            0,
+          ],
+          "everydayMonthlyCounts": [
+            0,
+            0,
+          ],
+          "monthlyAmounts": [
+            1200,
+            0,
+          ],
+          "monthlyCounts": [
+            1,
+            0,
+          ],
           "subcategory": "",
           "subcategoryId": null,
           "totalAmount": 1200,
@@ -205,6 +277,14 @@ exports[`Reimbursement baseline (e2e) > golden master > budget — received and 
       "subcategories": [
         {
           "averagePerMonth": 312.5,
+          "monthlyAmounts": [
+            225,
+            400,
+          ],
+          "monthlyCounts": [
+            1,
+            1,
+          ],
           "subcategory": "",
           "subcategoryId": null,
           "totalAmount": 625,
@@ -235,6 +315,14 @@ exports[`Reimbursement baseline (e2e) > golden master > budget — received and 
       "subcategories": [
         {
           "averagePerMonth": 100,
+          "monthlyAmounts": [
+            200,
+            0,
+          ],
+          "monthlyCounts": [
+            1,
+            0,
+          ],
           "subcategory": "Dentiste",
           "subcategoryId": "subcategory:Dentiste",
           "totalAmount": 200,
@@ -242,6 +330,14 @@ exports[`Reimbursement baseline (e2e) > golden master > budget — received and 
         },
         {
           "averagePerMonth": 50,
+          "monthlyAmounts": [
+            100,
+            0,
+          ],
+          "monthlyCounts": [
+            1,
+            0,
+          ],
           "subcategory": "Pharmacie",
           "subcategoryId": "subcategory:Pharmacie",
           "totalAmount": 100,
@@ -265,6 +361,14 @@ exports[`Reimbursement baseline (e2e) > golden master > budget — received and 
       "subcategories": [
         {
           "averagePerMonth": 1500,
+          "monthlyAmounts": [
+            3000,
+            0,
+          ],
+          "monthlyCounts": [
+            1,
+            0,
+          ],
           "subcategory": "",
           "subcategoryId": null,
           "totalAmount": 3000,
@@ -286,6 +390,14 @@ exports[`Reimbursement baseline (e2e) > golden master > budget — received and 
       "subcategories": [
         {
           "averagePerMonth": 0,
+          "monthlyAmounts": [
+            0,
+            0,
+          ],
+          "monthlyCounts": [
+            0,
+            1,
+          ],
           "subcategory": "",
           "subcategoryId": null,
           "totalAmount": 0,
@@ -333,6 +445,22 @@ exports[`Reimbursement baseline (e2e) > golden master > budget — received dedu
       "subcategories": [
         {
           "averagePerMonth": 600,
+          "everydayMonthlyAmounts": [
+            0,
+            0,
+          ],
+          "everydayMonthlyCounts": [
+            0,
+            0,
+          ],
+          "monthlyAmounts": [
+            1200,
+            0,
+          ],
+          "monthlyCounts": [
+            1,
+            0,
+          ],
           "subcategory": "",
           "subcategoryId": null,
           "totalAmount": 1200,
@@ -361,6 +489,14 @@ exports[`Reimbursement baseline (e2e) > golden master > budget — received dedu
       "subcategories": [
         {
           "averagePerMonth": 350,
+          "monthlyAmounts": [
+            300,
+            400,
+          ],
+          "monthlyCounts": [
+            1,
+            1,
+          ],
           "subcategory": "",
           "subcategoryId": null,
           "totalAmount": 700,
@@ -390,6 +526,14 @@ exports[`Reimbursement baseline (e2e) > golden master > budget — received dedu
       "subcategories": [
         {
           "averagePerMonth": 120,
+          "monthlyAmounts": [
+            240,
+            0,
+          ],
+          "monthlyCounts": [
+            1,
+            0,
+          ],
           "subcategory": "Dentiste",
           "subcategoryId": "subcategory:Dentiste",
           "totalAmount": 240,
@@ -397,6 +541,14 @@ exports[`Reimbursement baseline (e2e) > golden master > budget — received dedu
         },
         {
           "averagePerMonth": 80,
+          "monthlyAmounts": [
+            160,
+            0,
+          ],
+          "monthlyCounts": [
+            1,
+            0,
+          ],
           "subcategory": "Pharmacie",
           "subcategoryId": "subcategory:Pharmacie",
           "totalAmount": 160,
@@ -420,6 +572,14 @@ exports[`Reimbursement baseline (e2e) > golden master > budget — received dedu
       "subcategories": [
         {
           "averagePerMonth": 1500,
+          "monthlyAmounts": [
+            3000,
+            0,
+          ],
+          "monthlyCounts": [
+            1,
+            0,
+          ],
           "subcategory": "",
           "subcategoryId": null,
           "totalAmount": 3000,
@@ -441,6 +601,14 @@ exports[`Reimbursement baseline (e2e) > golden master > budget — received dedu
       "subcategories": [
         {
           "averagePerMonth": 0,
+          "monthlyAmounts": [
+            0,
+            0,
+          ],
+          "monthlyCounts": [
+            0,
+            1,
+          ],
           "subcategory": "",
           "subcategoryId": null,
           "totalAmount": 0,
@@ -487,6 +655,22 @@ exports[`Reimbursement baseline (e2e) > golden master > budget — the default: 
       "subcategories": [
         {
           "averagePerMonth": 600,
+          "everydayMonthlyAmounts": [
+            0,
+            0,
+          ],
+          "everydayMonthlyCounts": [
+            0,
+            0,
+          ],
+          "monthlyAmounts": [
+            1200,
+            0,
+          ],
+          "monthlyCounts": [
+            1,
+            0,
+          ],
           "subcategory": "",
           "subcategoryId": null,
           "totalAmount": 1200,
@@ -516,6 +700,14 @@ exports[`Reimbursement baseline (e2e) > golden master > budget — the default: 
       "subcategories": [
         {
           "averagePerMonth": 312.5,
+          "monthlyAmounts": [
+            225,
+            400,
+          ],
+          "monthlyCounts": [
+            1,
+            1,
+          ],
           "subcategory": "",
           "subcategoryId": null,
           "totalAmount": 625,
@@ -546,6 +738,14 @@ exports[`Reimbursement baseline (e2e) > golden master > budget — the default: 
       "subcategories": [
         {
           "averagePerMonth": 100,
+          "monthlyAmounts": [
+            200,
+            0,
+          ],
+          "monthlyCounts": [
+            1,
+            0,
+          ],
           "subcategory": "Dentiste",
           "subcategoryId": "subcategory:Dentiste",
           "totalAmount": 200,
@@ -553,6 +753,14 @@ exports[`Reimbursement baseline (e2e) > golden master > budget — the default: 
         },
         {
           "averagePerMonth": 50,
+          "monthlyAmounts": [
+            100,
+            0,
+          ],
+          "monthlyCounts": [
+            1,
+            0,
+          ],
           "subcategory": "Pharmacie",
           "subcategoryId": "subcategory:Pharmacie",
           "totalAmount": 100,
@@ -576,6 +784,14 @@ exports[`Reimbursement baseline (e2e) > golden master > budget — the default: 
       "subcategories": [
         {
           "averagePerMonth": 1500,
+          "monthlyAmounts": [
+            3000,
+            0,
+          ],
+          "monthlyCounts": [
+            1,
+            0,
+          ],
           "subcategory": "",
           "subcategoryId": null,
           "totalAmount": 3000,
@@ -597,6 +813,14 @@ exports[`Reimbursement baseline (e2e) > golden master > budget — the default: 
       "subcategories": [
         {
           "averagePerMonth": 0,
+          "monthlyAmounts": [
+            0,
+            0,
+          ],
+          "monthlyCounts": [
+            0,
+            1,
+          ],
           "subcategory": "",
           "subcategoryId": null,
           "totalAmount": 0,
@@ -660,10 +884,21 @@ exports[`Reimbursement baseline (e2e) > golden master > dashboard — nothing de
     "unknownRhythm": 1700,
     "variable": 0,
   },
+  "exceptionalByCategory": [
+    {
+      "amount": 1200,
+      "category": "Voyage",
+      "categoryId": "category:Voyage",
+      "icon": null,
+    },
+  ],
   "exceptionalEvents": [
     {
       "amount": 1200,
       "color": null,
+      "familyColor": null,
+      "familyId": null,
+      "familyName": null,
       "icon": null,
       "id": "tag:VacancesItalie",
       "name": "Vacances Italie",
@@ -860,6 +1095,58 @@ exports[`Reimbursement baseline (e2e) > golden master > dashboard — nothing de
     "unknownRhythm": 2900,
     "variable": 0,
   },
+  "structureBreakdown": {
+    "everyday": {
+      "committed": [],
+      "essential": [],
+      "pleasure": [],
+      "variable": [],
+    },
+    "real": {
+      "committed": [],
+      "essential": [],
+      "pleasure": [],
+      "variable": [],
+    },
+  },
+  "structureShareByMonth": {
+    "everyday": {
+      "committed": [
+        0,
+        0,
+      ],
+      "essential": [
+        0,
+        0,
+      ],
+      "pleasure": [
+        0,
+        0,
+      ],
+      "variable": [
+        0,
+        0,
+      ],
+    },
+    "real": {
+      "committed": [
+        0,
+        0,
+      ],
+      "essential": [
+        0,
+        0,
+      ],
+      "pleasure": [
+        0,
+        0,
+      ],
+      "variable": [
+        0,
+        0,
+      ],
+    },
+  },
   "tagFamiliesOfYear": [],
   "totalExceptionalExpenses": 1200,
   "totalExpenses": 2900,
@@ -907,10 +1194,21 @@ exports[`Reimbursement baseline (e2e) > golden master > dashboard — received a
     "unknownRhythm": 925,
     "variable": 0,
   },
+  "exceptionalByCategory": [
+    {
+      "amount": 1200,
+      "category": "Voyage",
+      "categoryId": "category:Voyage",
+      "icon": null,
+    },
+  ],
   "exceptionalEvents": [
     {
       "amount": 1200,
       "color": null,
+      "familyColor": null,
+      "familyId": null,
+      "familyName": null,
       "icon": null,
       "id": "tag:VacancesItalie",
       "name": "Vacances Italie",
@@ -1110,6 +1408,58 @@ exports[`Reimbursement baseline (e2e) > golden master > dashboard — received a
     "unknownRhythm": 2125,
     "variable": 0,
   },
+  "structureBreakdown": {
+    "everyday": {
+      "committed": [],
+      "essential": [],
+      "pleasure": [],
+      "variable": [],
+    },
+    "real": {
+      "committed": [],
+      "essential": [],
+      "pleasure": [],
+      "variable": [],
+    },
+  },
+  "structureShareByMonth": {
+    "everyday": {
+      "committed": [
+        0,
+        0,
+      ],
+      "essential": [
+        0,
+        0,
+      ],
+      "pleasure": [
+        0,
+        0,
+      ],
+      "variable": [
+        0,
+        0,
+      ],
+    },
+    "real": {
+      "committed": [
+        0,
+        0,
+      ],
+      "essential": [
+        0,
+        0,
+      ],
+      "pleasure": [
+        0,
+        0,
+      ],
+      "variable": [
+        0,
+        0,
+      ],
+    },
+  },
   "tagFamiliesOfYear": [],
   "totalExceptionalExpenses": 1200,
   "totalExpenses": 2125,
@@ -1157,10 +1507,21 @@ exports[`Reimbursement baseline (e2e) > golden master > dashboard — received d
     "unknownRhythm": 1100,
     "variable": 0,
   },
+  "exceptionalByCategory": [
+    {
+      "amount": 1200,
+      "category": "Voyage",
+      "categoryId": "category:Voyage",
+      "icon": null,
+    },
+  ],
   "exceptionalEvents": [
     {
       "amount": 1200,
       "color": null,
+      "familyColor": null,
+      "familyId": null,
+      "familyName": null,
       "icon": null,
       "id": "tag:VacancesItalie",
       "name": "Vacances Italie",
@@ -1358,6 +1719,58 @@ exports[`Reimbursement baseline (e2e) > golden master > dashboard — received d
     "unknownRhythm": 2300,
     "variable": 0,
   },
+  "structureBreakdown": {
+    "everyday": {
+      "committed": [],
+      "essential": [],
+      "pleasure": [],
+      "variable": [],
+    },
+    "real": {
+      "committed": [],
+      "essential": [],
+      "pleasure": [],
+      "variable": [],
+    },
+  },
+  "structureShareByMonth": {
+    "everyday": {
+      "committed": [
+        0,
+        0,
+      ],
+      "essential": [
+        0,
+        0,
+      ],
+      "pleasure": [
+        0,
+        0,
+      ],
+      "variable": [
+        0,
+        0,
+      ],
+    },
+    "real": {
+      "committed": [
+        0,
+        0,
+      ],
+      "essential": [
+        0,
+        0,
+      ],
+      "pleasure": [
+        0,
+        0,
+      ],
+      "variable": [
+        0,
+        0,
+      ],
+    },
+  },
   "tagFamiliesOfYear": [],
   "totalExceptionalExpenses": 1200,
   "totalExpenses": 2300,
@@ -1405,10 +1818,21 @@ exports[`Reimbursement baseline (e2e) > golden master > dashboard — the defaul
     "unknownRhythm": 925,
     "variable": 0,
   },
+  "exceptionalByCategory": [
+    {
+      "amount": 1200,
+      "category": "Voyage",
+      "categoryId": "category:Voyage",
+      "icon": null,
+    },
+  ],
   "exceptionalEvents": [
     {
       "amount": 1200,
       "color": null,
+      "familyColor": null,
+      "familyId": null,
+      "familyName": null,
       "icon": null,
       "id": "tag:VacancesItalie",
       "name": "Vacances Italie",
@@ -1607,6 +2031,58 @@ exports[`Reimbursement baseline (e2e) > golden master > dashboard — the defaul
     "unknownNature": 2125,
     "unknownRhythm": 2125,
     "variable": 0,
+  },
+  "structureBreakdown": {
+    "everyday": {
+      "committed": [],
+      "essential": [],
+      "pleasure": [],
+      "variable": [],
+    },
+    "real": {
+      "committed": [],
+      "essential": [],
+      "pleasure": [],
+      "variable": [],
+    },
+  },
+  "structureShareByMonth": {
+    "everyday": {
+      "committed": [
+        0,
+        0,
+      ],
+      "essential": [
+        0,
+        0,
+      ],
+      "pleasure": [
+        0,
+        0,
+      ],
+      "variable": [
+        0,
+        0,
+      ],
+    },
+    "real": {
+      "committed": [
+        0,
+        0,
+      ],
+      "essential": [
+        0,
+        0,
+      ],
+      "pleasure": [
+        0,
+        0,
+      ],
+      "variable": [
+        0,
+        0,
+      ],
+    },
   },
   "tagFamiliesOfYear": [],
   "totalExceptionalExpenses": 1200,
