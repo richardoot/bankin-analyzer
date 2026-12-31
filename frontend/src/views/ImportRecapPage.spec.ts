@@ -5,7 +5,7 @@ import ImportRecapPage from './ImportRecapPage.vue'
 import type { ImportHistoryDto } from '@/lib/api'
 
 vi.mock('@/lib/api', () => ({
-  api: { getImportHistory: vi.fn() },
+  api: { getImportHistory: vi.fn(), getTransactions: vi.fn() },
 }))
 
 import { api } from '@/lib/api'
@@ -22,6 +22,21 @@ const history: ImportHistoryDto = {
   accounts: ['Compte Courant'],
   fileName: 'export.csv',
   createdAt: '2024-02-01T10:30:00.000Z',
+}
+
+/** How many rows of the import have no category. */
+function withToFile(total: number) {
+  vi.mocked(api.getTransactions).mockResolvedValue({
+    data: [],
+    meta: {
+      total,
+      page: 1,
+      limit: 1,
+      totalPages: total,
+      hasNextPage: false,
+      hasPreviousPage: false,
+    },
+  })
 }
 
 const stub = { template: '<div />' }
@@ -52,6 +67,52 @@ async function mountPage(id = 'import-1') {
 describe('ImportRecapPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    withToFile(0)
+  })
+
+  it('leads to the rows left to file, before the rest of the import', async () => {
+    vi.mocked(api.getImportHistory).mockResolvedValue(history)
+    withToFile(12)
+    const wrapper = await mountPage()
+
+    expect(api.getTransactions).toHaveBeenCalledWith({
+      importId: 'import-1',
+      categoryId: 'none',
+      limit: 1,
+    })
+    const toFile = wrapper.get('[data-testid="recap-to-file"]')
+    expect(toFile.text()).toBe('Classer 12 transactions')
+    expect(toFile.attributes('href')).toMatch(
+      /^\/transactions\?category=none&import=import-1/
+    )
+    expect(wrapper.find('[data-testid="recap-transactions"]').exists()).toBe(
+      true
+    )
+  })
+
+  it('offers nothing to file when all is, or when the count cannot be read', async () => {
+    vi.mocked(api.getImportHistory).mockResolvedValue(history)
+    const filed = await mountPage()
+    expect(filed.find('[data-testid="recap-to-file"]').exists()).toBe(false)
+
+    vi.mocked(api.getTransactions).mockRejectedValue(new Error('nope'))
+    const unknown = await mountPage()
+    expect(unknown.find('[data-testid="recap-to-file"]').exists()).toBe(false)
+    expect(unknown.find('[data-testid="recap-error"]').exists()).toBe(false)
+  })
+
+  it('links to no transactions when the import brought none', async () => {
+    vi.mocked(api.getImportHistory).mockResolvedValue({
+      ...history,
+      transactionsImported: 0,
+      duplicatesSkipped: 50,
+    })
+    const wrapper = await mountPage()
+
+    expect(wrapper.find('[data-testid="recap-transactions"]').exists()).toBe(
+      false
+    )
+    expect(api.getTransactions).not.toHaveBeenCalled()
   })
 
   it('reads the import back from the history and shows its figures', async () => {
