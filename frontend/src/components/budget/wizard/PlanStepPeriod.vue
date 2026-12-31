@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { computed } from 'vue'
   import SegmentedControl from '@/components/ui/SegmentedControl.vue'
   import type { SegmentedOption } from '@/components/ui/SegmentedControl.vue'
   /**
@@ -6,11 +7,16 @@
    * v-model ; le choix d'un preset remonte au parent, qui sait quels
    * mois il implique.
    */
-  export type Preset = 'next-month' | 'next-quarter' | 'next-year' | 'custom'
+  export type Preset =
+    'this-month' | 'next-month' | 'next-quarter' | 'next-year' | 'custom'
 
-  defineProps<{
+  const props = defineProps<{
     preset: Preset
     planMonthCount: number
+    /** No budget covers the running month: it can be planned too. */
+    thisMonthFree?: boolean
+    /** The budget the presets follow, when next month is already covered. */
+    followsPlan?: string | null
   }>()
 
   const emit = defineEmits<{
@@ -18,12 +24,18 @@
     'name-edited': []
   }>()
 
-  const PRESETS: SegmentedOption<Preset>[] = [
-    { value: 'next-month', label: 'Mois prochain' },
+  const presets = computed<SegmentedOption<Preset>[]>(() => [
+    ...(props.thisMonthFree
+      ? [{ value: 'this-month' as const, label: 'Ce mois-ci' }]
+      : []),
+    {
+      value: 'next-month',
+      label: props.followsPlan ? 'Mois suivant' : 'Mois prochain',
+    },
     { value: 'next-quarter', label: 'Trimestre suivant' },
     { value: 'next-year', label: 'Année suivante' },
     { value: 'custom', label: 'Personnalisé' },
-  ]
+  ])
 
   const startMonth = defineModel<string>('startMonth', { required: true })
   const endMonth = defineModel<string>('endMonth', { required: true })
@@ -43,7 +55,7 @@
       <SegmentedControl
         :model-value="preset"
         labelled-by="plan-range-label"
-        :options="PRESETS"
+        :options="presets"
         @update:model-value="emit('set-preset', $event)"
       />
     </div>
@@ -88,7 +100,11 @@
       v-if="planMonthCount > 0"
       class="text-xs text-gray-500 dark:text-gray-400"
     >
-      Durée : {{ planMonthCount }} mois
+      Durée : {{ planMonthCount }} mois<template
+        v-if="followsPlan && preset !== 'custom' && preset !== 'this-month'"
+      >
+        · à la suite de « {{ followsPlan }} »</template
+      >
     </p>
 
     <!-- Name -->

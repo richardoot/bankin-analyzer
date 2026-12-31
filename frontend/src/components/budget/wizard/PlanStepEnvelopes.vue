@@ -1,7 +1,10 @@
 <script setup lang="ts">
+  import { ref } from 'vue'
   import type { CategoryAverageDto } from '@/lib/api'
   import { formatCurrency } from '@/lib/formatters'
   import { transactionsLink } from '@/lib/transactionsLink'
+  import AmountField from '../AmountField.vue'
+  import { AMOUNT_ERROR_FIELD } from '../amountInput'
   import TransactionsLink from '@/components/ui/TransactionsLink.vue'
 
   /**
@@ -46,9 +49,22 @@
   }>()
 
   const emit = defineEmits<{
-    'update-entry': [categoryId: string, raw: string]
-    'set-savings': [raw: string]
+    'update-entry': [categoryId: string, amount: number | null]
+    'set-savings': [amount: number | null]
+    /** A field holds something that is not an amount: no creation on it. */
+    invalid: [field: string, invalid: boolean]
   }>()
+
+  const invalidFields = ref(new Set<string>())
+  function setInvalid(field: string, invalid: boolean): void {
+    if (invalid) invalidFields.value.add(field)
+    else invalidFields.value.delete(field)
+    emit('invalid', field, invalid)
+  }
+  const fieldClass = (field: string): string =>
+    invalidFields.value.has(field)
+      ? AMOUNT_ERROR_FIELD
+      : 'border-gray-300 bg-white dark:border-slate-600 dark:bg-slate-900'
 </script>
 
 <template>
@@ -135,17 +151,14 @@
             Épargne décidée / mois
           </label>
           <div class="relative shrink-0">
-            <input
+            <AmountField
               id="savings-target"
               data-testid="savings-target-input"
-              type="text"
-              inputmode="decimal"
-              :value="savingsTarget ?? ''"
-              placeholder="—"
-              class="w-28 pl-2 pr-7 py-1 text-sm text-right bg-white dark:bg-slate-900 border border-gray-300 dark:border-slate-600 rounded-md text-gray-900 dark:text-gray-100 tabular-nums"
-              @input="
-                emit('set-savings', ($event.target as HTMLInputElement).value)
-              "
+              :model-value="savingsTarget"
+              class="w-28 min-h-10 pl-2 pr-7 py-1 text-sm text-right border rounded-md text-gray-900 dark:text-gray-100 tabular-nums sm:min-h-0"
+              :class="fieldClass('savings')"
+              @update:model-value="emit('set-savings', $event)"
+              @update:invalid="setInvalid('savings', $event)"
             />
             <span
               class="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-gray-400 pointer-events-none"
@@ -231,7 +244,7 @@
       </div>
       <div
         v-else
-        class="-m-1 max-h-72 space-y-1 overflow-y-auto p-1 transition-opacity"
+        class="-m-1 space-y-1 p-1 sm:max-h-72 sm:overflow-y-auto transition-opacity"
         :class="{ 'opacity-60': isLoading }"
       >
         <div
@@ -315,20 +328,15 @@
               <template v-else>Pas d'historique</template>
             </span>
             <div class="relative shrink-0">
-              <input
-                type="text"
-                inputmode="decimal"
+              <AmountField
                 :aria-label="`Enveloppe ${row.category.categoryName}`"
-                :value="row.amount > 0 ? row.amount : ''"
-                placeholder="—"
-                class="w-24 pl-2 pr-7 py-1 text-sm text-right bg-white dark:bg-slate-900 border border-gray-300 dark:border-slate-600 rounded-md text-gray-900 dark:text-gray-100 tabular-nums"
-                @input="
-                  emit(
-                    'update-entry',
-                    row.category.categoryId,
-                    ($event.target as HTMLInputElement).value
-                  )
+                :model-value="row.amount > 0 ? row.amount : null"
+                class="w-28 min-h-10 pl-2 pr-7 py-1 text-sm text-right border rounded-md text-gray-900 dark:text-gray-100 tabular-nums sm:min-h-0 sm:w-24"
+                :class="fieldClass(row.category.categoryId)"
+                @update:model-value="
+                  emit('update-entry', row.category.categoryId, $event)
                 "
+                @update:invalid="setInvalid(row.category.categoryId, $event)"
               />
               <span
                 class="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-gray-400 pointer-events-none"

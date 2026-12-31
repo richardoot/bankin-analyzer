@@ -1,5 +1,6 @@
 <script setup lang="ts">
   import type { BudgetPlanSummaryDto } from '@/lib/api'
+  import InlineAlert from '@/components/ui/InlineAlert.vue'
   import SegmentedControl from '@/components/ui/SegmentedControl.vue'
   import type { SegmentedOption } from '@/components/ui/SegmentedControl.vue'
   import { formatDate } from '@/lib/formatters'
@@ -19,6 +20,8 @@
     existingPlans: BudgetPlanSummaryDto[]
     isLoadingPlans: boolean
     hasExceptionalInLookback: boolean
+    /** Amounts typed at the next step: changing the base replaces them. */
+    hasTypedAmounts?: boolean
   }>()
 
   const initSource = defineModel<InitSource>('initSource', { required: true })
@@ -48,6 +51,14 @@
 
 <template>
   <div class="space-y-5">
+    <InlineAlert
+      v-if="hasTypedAmounts"
+      variant="info"
+      data-testid="typed-amounts-note"
+    >
+      Changer un réglage ici remplace les montants que vous avez saisis à
+      l’étape suivante.
+    </InlineAlert>
     <div>
       <p
         id="plan-source-label"
@@ -214,7 +225,9 @@
         data-testid="copy-plan-select"
         class="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 text-sm"
       >
-        <option :value="null">— Choisir un plan —</option>
+        <option v-if="existingPlans.length === 0" :value="null">
+          — Aucun budget —
+        </option>
         <option v-for="p in existingPlans" :key="p.id" :value="p.id">
           {{ p.name }} ({{ formatDate(p.startDate, 'medium') }} →
           {{ formatDate(p.endDate, 'medium') }})
