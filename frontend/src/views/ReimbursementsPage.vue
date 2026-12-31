@@ -1,19 +1,23 @@
 <script setup lang="ts">
-  import { ref, computed, onMounted } from 'vue'
+  import { ref, computed, onMounted, watch } from 'vue'
   import { usePersonsStore } from '@/stores/persons'
   import { api } from '@/lib/api'
   import type { ReimbursementDto, SettlementDto } from '@/lib/api'
-  import { usePdfExport } from '@/composables/usePdfExport'
+  import { canShareFiles, usePdfExport } from '@/composables/usePdfExport'
   import PageShell from '@/components/ui/PageShell.vue'
   import PageHeader from '@/components/ui/PageHeader.vue'
   import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
   import EmptyState from '@/components/ui/EmptyState.vue'
+  import CancelSettlementDialog from '@/components/settlements/CancelSettlementDialog.vue'
+  import DeleteReimbursementDialog from '@/components/settlements/DeleteReimbursementDialog.vue'
+  import TransactionReimbursementModal from '@/components/transactions/TransactionReimbursementModal.vue'
   import SettlementModal from '@/components/settlements/SettlementModal.vue'
   import SingleSettlementModal from '@/components/settlements/SingleSettlementModal.vue'
   import SettlementHistorySection from '@/components/settlements/SettlementHistorySection.vue'
   import SettlementDetailModal from '@/components/settlements/SettlementDetailModal.vue'
-  import { formatCurrency, formatDate } from '@/lib/formatters'
-  import { useToast } from '@/composables/useToast'
+  import { formatCurrency, formatDate, plural } from '@/lib/formatters'
+  import { round2, settlementNotice } from '@/lib/settlements'
+  import { useToast, type ToastAction } from '@/composables/useToast'
   import InlineAlert from '@/components/ui/InlineAlert.vue'
   import BaseButton from '@/components/ui/BaseButton.vue'
   import BaseIconButton from '@/components/ui/BaseIconButton.vue'
@@ -31,8 +35,22 @@
   import { NO_CATEGORY, transactionsLink } from '@/lib/transactionsLink'
   import TransactionsLink from '@/components/ui/TransactionsLink.vue'
 
-  const { exportReimbursementsToPdf } = usePdfExport()
+  const { exportReimbursementsToPdf, sendPersonPdf } = usePdfExport()
   const toast = useToast()
+
+  /**
+   * One confirmation at a time, gone when a dialog opens: on a phone it would
+   * sit over the dialog's buttons.
+   */
+  let lastToast: number | undefined
+  function dismissToast(): void {
+    if (lastToast !== undefined) toast.remove(lastToast)
+    lastToast = undefined
+  }
+  function say(message: string, action?: ToastAction): void {
+    dismissToast()
+    lastToast = toast.success(message, action)
+  }
 
   const personsStore = usePersonsStore()
 
@@ -47,6 +65,7 @@
 
   // Delete confirmation modal state
   const personToDelete = ref<{ id: string; name: string } | null>(null)
+  const isDeletingPerson = ref(false)
 
   // Reimbursements state
   const reimbursements = ref<ReimbursementDto[]>([])
@@ -72,7 +91,7 @@
   const selectedSettlement = ref<SettlementDto | null>(null)
 
   // Settlement delete confirmation
-  const settlementToDelete = ref<string | null>(null)
+  const settlementToDelete = ref<SettlementDto | null>(null)
   const isDeletingSettlement = ref(false)
 
   // Summary by person
@@ -291,9 +310,10 @@
   // Handle settlement created
   async function handleSettlementCreated(settlement: SettlementDto) {
     settlements.value.unshift(settlement)
-    toast.success(
-      `Règlement de ${formatCurrency(settlement.amountUsed)} enregistré`
-    )
+    say(settlementNotice(settlement, reimbursements.value), {
+      label: 'Annuler',
+      run: () => void cancelSettlement(settlement.id),
+    })
     // Refresh reimbursements to get updated amounts
     await fetchReimbursements()
   }
@@ -312,7 +332,8 @@
 
   // Request settlement deletion
   function requestDeleteSettlement(settlementId: string) {
-    settlementToDelete.value = settlementId
+    settlementToDelete.value =
+      settlements.value.find(s => s.id === settlementId) ?? null
   }
 
   // Cancel settlement deletion
@@ -321,31 +342,36 @@
     settlementToDelete.value = null
   }
 
+  /** From the question below, or from the toast that just confirmed it. */
+  async function cancelSettlement(id: string): Promise<boolean> {
+    try {
+      await api.deleteSettlement(id)
+    } catch (err) {
+      console.error('Failed to delete settlement:', err)
+      toast.error(
+        err instanceof Error ? err.message : "Impossible d'annuler le règlement"
+      )
+      return false
+    }
+    settlements.value = settlements.value.filter(s => s.id !== id)
+    say('Règlement annulé, les montants sont de nouveau en attente')
+    // Refresh reimbursements to restore amounts
+    void fetchReimbursements()
+    return true
+  }
+
   // Confirm delete settlement
   async function confirmDeleteSettlement() {
     if (!settlementToDelete.value) return
 
     // The dialog stays open, busy, until the server has answered: closing
     // it first made a failure look like a cancellation.
-    const idToDelete = settlementToDelete.value
     isDeletingSettlement.value = true
-    try {
-      await api.deleteSettlement(idToDelete)
-      settlements.value = settlements.value.filter(s => s.id !== idToDelete)
-      settlementToDelete.value = null
-      showSettlementDetailModal.value = false
-      selectedSettlement.value = null
-      toast.success('Règlement annulé, les montants sont de nouveau en attente')
-      // Refresh reimbursements to restore amounts
-      await fetchReimbursements()
-    } catch (err) {
-      console.error('Failed to delete settlement:', err)
-      toast.error(
-        err instanceof Error ? err.message : "Impossible d'annuler le règlement"
-      )
-    } finally {
-      isDeletingSettlement.value = false
-    }
+    const done = await cancelSettlement(settlementToDelete.value.id)
+    isDeletingSettlement.value = false
+    if (!done) return
+    settlementToDelete.value = null
+    closeSettlementDetailModal()
   }
 
   // Handle delete from detail modal
@@ -382,12 +408,117 @@
     personToDelete.value = null
   }
 
+  /**
+   * What goes with the person: the server deletes their debts and their
+   * settlements too. Said before, since past months then show those expenses
+   * in full again.
+   */
+  const personHistory = computed(() => {
+    const id = personToDelete.value?.id
+    const debts = reimbursements.value.filter(r => r.personId === id)
+    return {
+      debts: debts.length,
+      owed: round2(debts.reduce((sum, r) => sum + r.amountRemaining, 0)),
+      settlements: settlements.value.filter(s => s.personId === id).length,
+    }
+  })
+  const personHistoryLabel = computed(() => {
+    const { debts, settlements: settled } = personHistory.value
+    return [
+      debts > 0 && `${debts} ${plural(debts, 'remboursement')}`,
+      settled > 0 && `${settled} ${plural(settled, 'règlement')}`,
+    ]
+      .filter(Boolean)
+      .join(' et ')
+  })
+  /** Not knowing is no reason to say « nothing »: the lists failed to load. */
+  const isHistoryKnown = computed(
+    () => !reimbursementsError.value && !settlementsError.value
+  )
+  const personHasHistory = computed(
+    () =>
+      !isHistoryKnown.value ||
+      personHistory.value.debts > 0 ||
+      personHistory.value.settlements > 0
+  )
+
   // Confirm delete person
   async function confirmDeletePerson() {
     if (!personToDelete.value) return
-    const idToDelete = personToDelete.value.id
-    personToDelete.value = null // Close modal immediately
-    await personsStore.removePerson(idToDelete)
+    const hadHistory = personHasHistory.value
+    isDeletingPerson.value = true
+    const { id, name } = personToDelete.value
+    const removed = await personsStore.removePerson(id)
+    isDeletingPerson.value = false
+    // On a failure the question stays, the store has said why.
+    if (!removed) return
+    personToDelete.value = null
+    say(`${name} ne fait plus partie de vos personnes`)
+    if (hadHistory)
+      await Promise.all([fetchReimbursements(), fetchSettlements()])
+  }
+
+  // ── Correcting or dropping one debt ──
+  const editedDebt = ref<ReimbursementDto | null>(null)
+  const debtToDelete = ref<ReimbursementDto | null>(null)
+  const isDeletingDebt = ref(false)
+
+  /** The most this debt may ask for: the expense, less the other shares. */
+  const editedDebtCeiling = computed(() => {
+    const debt = editedDebt.value
+    if (!debt?.transaction) return 0
+    const others = reimbursements.value
+      .filter(r => r.transactionId === debt.transactionId && r.id !== debt.id)
+      .reduce((sum, r) => sum + r.amount, 0)
+    return round2(Math.abs(debt.transaction.amount) - others)
+  })
+
+  async function handleDebtUpdated(updated: ReimbursementDto) {
+    editedDebt.value = null
+    say(
+      `Remboursement modifié : ${formatCurrency(updated.amount)} à recevoir de ${updated.personName}`
+    )
+    await fetchReimbursements()
+  }
+
+  function askDeleteDebt(debt: ReimbursementDto) {
+    editedDebt.value = null
+    debtToDelete.value = debt
+  }
+
+  async function confirmDeleteDebt() {
+    const debt = debtToDelete.value
+    if (!debt) return
+    isDeletingDebt.value = true
+    try {
+      await api.deleteReimbursement(debt.id)
+      reimbursements.value = reimbursements.value.filter(r => r.id !== debt.id)
+      debtToDelete.value = null
+      say('Remboursement supprimé')
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : 'Impossible de supprimer le remboursement'
+      )
+    } finally {
+      isDeletingDebt.value = false
+    }
+  }
+
+  function viewBlockingSettlement(id: string) {
+    debtToDelete.value = null
+    const settlement = settlements.value.find(s => s.id === id)
+    if (settlement) viewSettlementDetails(settlement)
+  }
+
+  // ── Sending a person what they owe ──
+  const canShare = canShareFiles()
+
+  async function sendDetail(person: PersonSummary) {
+    const outcome = await sendPersonPdf(person)
+    if (outcome === 'saved')
+      say(`Détail de ${person.personName} téléchargé en PDF`)
   }
 
   // Start editing person
@@ -416,6 +547,21 @@
     }
   }
 
+  /** Any of the dialogs, whichever button opened it. */
+  const isDialogOpen = computed(
+    () =>
+      showSettlementModal.value ||
+      showSingleSettlementModal.value ||
+      showSettlementDetailModal.value ||
+      settlementToDelete.value !== null ||
+      personToDelete.value !== null ||
+      editedDebt.value !== null ||
+      debtToDelete.value !== null
+  )
+  watch(isDialogOpen, open => {
+    if (open) dismissToast()
+  })
+
   onMounted(() => {
     personsStore.fetchPersons()
     fetchReimbursements()
@@ -427,7 +573,7 @@
   <PageShell width="wide">
     <PageHeader
       title="Remboursements"
-      subtitle="Gérez les personnes et suivez les remboursements en cours"
+      subtitle="Qui vous doit quoi. Un virement reçu se règle ici, ou depuis sa ligne dans Transactions."
     >
       <!-- One link to Transactions per screen: here when there are debts,
            in the empty state otherwise. Quieter than « Enregistrer un
@@ -692,6 +838,14 @@
                       >
                         Régler
                       </BaseButton>
+                      <BaseIconButton
+                        size="sm"
+                        :label="`Modifier ${r.transaction?.description || 'ce remboursement'}`"
+                        :data-testid="`debt-edit-${r.id}`"
+                        @click="editedDebt = r"
+                      >
+                        <IconPencil />
+                      </BaseIconButton>
                     </span>
                   </div>
                 </div>
@@ -702,10 +856,20 @@
           <!-- Settlement button -->
           <div
             v-if="person.totalRemaining > 0"
-            class="mt-4 pt-3 border-t border-gray-100 dark:border-slate-700"
+            class="mt-4 flex flex-col-reverse gap-2 border-t border-gray-100 pt-3 sm:flex-row dark:border-slate-700"
           >
+            <!-- This person's debts alone, in a file to hand them. -->
             <BaseButton
-              block
+              variant="secondary"
+              :title="`Le détail de ce que doit ${person.personName}, en PDF`"
+              :data-testid="`person-send-${person.personId}`"
+              @click="sendDetail(person)"
+            >
+              <IconDocumentDownload class="h-4 w-4" />
+              {{ canShare ? 'Envoyer le détail' : 'Détail en PDF' }}
+            </BaseButton>
+            <BaseButton
+              class="sm:flex-1"
               @click="openSettlementModal(person.personId, person.personName)"
             >
               <IconCheckCircle class="h-4 w-4" />
@@ -1013,15 +1177,51 @@
       :open="personToDelete !== null"
       title="Supprimer cette personne ?"
       confirm-label="Supprimer"
+      :loading="isDeletingPerson"
+      :typed-confirmation="
+        personHasHistory ? (personToDelete?.name ?? undefined) : undefined
+      "
       @confirm="confirmDeletePerson"
       @cancel="cancelDelete"
     >
-      Êtes-vous sûr de vouloir supprimer
-      <span class="font-medium text-gray-900 dark:text-gray-100">{{
-        personToDelete?.name
-      }}</span>
-      ? Cette action est irréversible.
+      <span
+        v-if="personHistory.owed > 0"
+        class="mb-2 block font-medium text-gray-900 dark:text-gray-100"
+        data-testid="person-delete-owed"
+      >
+        {{ personToDelete?.name }} vous doit encore
+        {{ formatCurrency(personHistory.owed) }}.
+      </span>
+      <template v-if="!isHistoryKnown">
+        Tous ses remboursements et ses règlements seront supprimés aussi.
+      </template>
+      <template v-else-if="personHasHistory">
+        Supprimés aussi : {{ personHistoryLabel }}. Les dépenses concernées
+        compteront de nouveau en entier.
+      </template>
+      <template v-else>
+        Aucun remboursement n'est rattaché à {{ personToDelete?.name }}.
+      </template>
+      Cette action est irréversible.
     </ConfirmDialog>
+
+    <TransactionReimbursementModal
+      :is-open="editedDebt !== null"
+      :transaction="editedDebt?.transaction ?? null"
+      :remaining-amount="editedDebtCeiling"
+      :reimbursement="editedDebt"
+      @close="editedDebt = null"
+      @updated="handleDebtUpdated"
+      @delete="askDeleteDebt"
+    />
+
+    <DeleteReimbursementDialog
+      :reimbursement="debtToDelete"
+      :loading="isDeletingDebt"
+      @confirm="confirmDeleteDebt"
+      @cancel="debtToDelete = null"
+      @view-settlement="viewBlockingSettlement"
+    />
 
     <!-- Settlement Modal -->
     <SettlementModal
@@ -1049,18 +1249,11 @@
       @delete="handleDeleteFromDetailModal"
     />
 
-    <!-- Settlement delete confirmation modal -->
-    <ConfirmDialog
-      :open="settlementToDelete !== null"
-      title="Annuler ce règlement ?"
-      confirm-label="Oui, annuler"
-      cancel-label="Non, conserver"
+    <CancelSettlementDialog
+      :settlement="settlementToDelete"
       :loading="isDeletingSettlement"
       @confirm="confirmDeleteSettlement"
       @cancel="cancelDeleteSettlement"
-    >
-      Cette action va annuler le règlement et restaurer les montants en attente
-      sur les remboursements associés.
-    </ConfirmDialog>
+    />
   </PageShell>
 </template>

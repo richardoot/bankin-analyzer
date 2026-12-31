@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { mount, flushPromises, DOMWrapper } from '@vue/test-utils'
 import { createRouter, createWebHistory } from 'vue-router'
 import { setActivePinia, createPinia } from 'pinia'
 import ReimbursementsPage from './ReimbursementsPage.vue'
@@ -31,10 +31,13 @@ const mockToast = vi.hoisted(() => ({
 }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => mockToast }))
 
+const mockSendPersonPdf = vi.hoisted(() => vi.fn())
 // Mock the pdf export composable
 vi.mock('@/composables/usePdfExport', () => ({
+  canShareFiles: () => false,
   usePdfExport: () => ({
     exportReimbursementsToPdf: vi.fn(),
+    sendPersonPdf: mockSendPersonPdf,
   }),
 }))
 
@@ -158,7 +161,7 @@ describe('ReimbursementsPage', () => {
       const wrapper = await mountComponent()
 
       expect(wrapper.text()).toContain(
-        'Gérez les personnes et suivez les remboursements en cours'
+        'Un virement reçu se règle ici, ou depuis sa ligne dans Transactions.'
       )
     })
 
@@ -716,7 +719,7 @@ describe('ReimbursementsPage', () => {
         },
       }))
 
-      const mountWithDebts = async () => {
+      const mountWithDebts = async (teleport = true) => {
         vi.mocked(api.getPersons).mockResolvedValue(mockPersons)
         vi.mocked(api.getReimbursements).mockResolvedValue(named)
         vi.mocked(api.getSettlements).mockResolvedValue([])
@@ -725,7 +728,7 @@ describe('ReimbursementsPage', () => {
           global: {
             plugins: [router],
             stubs: {
-              Teleport: true,
+              Teleport: teleport,
               SettlementModal: true,
               SingleSettlementModal: true,
               SettlementHistorySection: true,
@@ -784,15 +787,91 @@ describe('ReimbursementsPage', () => {
           .trigger('click')
         single(wrapper).vm.$emit('confirm', {
           id: 'settlement-1',
-          amountUsed: 30,
+          personId: '1',
+          personName: 'Alice Dupont',
+          amountUsed: 25,
+          reimbursements: [{ reimbursementId: 'r1', amountSettled: 25 }],
         })
         await flushPromises()
 
         // Without this the page would keep showing a debt that is now settled.
         expect(api.getReimbursements).toHaveBeenCalled()
         expect(mockToast.success).toHaveBeenCalledWith(
-          expect.stringContaining('enregistré')
+          expect.stringMatching(/enregistré .*Reste dû\s: 20,00\s€\.$/),
+          expect.objectContaining({ label: 'Annuler' })
         )
+
+        // The toast takes it back, without a trip to the history.
+        vi.mocked(api.deleteSettlement).mockResolvedValue(undefined)
+        const action = mockToast.success.mock.calls.at(-1)?.[1] as {
+          run: () => void
+        }
+        action.run()
+        await flushPromises()
+        expect(api.deleteSettlement).toHaveBeenCalledWith('settlement-1')
+      })
+
+      it('corrects a debt, up to what the other shares leave of the expense', async () => {
+        const wrapper = await mountWithDebts()
+
+        await wrapper.get('[data-testid="debt-edit-r2"]').trigger('click')
+
+        const modal = wrapper.findComponent({
+          name: 'TransactionReimbursementModal',
+        })
+        expect(modal.props('isOpen')).toBe(true)
+        expect(modal.props('remainingAmount')).toBe(20)
+        expect(modal.props('reimbursement')).toMatchObject({ id: 'r2' })
+      })
+
+      it("sends a person's own debts, and says the file was saved", async () => {
+        const wrapper = await mountWithDebts()
+        mockSendPersonPdf.mockResolvedValue('saved')
+
+        await wrapper.get('[data-testid="person-send-1"]').trigger('click')
+        await flushPromises()
+
+        expect(mockSendPersonPdf).toHaveBeenCalledWith(
+          expect.objectContaining({ personId: '1', totalRemaining: 45 })
+        )
+        expect(mockToast.success).toHaveBeenCalledWith(
+          'Détail de Alice Dupont téléchargé en PDF',
+          undefined
+        )
+      })
+
+      it('says what goes with a person who owes money, and asks for the name', async () => {
+        // The real Teleport: its stub remounts the field on every render,
+        // which would lose what was typed.
+        const wrapper = await mountWithDebts(false)
+        vi.mocked(api.deletePerson).mockResolvedValue()
+        const inBody = (testId: string) =>
+          new DOMWrapper(
+            document.body.querySelector(`[data-testid="${testId}"]`)
+          )
+
+        await wrapper
+          .get('button[aria-label="Supprimer Alice Dupont"]')
+          .trigger('click')
+
+        expect(inBody('person-delete-owed').text()).toMatch(
+          /Alice Dupont vous doit encore\s+45,00\s€\./
+        )
+        expect(document.body.textContent).toContain(
+          'Supprimés aussi : 2 remboursements.'
+        )
+        const confirm = inBody('confirm-dialog-confirm')
+        expect(confirm.attributes('disabled')).toBeDefined()
+
+        await inBody('confirm-typed').setValue('Alice Dupont')
+        vi.mocked(api.getReimbursements).mockClear()
+        await confirm.trigger('click')
+        await flushPromises()
+
+        expect(api.deletePerson).toHaveBeenCalledWith('1')
+        // Their debts left with them: the summary must not keep them.
+        expect(api.getReimbursements).toHaveBeenCalled()
+        wrapper.unmount()
       })
     })
 
