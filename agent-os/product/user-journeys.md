@@ -99,7 +99,9 @@ But : savoir ce qu'un voyage ou des travaux ont coûté. Fréquence : quelques f
 Rares ou d'administration ; recensés, hors de cette passe.
 
 - S1 Tenir ses catégories : créer, renommer, attributs, icônes, supprimer (`/settings/categories`).
-- S2 Migrer d'anciennes catégories vers le catalogue (`/settings/categories/migration`).
+- S2 Migrer d'anciennes catégories vers le catalogue (`/settings/categories/migration`) : bandeau →
+  une catégorie → une destination par ligne (proposée, choix gardés) → aperçu, sans retour possible →
+  bilan, puis la suivante.
 - S3 Régler l'application : thème, réglages généraux (`/settings/general`).
 - S4 Son profil : se déconnecter, supprimer son compte (`/profile`).
 - S5 Autoriser une application tierce à lire ses données (`/oauth/consent`).
