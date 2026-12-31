@@ -71,6 +71,14 @@ const RULES: Rule[] = [
       `Ce compte est déjà relié à « ${m[1]} » (${m[2]}). Pour échanger deux comptes, remettez d'abord l'un des deux sur « — aucun — ».`,
   ],
   [
+    /^An account named "(.+)" already exists/,
+    m => `Un compte s'appelle déjà « ${m[1]} » : choisissez un autre nom.`,
+  ],
+  [
+    /^This bank account already has an account/,
+    () => 'Ce compte bancaire est déjà relié : rechargez la page.',
+  ],
+  [
     /^A card account:/,
     () =>
       'Compte de carte : ses achats figurent déjà sur le compte où elle est débitée. Lire les deux compterait chaque achat deux fois.',

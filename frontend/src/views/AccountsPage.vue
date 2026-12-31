@@ -575,17 +575,11 @@
           :description="
             accountsStore.sortedAccounts.length > 0
               ? 'Connectez votre banque pour recevoir vos transactions chaque nuit. La mise en place, à faire une seule fois, passe par une application Enable Banking à votre nom.'
-              : 'Commencez par importer un export CSV ci-dessous : il crée vos comptes, auxquels votre banque pourra ensuite être reliée.'
+              : 'Connectez votre banque pour créer vos comptes et recevoir vos transactions chaque nuit : la mise en place, à faire une seule fois, passe par une application Enable Banking à votre nom. Ou importez un export CSV ci-dessous.'
           "
         >
           <template #action>
-            <BaseButton
-              to="/settings/accounts"
-              :variant="
-                accountsStore.sortedAccounts.length > 0
-                  ? 'primary'
-                  : 'secondary'
-              "
+            <BaseButton to="/settings/accounts"
               >Connecter une banque</BaseButton
             >
           </template>

@@ -56,6 +56,12 @@ export covering a synced period duplicates it.**
 
 ## Journey 2 — sync first, then CSV
 
+> **Closed (2026-12-31).** `POST /bank-sync/links/:id/account` opens an account
+> from a bank account — name and kind asked, reading switched on, card accounts
+> refused. An export label nobody knows is now a question on the import preview
+> (`POST /accounts/import-labels`, then `accountChoices`), and a preview no
+> longer writes anything. What follows is why it was needed.
+
 A new user, or an account added later.
 
 **What breaks first.** The ledger has nothing to infer from, so
@@ -192,7 +198,7 @@ before this date", and the default should be stated rather than silent.
 
 ## What the product should recommend
 
-Journey 1 is strictly easier than journey 2: the mapping is inferable only when
-there is history to infer from. Onboarding should say so — import an export
-first, then connect the bank — rather than pretend the two orders are
-equivalent.
+Either way in. Journey 1 still lets the mapping be inferred from history, but
+journey 2 no longer needs one: the account is created from the bank. The empty
+screens offer both, and say what differs — a file is read at once, a bank needs
+an Enable Banking application and then delivers every night.

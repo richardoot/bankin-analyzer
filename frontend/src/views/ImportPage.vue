@@ -1,9 +1,12 @@
 <script setup lang="ts">
   import PageShell from '@/components/ui/PageShell.vue'
-  import { ref, computed } from 'vue'
+  import { ref, computed, nextTick } from 'vue'
   import { useRouter } from 'vue-router'
   import {
     api,
+    type AccountDto,
+    type ImportAccountChoiceDto,
+    type ImportLabelDto,
     type ImportTransactionDto,
     type ImportPreviewResultDto,
   } from '@/lib/api'
@@ -16,6 +19,7 @@
   import StepIndicator from '@/components/ui/StepIndicator.vue'
   import { formatCurrency, formatDate } from '@/lib/formatters'
   import BaseButton from '@/components/ui/BaseButton.vue'
+  import BaseField from '@/components/ui/BaseField.vue'
   import BaseIconButton from '@/components/ui/BaseIconButton.vue'
   import IconClose from '@/components/icons/IconClose.vue'
   import BaseCard from '@/components/ui/BaseCard.vue'
@@ -74,6 +78,54 @@
    * pile of duplicates to go through.
    */
   const nothingNew = ref(false)
+
+  // ── Which account each label of the file is ───────────────────────────────
+  // An export names an account its own way, and the bank another: left to
+  // decide alone, the import opens a second account beside the first and every
+  // transaction counts twice. So an unknown label is asked about, once.
+  /** Stands beside the real ids in the list; none can be equal to it. */
+  const NEW_ACCOUNT = 'new'
+  const fileLabels = ref<ImportLabelDto[] | null>(null)
+  const accounts = ref<AccountDto[]>([])
+  const labelAnswers = ref<Record<string, string>>({})
+  const answersRequired = ref(false)
+  const labelsSection = ref<HTMLElement | null>(null)
+
+  /** With no account yet, there is nothing it could be but a new one. */
+  const labelsToAsk = computed(() =>
+    accounts.value.length === 0
+      ? []
+      : (fileLabels.value ?? [])
+          .filter(known => known.accountId === null)
+          .map(known => known.label)
+  )
+  const accountChoices = computed<ImportAccountChoiceDto[]>(() =>
+    labelsToAsk.value.flatMap(label => {
+      const accountId = labelAnswers.value[label]
+      return accountId && accountId !== NEW_ACCOUNT
+        ? [{ label, accountId }]
+        : []
+    })
+  )
+
+  function resetLabels(): void {
+    fileLabels.value = null
+    labelAnswers.value = {}
+    answersRequired.value = false
+  }
+
+  async function loadLabels(): Promise<void> {
+    const rows = parsedTransactions.value
+    const labels = [...new Set(rows.map(t => t.account))]
+    const [known, existing] = await Promise.all([
+      api.getImportLabels(labels),
+      api.getAccounts(),
+    ])
+    // Another file was chosen meanwhile: this answer is not about it.
+    if (parsedTransactions.value !== rows) return
+    accounts.value = existing
+    fileLabels.value = known
+  }
 
   /** Where the flow stands: dépôt → aperçu → doublons (→ récapitulatif). */
   const IMPORT_STEPS = ['Dépôt', 'Aperçu', 'Doublons', 'Récapitulatif']
@@ -137,8 +189,12 @@
     try {
       const text = await selectedFile.text()
       const transactions = parseCSV(text)
+      resetLabels()
       parsedTransactions.value = transactions
       showPreview.value = true
+      // Asked again on « Importer » if it fails here: nothing is imported
+      // before the answer is known.
+      loadLabels().catch(() => undefined)
     } catch (err) {
       fileProblem.value =
         err instanceof UnreadableFileError
@@ -310,8 +366,23 @@
     resetProgress()
 
     try {
+      if (fileLabels.value === null) await loadLabels()
+      if (labelsToAsk.value.some(label => !labelAnswers.value[label])) {
+        answersRequired.value = true
+        // A disabled field takes no focus: the analysis is over first.
+        isPreviewLoading.value = false
+        await nextTick()
+        labelsSection.value
+          ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+          ?.focus()
+        return
+      }
+
       // Step 1: Chunked preview to detect duplicates
-      const preview = await chunkedPreviewImport(parsedTransactions.value)
+      const preview = await chunkedPreviewImport(
+        parsedTransactions.value,
+        accountChoices.value
+      )
 
       // If duplicates detected, show modal
       if (
@@ -363,7 +434,8 @@
         importHistory.id,
         new Set(
           previewResult.value?.externalDuplicates.map(d => d.uploaded.index)
-        )
+        ),
+        accountChoices.value
       )
 
       // Calculate date range from transactions
@@ -419,6 +491,7 @@
   function cancelImport() {
     file.value = null
     parsedTransactions.value = []
+    resetLabels()
     showPreview.value = false
     nothingNew.value = false
     previewResult.value = null
@@ -453,11 +526,19 @@
       ? formatDate(first)
       : `du ${formatDate(first)} au ${formatDate(last)}`
   })
-  const previewAccounts = computed(() =>
-    [...new Set(parsedTransactions.value.map(t => t.account || 'Sans nom'))]
+  /** Each account of the file, and its name here when it has another. */
+  const previewAccounts = computed(() => {
+    const nameHere = new Map(
+      fileLabels.value?.map(known => [known.label, known.accountName])
+    )
+    return [...new Set(parsedTransactions.value.map(t => t.account))]
+      .map(label => {
+        const here = nameHere.get(label)
+        const shown = label || 'Sans nom'
+        return here && here !== label ? `${shown} (ici « ${here} »)` : shown
+      })
       .sort((a, b) => a.localeCompare(b, 'fr'))
-      .join(', ')
-  )
+  })
 </script>
 
 <template>
@@ -750,14 +831,68 @@
           {{ previewRange }}
         </dd>
         <dt class="text-gray-500 dark:text-gray-400">
-          {{ previewAccounts.includes(', ') ? 'Comptes' : 'Compte' }}
+          {{ previewAccounts.length > 1 ? 'Comptes' : 'Compte' }}
         </dt>
         <dd
           class="min-w-0 font-medium break-words text-gray-900 dark:text-gray-100"
         >
-          {{ previewAccounts }}
+          {{ previewAccounts.join(', ') }}
         </dd>
       </dl>
+
+      <!-- An unknown label is a question, never a second account opened
+           without a word. -->
+      <section
+        v-if="labelsToAsk.length > 0"
+        ref="labelsSection"
+        class="mb-6 space-y-4 rounded-lg border border-gray-200 p-4 dark:border-slate-700"
+        aria-labelledby="import-labels-title"
+        data-testid="import-labels"
+      >
+        <div>
+          <h3
+            id="import-labels-title"
+            class="text-sm font-semibold text-gray-900 dark:text-gray-100"
+          >
+            {{
+              labelsToAsk.length > 1
+                ? 'Ces comptes du fichier sont inconnus ici'
+                : 'Ce compte du fichier est inconnu ici'
+            }}
+          </h3>
+          <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
+            Si vous l'avez déjà sous un autre nom, par exemple depuis votre
+            banque, choisissez-le : ses transactions ne seront pas comptées deux
+            fois. La réponse est retenue pour les prochains imports.
+          </p>
+        </div>
+        <BaseField
+          v-for="label in labelsToAsk"
+          :key="label"
+          as="select"
+          size="sm"
+          :label="`« ${label || 'Sans nom'} » correspond à`"
+          :model-value="labelAnswers[label] ?? ''"
+          :error="
+            answersRequired && !labelAnswers[label]
+              ? 'Choisissez un compte avant d\'importer.'
+              : undefined
+          "
+          :disabled="isUploading || isPreviewLoading"
+          data-testid="import-label-select"
+          @update:model-value="labelAnswers[label] = String($event)"
+        >
+          <option value="">— choisir —</option>
+          <option :value="NEW_ACCOUNT">Nouveau compte</option>
+          <option
+            v-for="account in accounts"
+            :key="account.id"
+            :value="account.id"
+          >
+            {{ account.name }}
+          </option>
+        </BaseField>
+      </section>
 
       <!-- Transaction preview list -->
       <div

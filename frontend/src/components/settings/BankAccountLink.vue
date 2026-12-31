@@ -13,30 +13,53 @@
    * by the account it settles onto — so showing it inline the same way as a
    * real account overstates what needs attention.
    */
-  import type { AccountDto, DiscoveredAccountDto } from '@/lib/api'
+  import { computed, ref } from 'vue'
+  import type { AccountDto, AccountType, DiscoveredAccountDto } from '@/lib/api'
   import AccountCard from '@/components/settings/AccountCard.vue'
+  import CreateBankAccountForm from '@/components/settings/CreateBankAccountForm.vue'
   import BaseField from '@/components/ui/BaseField.vue'
   import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
   import { accountTypeLabel, bankSyncMessage } from '@/lib/bankSyncMessages'
 
-  defineProps<{
-    discovered: DiscoveredAccountDto
-    /** The account this bank account is, once someone has said so. */
-    account: AccountDto | null
-    bankName: string
-    expanded: boolean
-    saving: boolean
-    accountOptions: AccountDto[]
-    /** Passed straight through to the account card — see there for why. */
-    needsReviewCount?: number | undefined
-  }>()
+  const props = withDefaults(
+    defineProps<{
+      discovered: DiscoveredAccountDto
+      /** The account this bank account is, once someone has said so. */
+      account: AccountDto | null
+      bankName: string
+      expanded: boolean
+      saving: boolean
+      accountOptions: AccountDto[]
+      /** Passed straight through to the account card — see there for why. */
+      needsReviewCount?: number | undefined
+      /** Every name in use, which a new account cannot take. */
+      takenNames?: string[]
+    }>(),
+    { needsReviewCount: undefined, takenNames: () => [] }
+  )
 
   const emit = defineEmits<{
     toggle: []
     'ask-delete': []
     assign: [accountId: string]
+    create: [input: { name: string; type: AccountType }]
     'toggle-ingestion': []
   }>()
+
+  /** Stands beside the real ids in the list; none can be equal to it. */
+  const NEW_ACCOUNT = 'new'
+  const creating = ref(false)
+
+  const showsForm = computed(
+    () =>
+      !isCard(props.discovered) &&
+      (creating.value || props.accountOptions.length === 0)
+  )
+
+  function answer(value: string): void {
+    creating.value = value === NEW_ACCOUNT
+    if (value !== '' && value !== NEW_ACCOUNT) emit('assign', value)
+  }
 
   /** Read from a card account and every purchase is counted twice. */
   function isCard(discovered: DiscoveredAccountDto): boolean {
@@ -129,11 +152,13 @@
   >
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="min-w-0">
-        <p class="truncate font-medium text-gray-900 dark:text-gray-100">
+        <p
+          class="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-gray-900 dark:text-gray-100"
+        >
           {{ discovered.accountName }}
           <span
             v-if="discovered.cashAccountType"
-            class="ml-2 rounded bg-gray-200 px-1.5 py-0.5 text-xs font-normal text-gray-700 dark:bg-slate-700 dark:text-gray-300"
+            class="rounded bg-gray-200 px-1.5 py-0.5 text-xs font-normal text-gray-700 dark:bg-slate-700 dark:text-gray-300"
           >
             {{ accountTypeLabel(discovered.cashAccountType) }}
           </span>
@@ -147,8 +172,9 @@
       </div>
 
       <!-- Locked until the question below has its answer: its
-           transactions would have nowhere to go. -->
-      <span class="flex shrink-0 items-center gap-2">
+           transactions would have nowhere to go. Gone while an account is
+           being created, which switches the reading on itself. -->
+      <span v-if="!showsForm" class="flex shrink-0 items-center gap-2">
         <span class="text-sm text-gray-700 dark:text-gray-300">
           {{ discovered.isIngested ? 'Lu' : 'Pas lu' }}
         </span>
@@ -167,46 +193,62 @@
     </div>
 
     <!-- A card account is never read: nothing to ask about it. -->
-    <div v-if="!isCard(discovered) && accountOptions.length > 0" class="mt-3">
-      <BaseField
-        as="select"
-        size="sm"
-        label="Quel compte est-ce, ici ?"
-        data-testid="account-select"
-        :model-value="discovered.accountId ?? ''"
-        :disabled="saving"
-        @update:model-value="emit('assign', String($event))"
-      >
-        <option value="">— choisir —</option>
-        <option
-          v-for="option in accountOptions"
-          :key="option.id"
-          :value="option.id"
+    <div v-if="!isCard(discovered)" class="mt-3 space-y-3">
+      <!-- With no account free to be matched, there is one answer left: a
+           new one. -->
+      <div v-if="accountOptions.length > 0">
+        <BaseField
+          as="select"
+          size="sm"
+          label="Quel compte est-ce, ici ?"
+          data-testid="account-select"
+          :model-value="creating ? NEW_ACCOUNT : ''"
+          :disabled="saving"
+          @update:model-value="answer(String($event))"
         >
-          {{ option.name }}
-        </option>
-      </BaseField>
+          <option value="">— choisir —</option>
+          <option :value="NEW_ACCOUNT">Nouveau compte</option>
+          <option
+            v-for="option in accountOptions"
+            :key="option.id"
+            :value="option.id"
+          >
+            {{ option.name }}
+          </option>
+        </BaseField>
 
-      <!-- Stated against the evidence a person can judge, never as "these
-         look alike". -->
-      <p
-        v-if="discovered.suggestion"
-        class="mt-2 text-sm text-gray-600 dark:text-gray-400"
-        data-testid="account-suggestion"
-      >
-        {{ discovered.suggestion.matches }} transactions correspondent à
-        <strong>{{ discovered.suggestion.accountLabel }}</strong>
-        <button
-          type="button"
-          class="ml-2 font-medium text-primary-700 hover:underline dark:text-primary-400"
-          @click="emit('assign', discovered.suggestion.accountId)"
+        <!-- Stated against the evidence a person can judge, never as "these
+           look alike". -->
+        <p
+          v-if="discovered.suggestion"
+          class="mt-2 text-sm text-gray-600 dark:text-gray-400"
+          data-testid="account-suggestion"
         >
-          associer
-        </button>
-      </p>
-      <p v-else class="mt-2 text-xs text-gray-500 dark:text-gray-400">
-        Une fois le compte choisi, vous pourrez activer sa lecture.
-      </p>
+          {{ discovered.suggestion.matches }} transactions correspondent à
+          <strong>{{ discovered.suggestion.accountLabel }}</strong>
+          <button
+            type="button"
+            class="ml-2 font-medium text-primary-700 hover:underline dark:text-primary-400"
+            @click="emit('assign', discovered.suggestion.accountId)"
+          >
+            associer
+          </button>
+        </p>
+        <p
+          v-else-if="!creating"
+          class="mt-2 text-xs text-gray-500 dark:text-gray-400"
+        >
+          Une fois le compte choisi, vous pourrez activer sa lecture.
+        </p>
+      </div>
+
+      <CreateBankAccountForm
+        v-if="showsForm"
+        :discovered="discovered"
+        :taken-names="takenNames"
+        :saving="saving"
+        @create="input => emit('create', input)"
+      />
     </div>
 
     <p
