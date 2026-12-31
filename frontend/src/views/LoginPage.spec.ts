@@ -84,6 +84,18 @@ describe('LoginPage', () => {
     )
   })
 
+  it('says why it stands between an application and the consent page', async () => {
+    const asked = await mountAt(
+      '/login?redirect=/oauth/consent?authorization_id=abc'
+    )
+    expect(asked.field('subtitle').text()).toContain('Une application demande')
+
+    const plain = await mountAt('/login')
+    expect(plain.field('subtitle').text()).toBe(
+      'Accédez à votre tableau de bord'
+    )
+  })
+
   it('returns to the page asked for, through sign-in and sign-up alike', async () => {
     authState.signIn.mockResolvedValue(undefined)
     const signIn = await mountAt('/login?redirect=/budget')

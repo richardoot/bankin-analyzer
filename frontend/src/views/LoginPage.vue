@@ -38,6 +38,16 @@
   const error = computed(() => localError.value || authStore.error)
   const linkError = computed(() => LINK_ERRORS[String(route.query.link)])
   const loading = computed(() => authStore.loading)
+  // Sent here in the middle of another application's request: say so, or the
+  // form reads as a detour.
+  const subtitle = computed(() => {
+    if (requestedPath(route.query)?.startsWith('/oauth/consent')) {
+      return 'Une application demande l’accès à votre compte. Identifiez-vous d’abord : vous déciderez ensuite.'
+    }
+    return isSignUp.value
+      ? 'Rejoignez Finance Analyzer gratuitement'
+      : 'Accédez à votre tableau de bord'
+  })
   const passwordType = computed(() =>
     showPassword.value ? 'text' : 'password'
   )
@@ -123,12 +133,11 @@
           <h1 class="text-2xl font-bold text-gray-900 dark:text-gray-100">
             {{ isSignUp ? 'Créer un compte' : 'Se connecter' }}
           </h1>
-          <p class="mt-2 text-gray-600 dark:text-gray-400">
-            {{
-              isSignUp
-                ? 'Rejoignez Finance Analyzer gratuitement'
-                : 'Accédez à votre tableau de bord'
-            }}
+          <p
+            class="mt-2 text-gray-600 dark:text-gray-400"
+            data-testid="login-subtitle"
+          >
+            {{ subtitle }}
           </p>
         </div>
 
