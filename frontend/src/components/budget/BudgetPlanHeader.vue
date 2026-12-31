@@ -33,15 +33,22 @@
       isLoading?: boolean | undefined
       planCount?: number | undefined
       isEditing?: boolean | undefined
+      /** A plan covers today and it is not the one shown. */
+      showCurrentLink?: boolean | undefined
     }>(),
     {
       isLoading: false,
       planCount: 0,
       isEditing: false,
+      showCurrentLink: false,
     }
   )
 
-  const emit = defineEmits<{ 'open-history': []; create: [] }>()
+  const emit = defineEmits<{
+    'open-history': []
+    create: []
+    'open-current': []
+  }>()
 
   const isPhone = useMediaQuery('(max-width: 639.98px)')
   const moreOpen = ref(false)
@@ -53,7 +60,19 @@
     else emit('create')
   }
 
-  const formatDateLabel = (iso: string): string => formatDate(iso, 'long')
+  /**
+   * « 1 juillet 2026 → 31 décembre 2026 »; on a phone « 1 juil. → 31 déc.
+   * 2026 », one line: the month's figures start higher.
+   */
+  const rangeLabel = computed(() => {
+    const plan = props.plan
+    if (!plan) return ''
+    if (!isPhone.value)
+      return `${formatDate(plan.startDate, 'long')} → ${formatDate(plan.endDate, 'long')}`
+    const sameYear = plan.startDate.slice(0, 4) === plan.endDate.slice(0, 4)
+    const start = formatDate(plan.startDate, 'medium')
+    return `${sameYear ? start.replace(/ \d{4}$/, '') : start} → ${formatDate(plan.endDate, 'medium')}`
+  })
 
   const currentPlanStatus = computed(() => planStatus(props.plan))
 
@@ -105,15 +124,23 @@
         >
           {{ statusBadge.label }}
         </span>
-        <span class="text-gray-300 dark:text-gray-600">·</span>
-        <span>
-          {{ formatDateLabel(plan.startDate) }} →
-          {{ formatDateLabel(plan.endDate) }}
-        </span>
+        <span class="hidden text-gray-300 sm:inline dark:text-gray-600">·</span>
+        <span data-testid="plan-range">{{ rangeLabel }}</span>
         <span class="text-gray-500 dark:text-gray-400">
           ({{ plan.monthCount }} mois)
         </span>
       </p>
+      <!-- Another plan than today's is shown: the way back to it. -->
+      <button
+        v-if="plan && showCurrentLink"
+        type="button"
+        data-testid="header-current-plan"
+        :disabled="isEditing"
+        class="relative mt-1.5 text-sm font-medium text-primary-700 underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:opacity-50 pointer-coarse:before:absolute pointer-coarse:before:-inset-x-1 pointer-coarse:before:-inset-y-3 pointer-coarse:before:content-[''] dark:text-primary-400"
+        @click="emit('open-current')"
+      >
+        ← Revenir au budget en cours
+      </button>
     </div>
 
     <!-- Without a plan the page's empty state carries « Créer un budget »
