@@ -1335,6 +1335,56 @@ describe('NewBudgetPlanModal', () => {
     expect(api.getBudgetPlan).toHaveBeenCalledExactlyOnceWith('plan-latest')
   })
 
+  describe('the savings of a copied budget', () => {
+    const savingsField = () =>
+      document.body.querySelector<HTMLInputElement>(
+        '[data-testid="savings-target-input"]'
+      )
+    const pick = async (source: string) => {
+      document.body
+        .querySelector<HTMLButtonElement>(
+          `[data-testid="init-source-${source}"]`
+        )
+        ?.click()
+      await flushPromises()
+    }
+    async function openCopy() {
+      vi.mocked(api.getBudgetPlans).mockResolvedValue([
+        {
+          id: 'plan-1',
+          name: 'Dernier',
+          startDate: '2026-02-01',
+          endDate: '2026-02-28',
+          monthCount: 1,
+          totalAmount: 0,
+          entryCount: 0,
+          createdAt: '2026-01-01T00:00:00Z',
+        },
+      ])
+      vi.mocked(api.getBudgetPlan).mockResolvedValue({
+        ...samplePlan,
+        savingsTarget: 450,
+      })
+      mountModal()
+      await flushPromises()
+      await clickNext()
+      await pick('copy')
+    }
+
+    it('comes with its envelopes', async () => {
+      await openCopy()
+      await clickNext()
+      expect(savingsField()?.value).toMatch(/^450/)
+    })
+
+    it('leaves with them when another base is chosen', async () => {
+      await openCopy()
+      await pick('empty')
+      await clickNext()
+      expect(savingsField()?.value).toBe('')
+    })
+  })
+
   it('links each envelope row to its rows over the reference months, in a new tab', async () => {
     // Today: 2026-05-13, plan from June: the reference is Nov 2025 → Apr 2026.
     vi.useFakeTimers()
