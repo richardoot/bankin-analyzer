@@ -106,7 +106,8 @@ Rares ou d'administration ; repris après les huit principaux.
   une catégorie → une destination par ligne (proposée, choix gardés) → aperçu, sans retour possible →
   bilan, puis la suivante.
 - S3 Régler l'application : thème, réglages généraux (`/settings/general`).
-- S4 Son profil : se déconnecter, supprimer son compte (`/profile`).
+- S4 Son profil : menu du compte → se déconnecter (retour à `/`), ou `/profile` → « Supprimer mon
+  compte… » → taper SUPPRIMER → la page dit ce qui est effacé, ou pourquoi rien ne l'est.
 - S5 Autoriser une application tierce à lire ses données (`/oauth/consent`).
 - S6 Lire les pages légales (`/privacy`, `/terms`).
 

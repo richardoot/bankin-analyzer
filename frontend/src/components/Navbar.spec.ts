@@ -166,7 +166,7 @@ describe('Navbar mobile menu', () => {
       'Mon profil',
       'Réglages',
     ])
-    expect(sheet.text()).toContain('Déconnexion')
+    expect(sheet.text()).toContain('Se déconnecter')
     expect(sheet.classes()).toContain('bottom-[var(--tab-bar-space)]')
     wrapper.unmount()
   })

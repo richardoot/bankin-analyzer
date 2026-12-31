@@ -15,6 +15,19 @@ export class AuthError extends Error {
 }
 
 /**
+ * The server answered that it could not delete the user. It removes the
+ * sign-in first and the data second, so this alone does not say what is
+ * left: the auth store asks. `reference` is the id its log line is filed
+ * under.
+ */
+export class AccountDeletionError extends Error {
+  constructor(readonly reference: string | null) {
+    super('Impossible de supprimer le compte')
+    this.name = 'AccountDeletionError'
+  }
+}
+
+/**
  * The browser could not reach the server at all — offline, DNS, CORS, a
  * server that is down. `fetch` reports it as a bare `TypeError: Failed to
  * fetch`, which is neither French nor something the user can act on.
@@ -2260,7 +2273,14 @@ export const api = {
     })
 
     if (!response.ok) {
-      throw new Error('Impossible de supprimer le compte')
+      let reference: string | null = null
+      try {
+        const body = (await response.json()) as { requestId?: unknown }
+        if (typeof body.requestId === 'string') reference = body.requestId
+      } catch {
+        // No body, or not JSON: no reference to give.
+      }
+      throw new AccountDeletionError(reference)
     }
   },
 
