@@ -44,7 +44,7 @@ export const FIGURE_UNIT =
 
 /** The badge's shape; its tint is the state's. */
 export const BADGE =
-  'inline-flex max-w-full items-center rounded-md px-2 py-0.5 font-semibold tabular-nums sm:rounded-full sm:whitespace-nowrap'
+  'inline-flex max-w-full items-center rounded-md px-2 py-0.5 font-semibold tabular-nums lg:rounded-full lg:whitespace-nowrap'
 
 /** The line that holds a badge, and its note after it. */
 export const BADGE_LINE = 'text-xs'

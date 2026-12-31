@@ -101,8 +101,11 @@
 </script>
 
 <template>
-  <!-- One row at every width: on a phone the actions are two icons. -->
-  <div class="mb-6 flex items-start justify-between gap-3 sm:gap-4">
+  <!-- One row on a phone, where the actions are two icons, and on a desk;
+       between the two the actions go under the title they would crush. -->
+  <div
+    class="mb-6 flex items-start justify-between gap-3 sm:max-lg:flex-col sm:gap-4"
+  >
     <div class="min-w-0">
       <h1
         class="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-gray-100"
