@@ -33,6 +33,18 @@ export const RHYTHM_LABELS: Record<CategoryRhythm, string> = {
   VARIABLE: 'Variable',
 }
 
+/** What each word means, wherever it is shown or chosen. */
+export const NATURE_DEFINITIONS: Record<CategoryNature, string> = {
+  ESSENTIAL: 'Dépense contrainte',
+  PLEASURE: 'Dépense choisie',
+}
+
+/** « Une absence » is a trip: a dated tag sets the variable spending aside. */
+export const RHYTHM_DEFINITIONS: Record<CategoryRhythm, string> = {
+  COMMITTED: 'Continue tout seul, même en votre absence',
+  VARIABLE: "Dépend de ce que vous faites, s'arrête en votre absence",
+}
+
 export const KIND_LABELS: Record<CategoryKind, string> = {
   EXPENSE: 'Dépenses',
   INCOME: 'Revenus',

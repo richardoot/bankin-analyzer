@@ -15,6 +15,7 @@ vi.mock('@/lib/api', () => ({
     getCategoryDeletionSummary: vi.fn(),
     deleteCategory: vi.fn(),
     getLegacyCategories: vi.fn(),
+    getTransactions: vi.fn(),
   },
 }))
 
@@ -91,6 +92,13 @@ const groceriesSub: SubcategoryDto = {
   createdAt: '2026-01-01T00:00:00Z',
 }
 
+const otherSub: SubcategoryDto = {
+  ...groceriesSub,
+  id: 'sub-other',
+  name: 'Autre',
+  catalogKey: 'food.other',
+}
+
 const customSub: SubcategoryDto = {
   id: 'sub-custom',
   categoryId: 'cat-food',
@@ -128,6 +136,21 @@ async function mountPage(options?: {
   return wrapper
 }
 
+/** The transactions filed under a subcategory, as the dialog counts them. */
+function transactionsTotal(total: number) {
+  return {
+    data: [],
+    meta: {
+      total,
+      page: 1,
+      limit: 1,
+      totalPages: total,
+      hasNextPage: total > 1,
+      hasPreviousPage: false,
+    },
+  }
+}
+
 /** Opens the detail panel of the nth category row. */
 async function expandRow(
   wrapper: Awaited<ReturnType<typeof mountPage>>,
@@ -142,6 +165,7 @@ async function expandRow(
 beforeEach(() => {
   setActivePinia(createPinia())
   vi.clearAllMocks()
+  vi.mocked(api.getTransactions).mockResolvedValue(transactionsTotal(0))
 })
 
 describe('CategoriesSettingsPage', () => {
@@ -386,15 +410,186 @@ describe('CategoriesSettingsPage', () => {
     expect(button.attributes('disabled')).toBeUndefined()
   })
 
-  it('disables icon generation when everything already has one', async () => {
+  it('drops icon generation when everything already has one', async () => {
     const wrapper = await mountPage({
       categories: [foodCategory],
       subcategories: [groceriesSub],
     })
 
+    expect(wrapper.find('[data-testid="generate-icons"]').exists()).toBe(false)
+  })
+
+  it('says the subcategories failed to load and offers a retry', async () => {
+    vi.mocked(api.getSubcategories).mockReset()
+    vi.mocked(api.getCategories).mockResolvedValue([{ ...foodCategory }])
+    vi.mocked(api.getSubcategories).mockRejectedValueOnce(new Error('boom'))
+    const wrapper = mount(CategoriesSettingsPage, {
+      global: {
+        stubs: { Teleport: true, RouterLink: { template: '<a><slot /></a>' } },
+      },
+    })
+    await flushPromises()
     expect(
-      wrapper.find('[data-testid="generate-icons"]').attributes('disabled')
-    ).toBeDefined()
+      wrapper.find('[data-testid="subcategories-load-error"]').exists()
+    ).toBe(true)
+
+    vi.mocked(api.getSubcategories).mockResolvedValue([groceriesSub])
+    await wrapper.find('[data-testid="subcategories-retry"]').trigger('click')
+    await flushPromises()
+
+    expect(
+      wrapper.find('[data-testid="subcategories-load-error"]').exists()
+    ).toBe(false)
+    expect(wrapper.text()).toContain('Supermarché')
+  })
+
+  it('offers the state filter only while something is left to migrate', async () => {
+    const catalogOnly = await mountPage()
+    expect(catalogOnly.text()).not.toContain('Toutes')
+
+    const withLegacy = await mountPage({
+      categories: [foodCategory, legacyCategory],
+    })
+    expect(withLegacy.text()).toContain('Toutes')
+  })
+
+  it('names the subcategory a search found on the closed row', async () => {
+    const wrapper = await mountPage()
+    await wrapper.find('input[type="text"]').setValue('supermarche')
+
+    expect(wrapper.get('[data-testid="matched-subcategories"]').text()).toBe(
+      'Contient « Supermarché »'
+    )
+
+    // Its own name explains itself.
+    await wrapper.find('input[type="text"]').setValue('alimentation')
+    expect(wrapper.find('[data-testid="matched-subcategories"]').exists()).toBe(
+      false
+    )
+  })
+
+  it("sets the user's own subcategories apart, and counts them on the row", async () => {
+    const wrapper = await mountPage({
+      subcategories: [groceriesSub, customSub],
+    })
+    const row = nth(wrapper.findAll('[data-testid="category-row"]'), 0)
+
+    expect(row.get('[data-testid="own-count"]').text()).toBe('1 à vous')
+    const own = row.get('[data-testid="own-subcategories"]').text()
+    expect(own).toContain('Traiteur')
+    expect(own).not.toContain('Supermarché')
+    expect(row.get('[data-testid="catalog-note"]').text()).toContain(
+      'Supermarché'
+    )
+  })
+
+  it('refuses a name already there, whatever its case, and keeps the input', async () => {
+    const wrapper = await mountPage({
+      subcategories: [groceriesSub, customSub],
+    })
+    await expandRow(wrapper, 0)
+    const input = wrapper.get('[data-testid="new-subcategory-name"]')
+    await input.setValue(' traiteur ')
+    await nth(wrapper.findAll('form'), 0).trigger('submit')
+    await flushPromises()
+
+    expect(api.createSubcategory).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain(
+      '« Traiteur » existe déjà dans Alimentation.'
+    )
+    expect((input.element as HTMLInputElement).value).toBe(' traiteur ')
+
+    // An accent makes another word.
+    vi.mocked(api.createSubcategory).mockResolvedValue({
+      ...customSub,
+      id: 'sub-3',
+      name: 'Supermarche',
+    })
+    await input.setValue('Supermarche')
+    await nth(wrapper.findAll('form'), 0).trigger('submit')
+    await flushPromises()
+    expect(api.createSubcategory).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the name when the creation fails, and says so by the field', async () => {
+    const wrapper = await mountPage()
+    vi.mocked(api.createSubcategory).mockRejectedValue(new Error('boom'))
+    const input = wrapper.get('[data-testid="new-subcategory-name"]')
+    await input.setValue('Traiteur')
+    await nth(wrapper.findAll('form'), 0).trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain("n'a pas pu être ajoutée")
+    expect((input.element as HTMLInputElement).value).toBe('Traiteur')
+  })
+
+  it("goes back to the parent's attributes after an addition", async () => {
+    const wrapper = await mountPage()
+    vi.mocked(api.createSubcategory).mockResolvedValue(customSub)
+    const rhythm = nth(wrapper.findAll('select'), 1)
+    await rhythm.setValue('COMMITTED')
+    expect(wrapper.text()).toContain('même en votre absence')
+    await wrapper
+      .get('[data-testid="new-subcategory-name"]')
+      .setValue('Traiteur')
+    await nth(wrapper.findAll('form'), 0).trigger('submit')
+    await flushPromises()
+
+    expect((rhythm.element as HTMLSelectElement).value).toBe('VARIABLE')
+  })
+
+  it('says how many transactions a deletion moves, and where', async () => {
+    const wrapper = await mountPage({
+      subcategories: [groceriesSub, otherSub, customSub],
+    })
+    vi.mocked(api.getTransactions).mockResolvedValue(transactionsTotal(13))
+    await wrapper
+      .get('[data-testid="delete-subcategory-sub-custom"]')
+      .trigger('click')
+    await flushPromises()
+
+    expect(api.getTransactions).toHaveBeenCalledWith({
+      categoryId: 'cat-food',
+      subcategoryId: 'sub-custom',
+      limit: 1,
+    })
+    const dialog = wrapper.get('[role="dialog"]').text()
+    expect(dialog).toContain('13 transactions')
+    expect(dialog).toContain('dans « Autre »')
+  })
+
+  it('states the rule without a figure when the count fails', async () => {
+    const wrapper = await mountPage({
+      categories: [legacyCategory],
+      subcategories: [{ ...customSub, categoryId: 'cat-abos' }],
+    })
+    vi.mocked(api.getTransactions).mockRejectedValue(new Error('boom'))
+    await wrapper
+      .get('[data-testid="delete-subcategory-sub-custom"]')
+      .trigger('click')
+    await flushPromises()
+
+    const dialog = wrapper.get('[role="dialog"]').text()
+    expect(dialog).toContain('seront reclassées')
+    // A legacy category has no « Autre » to receive them.
+    expect(dialog).toContain('à la catégorie seule')
+  })
+
+  it('refuses in French a rename onto a name already taken', async () => {
+    const wrapper = await mountPage({
+      categories: [
+        legacyCategory,
+        { ...legacyCategory, id: 'cat-old', name: 'Vieux dossier' },
+      ],
+    })
+    const row = nth(wrapper.findAll('[data-testid="category-row"]'), 0)
+    await row.get('[data-testid="rename-input"]').setValue('Vieux dossier')
+    await nth(row.findAll('form'), 0).trigger('submit')
+
+    expect(api.updateCategory).not.toHaveBeenCalled()
+    expect(row.get('[data-testid="rename-error"]').text()).toContain(
+      'existe déjà'
+    )
   })
 
   it('deletes a legacy category through the confirmation modal', async () => {
