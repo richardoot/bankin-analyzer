@@ -95,7 +95,7 @@ describe('LoginPage', () => {
       authState.isAuthenticated = true
     })
     const signUp = await mountAt('/login?redirect=/budget&signup=true')
-    await signUp.submit('secret', 'secret')
+    await signUp.submit('secret-1', 'secret-1')
     expect(signUp.router.currentRoute.value.path).toBe('/budget')
   })
 
@@ -104,7 +104,7 @@ describe('LoginPage', () => {
     const { router, submit } = await mountAt(
       '/login?redirect=/budget&signup=true'
     )
-    await submit('secret', 'secret')
+    await submit('secret-1', 'secret-1')
 
     expect(router.currentRoute.value.name).toBe('email-confirmation')
     expect(router.currentRoute.value.query).toEqual({
@@ -113,9 +113,20 @@ describe('LoginPage', () => {
     })
   })
 
+  it('asks eight characters of a new account, and none of an older one', async () => {
+    const signUp = await mountAt('/login?signup=true')
+    await signUp.submit('secret7', 'secret7')
+    expect(authState.signUp).not.toHaveBeenCalled()
+    expect(signUp.wrapper.text()).toContain('au moins 8 caractères')
+
+    const signIn = await mountAt('/login')
+    await signIn.submit('secret')
+    expect(authState.signIn).toHaveBeenCalled()
+  })
+
   it('says a mismatch under its field, without calling the server', async () => {
     const { wrapper, field, submit } = await mountAt('/login?signup=true')
-    await submit('secret', 'secrte')
+    await submit('secret-1', 'secret-2')
 
     expect(authState.signUp).not.toHaveBeenCalled()
     expect(field('confirm-input').attributes('aria-invalid')).toBe('true')
@@ -127,7 +138,7 @@ describe('LoginPage', () => {
       refuseWith('user_already_exists', 'Un compte existe déjà')
     )
     const { wrapper, field, submit } = await mountAt('/login?signup=true')
-    await submit('secret', 'secret')
+    await submit('secret-1', 'secret-1')
 
     await field('error-sign-in').trigger('click')
     await flushPromises()

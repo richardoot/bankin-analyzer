@@ -15,10 +15,7 @@ export const usePersonsStore = defineStore('persons', () => {
   }
 
   /** The created person, so a caller can select it; null on failure (see `error`). */
-  async function addPerson(
-    name: string,
-    email?: string
-  ): Promise<PersonDto | null> {
+  async function addPerson(name: string): Promise<PersonDto | null> {
     // The server refuses a name twice, without saying that is why.
     if (persons.value.some(p => p.name === name)) {
       error.value = 'Une personne porte déjà ce nom'
@@ -26,26 +23,16 @@ export const usePersonsStore = defineStore('persons', () => {
       return null
     }
     return run(async () => {
-      const newPerson = await api.createPerson({
-        name,
-        ...(email && { email }),
-      })
+      const newPerson = await api.createPerson({ name })
       persons.value.push(newPerson)
       persons.value.sort((a, b) => a.name.localeCompare(b.name))
       return newPerson
     }, 'Impossible de créer la personne')
   }
 
-  async function updatePerson(
-    id: string,
-    name: string,
-    email?: string
-  ): Promise<boolean> {
+  async function updatePerson(id: string, name: string): Promise<boolean> {
     const result = await run(async () => {
-      const updated = await api.updatePerson(id, {
-        name,
-        ...(email && { email }),
-      })
+      const updated = await api.updatePerson(id, { name })
       const index = persons.value.findIndex(p => p.id === id)
       if (index !== -1) {
         persons.value[index] = updated

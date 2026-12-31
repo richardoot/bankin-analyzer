@@ -56,7 +56,6 @@
 
   // Form state for adding person
   const newPersonName = ref('')
-  const newPersonEmail = ref('')
   const isAddingPerson = ref(false)
 
   // Edit person state
@@ -386,14 +385,10 @@
     if (!newPersonName.value.trim()) return
 
     isAddingPerson.value = true
-    const created = await personsStore.addPerson(
-      newPersonName.value.trim(),
-      newPersonEmail.value.trim() || undefined
-    )
+    const created = await personsStore.addPerson(newPersonName.value.trim())
 
     if (created) {
       newPersonName.value = ''
-      newPersonEmail.value = ''
     }
     isAddingPerson.value = false
   }
@@ -996,17 +991,6 @@
             :disabled="isAddingPerson"
           />
         </div>
-        <div class="flex-1 min-w-[200px]">
-          <BaseField
-            v-model="newPersonEmail"
-            type="email"
-            size="sm"
-            label="Email (optionnel)"
-            label-hidden
-            placeholder="Email (optionnel)"
-            :disabled="isAddingPerson"
-          />
-        </div>
         <BaseButton
           type="submit"
           :disabled="!newPersonName.trim()"
@@ -1094,7 +1078,7 @@
           </template>
           <!-- Display mode -->
           <template v-else>
-            <div class="flex items-start gap-3">
+            <div class="flex items-center gap-3">
               <!-- Avatar with first letter -->
               <div
                 class="h-10 w-10 bg-debt-100 dark:bg-debt-900/30 rounded-full flex items-center justify-center shrink-0"
@@ -1105,19 +1089,13 @@
                   {{ person.name.charAt(0).toUpperCase() }}
                 </span>
               </div>
-              <!-- Name and email -->
+              <!-- Name -->
               <div class="flex-1 min-w-0">
                 <p
                   class="text-sm font-medium text-gray-900 dark:text-gray-100 truncate"
                   :title="person.name"
                 >
                   {{ person.name }}
-                </p>
-                <p
-                  class="text-xs text-gray-500 dark:text-gray-400 truncate"
-                  :title="person.email || 'Pas d\'email'"
-                >
-                  {{ person.email || "Pas d'email" }}
                 </p>
               </div>
               <!-- Rename: a pencil, as on Récurrences — a name that is

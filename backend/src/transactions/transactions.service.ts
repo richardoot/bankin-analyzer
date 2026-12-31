@@ -15,6 +15,11 @@ import {
   filingCategories,
   isFilingKind,
 } from '../ai-suggestions/transaction-categorizer'
+import { proposeCategoryFromHistory } from '../ai-suggestions/category-rules'
+import {
+  FILING_HISTORY_LIMIT,
+  filingHistoryOf,
+} from '../ai-suggestions/filing-history'
 import type { CategorizableTransaction } from '../ai-suggestions/transaction-categorizer'
 import { Prisma, TransactionSource } from '../generated/prisma'
 import type { Transaction, TransactionType } from '../generated/prisma'
@@ -35,6 +40,7 @@ import {
 } from './amortization'
 import type {
   CreateTransactionDto,
+  FilingSuggestionDto,
   ImportAccountChoiceDto,
   ImportResultDto,
   ImportPreviewResultDto,
@@ -1155,6 +1161,65 @@ export class TransactionsService {
         subcategory: assignment.subcategoryName,
       }
     }
+  }
+
+  /**
+   * The category this user already gave to the same merchant, to propose when
+   * they file one more operation of it. Their own ledger only, and never the
+   * model. One earlier filing is enough — an import wants three before it
+   * files on its own, but here the user still decides — as long as it wins
+   * over half of the similar operations. Only a catalogue category: the ones
+   * from before it take no new filing.
+   */
+  async filingSuggestion(
+    id: string,
+    userId: string
+  ): Promise<FilingSuggestionDto | null> {
+    const transaction = await this.prisma.transaction.findFirst({
+      where: { id, userId },
+      select: { description: true, amount: true },
+    })
+    if (!transaction) {
+      throw new NotFoundException(`Transaction with ID ${id} not found`)
+    }
+    const type = Number(transaction.amount) < 0 ? 'EXPENSE' : 'INCOME'
+
+    const [categories, subcategories, filed] = await Promise.all([
+      this.prisma.category.findMany({
+        where: { userId, type, catalogKey: { not: null } },
+        select: { id: true, name: true, catalogKey: true },
+      }),
+      this.prisma.subcategory.findMany({
+        where: { userId },
+        select: { id: true, name: true, catalogKey: true },
+      }),
+      this.prisma.transaction.findMany({
+        where: { userId, type, categoryId: { not: null }, id: { not: id } },
+        select: {
+          description: true,
+          type: true,
+          categoryId: true,
+          subcategoryId: true,
+        },
+        // Recent habits over old ones.
+        orderBy: { date: 'desc' },
+        take: FILING_HISTORY_LIMIT,
+      }),
+    ])
+
+    const match = proposeCategoryFromHistory(
+      transaction.description,
+      type,
+      filingHistoryOf(filed, categories, subcategories),
+      { minimumMatches: 1, minimumConfidence: 0.51 }
+    )
+    return (
+      match && {
+        categoryId: match.categoryId,
+        subcategoryId: match.subcategoryId,
+        matches: match.matches,
+      }
+    )
   }
 
   async bulkUpdate(

@@ -11,7 +11,8 @@ const SENTENCES: Record<string, string> = {
   user_already_exists: 'Un compte existe déjà avec cette adresse.',
   email_exists: 'Un compte existe déjà avec cette adresse.',
   email_address_invalid: 'Cette adresse e-mail n’est pas acceptée.',
-  weak_password: 'Ce mot de passe est trop simple : choisissez-en un autre.',
+  weak_password:
+    'Ce mot de passe est trop court ou trop simple : choisissez-en un autre.',
   same_password: 'Choisissez un mot de passe différent de l’actuel.',
   over_request_rate_limit:
     'Trop de tentatives. Patientez quelques minutes avant de réessayer.',

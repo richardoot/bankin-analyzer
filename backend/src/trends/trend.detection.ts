@@ -2813,7 +2813,7 @@ function savingsInsight(input: {
     sentence:
       `Épargne : ${rateText(cur.rate)} du revenu ${fromTo(quarter, month)}, ` +
       `contre ${rateText(prev.rate)} ${fromTo(previous, month)} ; ` +
-      `reste à vivre ${formatEuros(cur.remaining)} par mois, contre ${formatEuros(prev.remaining)}.`,
+      `après charges, il reste ${formatEuros(cur.remaining)} par mois, contre ${formatEuros(prev.remaining)}.`,
     windows: {
       current: { start: `${quarter[0] ?? month}-01`, end: lastDayOf(month) },
       reference: {

@@ -63,12 +63,12 @@ describe('ResetPasswordPage', () => {
   it('checks the length and the confirmation before calling the server', async () => {
     const wrapper = mount(ResetPasswordPage, { global: { plugins: [router] } })
 
-    await fill(wrapper, 'abc', 'abc')
+    await fill(wrapper, 'abcdefg', 'abcdefg')
     expect(
       wrapper.find('[data-testid="reset-password-error"]').text()
-    ).toContain('au moins 6')
+    ).toContain('au moins 8')
 
-    await fill(wrapper, 'abcdefg', 'abcdefh')
+    await fill(wrapper, 'abcdefgh', 'abcdefgi')
     expect(
       wrapper.find('[data-testid="reset-password-error"]').text()
     ).toContain('ne correspondent pas')

@@ -4,6 +4,7 @@
    * say (`?signup=true`): the navbar's two links lead here too, and must
    * work from here. What was typed survives the switch.
    */
+  import { PASSWORD_MIN_LENGTH } from '@/lib/password'
   import PageShell from '@/components/ui/PageShell.vue'
   import { ref, computed, watch } from 'vue'
   import { useRouter, useRoute } from 'vue-router'
@@ -14,8 +15,6 @@
   import BaseButton from '@/components/ui/BaseButton.vue'
   import BaseCard from '@/components/ui/BaseCard.vue'
   import InlineAlert from '@/components/ui/InlineAlert.vue'
-
-  const MIN_LENGTH = 6
 
   const LINK_ERRORS: Record<string, string> = {
     expired:
@@ -80,8 +79,8 @@
 
     // Only a new password has rules to meet; an existing one is the
     // server's to judge.
-    if (isSignUp.value && password.value.length < MIN_LENGTH) {
-      passwordError.value = `Le mot de passe doit contenir au moins ${MIN_LENGTH} caractères`
+    if (isSignUp.value && password.value.length < PASSWORD_MIN_LENGTH) {
+      passwordError.value = `Le mot de passe doit contenir au moins ${PASSWORD_MIN_LENGTH} caractères`
       return
     }
 
@@ -183,7 +182,11 @@
             data-testid="login-password-input"
             placeholder="••••••••"
             :autocomplete="isSignUp ? 'new-password' : 'current-password'"
-            :hint="isSignUp ? `Au moins ${MIN_LENGTH} caractères` : undefined"
+            :hint="
+              isSignUp
+                ? `Au moins ${PASSWORD_MIN_LENGTH} caractères`
+                : undefined
+            "
             :error="passwordError"
           />
 

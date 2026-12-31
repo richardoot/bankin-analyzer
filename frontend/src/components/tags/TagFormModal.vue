@@ -66,6 +66,18 @@
     { immediate: true }
   )
 
+  /**
+   * An edited event has an envelope of its own when no family carries one for
+   * it. One already set stays in sight, family or not: it can be cleared.
+   */
+  const showBudget = computed(
+    () =>
+      props.tag !== null &&
+      (form.value.familyId === null ||
+        form.value.budget !== null ||
+        props.tag.budgetAmount !== null)
+  )
+
   function createFamily(dto: CreateTagFamilyDto): Promise<TagFamilyDto | null> {
     return store.addFamily(dto)
   }
@@ -106,7 +118,7 @@
       :test-id="mode"
       :families="store.families"
       :create-family="createFamily"
-      :show-budget="tag !== null && tag.budgetAmount !== null"
+      :show-budget="showBudget"
       @submit="save"
     />
     <template #footer>

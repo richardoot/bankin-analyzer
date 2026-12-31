@@ -529,6 +529,7 @@
       previewEntries.value = new Map(
         source.entries.map(e => [e.categoryId, e.amount])
       )
+      seedSavings(source.savingsTarget ?? null)
     } catch (err) {
       error.value =
         err instanceof Error
@@ -588,6 +589,7 @@
       )
         return
       loadedReference = reference
+      if (source !== 'copy') seedSavings(null)
       if (source === 'averages') {
         // loadAveragesPreview already populates referenceIncomeAvg
         await loadAveragesPreview()
@@ -688,8 +690,17 @@
    */
   const savingsTarget = ref<number | null>(null)
 
+  /** The savings were typed here: no starting point overwrites them. */
+  const hasTypedSavings = ref(false)
+
   function setSavingsTarget(amount: number | null): void {
+    hasTypedSavings.value = true
     savingsTarget.value = amount
+  }
+
+  /** The savings a starting point brings: a copied budget's, or none. */
+  function seedSavings(amount: number | null): void {
+    if (!hasTypedSavings.value) savingsTarget.value = amount
   }
 
   /** The fields that cannot be read: nothing is created on them. */
@@ -801,6 +812,7 @@
     referenceIncomeAvg.value = 0
     referenceIncomeLabel.value = ''
     savingsTarget.value = null
+    hasTypedSavings.value = false
     lookbackExceptionalPerMonth.value = 0
     seedBasis.value = 'everyday'
     error.value = null

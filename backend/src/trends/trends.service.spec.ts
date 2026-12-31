@@ -198,7 +198,7 @@ describe('TrendsService', () => {
       current: 83,
       reference: 77.4,
       sentence:
-        "Épargne : 83 % du revenu de juillet à septembre, contre 77 % d'avril à juin ; reste à vivre 1 500 € par mois, contre 1 000 €.",
+        "Épargne : 83 % du revenu de juillet à septembre, contre 77 % d'avril à juin ; après charges, il reste 1 500 € par mois, contre 1 000 €.",
     })
   })
 

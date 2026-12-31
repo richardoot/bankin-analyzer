@@ -1142,8 +1142,8 @@ describe('DashboardPage', () => {
       expect(
         card.get('#spending-trends-title').text().replace(/\s+/g, ' ')
       ).toBe('Ce qui change · décembre, contre les 6 mois précédents')
-      expect(card.get('[data-testid="trends-headline"]').text()).toBe(
-        'Décembre : plus de tout.'
+      expect(card.get('[data-testid="trends-headline"]').text()).toMatch(
+        /^Décembre : .+ de vie courante ; plus de tout\.$/
       )
       expect(card.findAll('[data-testid="trends-list"] article')).toHaveLength(
         3

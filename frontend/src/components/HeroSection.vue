@@ -19,7 +19,7 @@
     },
     {
       value: '0 €',
-      label: 'Gratuit et open source',
+      label: 'Gratuit, avec un code public',
     },
     {
       value: 'Aucun mot de passe',

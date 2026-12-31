@@ -390,6 +390,27 @@ describe('Settlement ledger (e2e)', () => {
       expect(response.status).toBe(400)
     })
 
+    it('refuses to delete a debt partly settled, until its settlement is undone', async () => {
+      const f = await fixture()
+      const debt = await createReimbursement(f, 600)
+      const settlement = await settle(f, [
+        { reimbursementId: debt, amountSettled: 200 },
+      ])
+
+      const refused = await http()
+        .delete(`/reimbursements/${debt}`)
+        .set(ctx.auth(owner))
+      expect(refused.status).toBe(400)
+      expect((await stateOf(debt)).amountReceived).toBe(200)
+
+      await http().delete(`/settlements/${settlement}`).set(ctx.auth(owner))
+      const deleted = await http()
+        .delete(`/reimbursements/${debt}`)
+        .set(ctx.auth(owner))
+      expect(deleted.status).toBe(200)
+      expect(await prisma.reimbursementRequest.count()).toBe(0)
+    })
+
     it('reopens a settled debt when its amount is raised', async () => {
       const f = await fixture()
       const debt = await createReimbursement(f, 600)

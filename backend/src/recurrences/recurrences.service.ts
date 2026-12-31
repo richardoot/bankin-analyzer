@@ -558,6 +558,35 @@ export class RecurrencesService {
   }
 
   /**
+   * Take a dismissal back. A series the user had a say about — a name, a
+   * rhythm, payments attached by hand — is followed again as they left it;
+   * one they only set aside goes back to what detection says.
+   */
+  async restoreSubscription(
+    userId: string,
+    id: string
+  ): Promise<RecurrenceListDto> {
+    const subscription = await this.prisma.subscription.findFirst({
+      where: { id, userId, state: 'DISMISSED' },
+      select: { name: true, period: true, _count: { select: { links: true } } },
+    })
+    if (!subscription) throw new NotFoundException('Subscription not found')
+
+    const shaped =
+      subscription.name !== null ||
+      subscription.period !== null ||
+      subscription._count.links > 0
+    if (!shaped) return this.deleteSubscription(userId, id)
+
+    await this.prisma.subscription.update({
+      where: { id },
+      data: { state: 'CONFIRMED' },
+    })
+    await this.recompute(userId)
+    return this.list(userId)
+  }
+
+  /**
    * Forget a subscription — a dismissal taken back, a followed one no
    * series answers any more. Its series, if any, goes back to what
    * detection says; the payments attached to it are detached.

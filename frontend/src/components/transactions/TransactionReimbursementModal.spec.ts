@@ -45,7 +45,6 @@ const mockPersons: PersonDto[] = [
   {
     id: 'person-1',
     name: 'Alice',
-    email: null,
     createdAt: '2026-01-01',
     updatedAt: '2026-01-01',
   },
@@ -166,7 +165,6 @@ describe('TransactionReimbursementModal', () => {
       const created: PersonDto = {
         id: 'person-2',
         name: 'Inès',
-        email: 'ines@example.com',
         createdAt: '2026-10-27',
         updatedAt: '2026-10-27',
       }
@@ -190,11 +188,7 @@ describe('TransactionReimbursementModal', () => {
           '[data-testid="reimbursement-new-person-name"] input, input[data-testid="reimbursement-new-person-name"]'
         )
         .setValue('Inès')
-      await wrapper
-        .find(
-          '[data-testid="reimbursement-new-person-email"] input, input[data-testid="reimbursement-new-person-email"]'
-        )
-        .setValue('ines@example.com')
+      expect(wrapper.find('input[type="email"]').exists()).toBe(false)
       const enabled = wrapper.find(
         '[data-testid="reimbursement-new-person-create"]'
       )
@@ -204,7 +198,6 @@ describe('TransactionReimbursementModal', () => {
 
       expect(api.createPerson).toHaveBeenCalledWith({
         name: 'Inès',
-        email: 'ines@example.com',
       })
       expect(vm.form.personId).toBe('person-2')
       expect(vm.form.amount).toBe(25)

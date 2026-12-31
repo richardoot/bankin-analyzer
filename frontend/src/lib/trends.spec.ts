@@ -455,7 +455,7 @@ describe('tileOf', () => {
         subtitle: 'Juillet à septembre · par trimestre',
         figure: '13 %',
         figureUnit: 'du revenu',
-        usual: 'contre 3 % · reste à vivre 2 152 €/mois',
+        usual: 'contre 3 % · 2 152 €/mois après charges',
         compact: '13 % du revenu · contre 3 %',
         linkLabel: 'Transactions',
       },

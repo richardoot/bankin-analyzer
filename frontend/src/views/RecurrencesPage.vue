@@ -347,8 +347,7 @@
 
   /**
    * The series about to be dismissed: a dismissal hides it until it is
-   * restored from « Écartées », and restoring does not bring a name given
-   * by hand back — so it asks first.
+   * restored from « Écartées », as the user had left it — so it asks first.
    */
   const dismissing = ref<RecurrenceDto | null>(null)
 
@@ -395,7 +394,8 @@
   }
 
   /**
-   * Take a dismissal back: the series returns as detection reads it, in
+   * Take a dismissal back: the series returns with the name and the payments
+   * the user gave it, else as detection reads it, in
    * whichever tab it belongs to, which the message names.
    */
   async function restore(subscription: SubscriptionSummaryDto): Promise<void> {
@@ -403,7 +403,7 @@
     busyKey.value = subscription.id
     try {
       const known = new Set(list.value?.recurrences.map(rowKey))
-      list.value = await api.deleteSubscription(subscription.id)
+      list.value = await api.restoreSubscription(subscription.id)
       const back = list.value.recurrences.find(r => !known.has(rowKey(r)))
       toast.success(
         back
@@ -989,10 +989,7 @@
       >
       ({{ dismissing ? payments(dismissing) : '' }}) sortira de vos récurrences
       et ne comptera plus dans vos charges. Vos transactions ne changent pas, et
-      la liste « Écartées » permet de la rétablir<template
-        v-if="dismissing?.named"
-        >, sans le nom que vous lui avez donné</template
-      >.
+      la liste « Écartées » permet de la rétablir.
     </ConfirmDialog>
   </PageShell>
 </template>

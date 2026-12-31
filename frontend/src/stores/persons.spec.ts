@@ -33,11 +33,10 @@ describe('usePersonsStore', () => {
 
   it('fetchPersons() loads persons from API', async () => {
     const mockPersons = [
-      { id: '1', name: 'Alice', email: null, createdAt: '', updatedAt: '' },
+      { id: '1', name: 'Alice', createdAt: '', updatedAt: '' },
       {
         id: '2',
         name: 'Bob',
-        email: 'bob@test.com',
         createdAt: '',
         updatedAt: '',
       },
@@ -62,14 +61,11 @@ describe('usePersonsStore', () => {
 
   it('addPerson() returns the created person, added and sorted by name', async () => {
     const store = usePersonsStore()
-    store.persons = [
-      { id: '1', name: 'Charlie', email: null, createdAt: '', updatedAt: '' },
-    ]
+    store.persons = [{ id: '1', name: 'Charlie', createdAt: '', updatedAt: '' }]
 
     const newPerson = {
       id: '2',
       name: 'Alice',
-      email: null,
       createdAt: '',
       updatedAt: '',
     }
@@ -85,9 +81,7 @@ describe('usePersonsStore', () => {
 
   it('addPerson() refuses a name already taken, and says so', async () => {
     const store = usePersonsStore()
-    store.persons = [
-      { id: '1', name: 'Alice', email: null, createdAt: '', updatedAt: '' },
-    ]
+    store.persons = [{ id: '1', name: 'Alice', createdAt: '', updatedAt: '' }]
     mockedApi.createPerson.mockClear()
 
     expect(await store.addPerson('Alice')).toBeNull()
@@ -107,31 +101,27 @@ describe('usePersonsStore', () => {
 
   it('updatePerson() updates in list', async () => {
     const store = usePersonsStore()
-    store.persons = [
-      { id: '1', name: 'Alice', email: null, createdAt: '', updatedAt: '' },
-    ]
+    store.persons = [{ id: '1', name: 'Alice', createdAt: '', updatedAt: '' }]
 
     const updated = {
       id: '1',
       name: 'Alice Updated',
-      email: 'a@b.com',
       createdAt: '',
       updatedAt: '',
     }
     mockedApi.updatePerson.mockResolvedValue(updated)
 
-    const result = await store.updatePerson('1', 'Alice Updated', 'a@b.com')
+    const result = await store.updatePerson('1', 'Alice Updated')
 
     expect(result).toBe(true)
     expect(store.persons[0]?.name).toBe('Alice Updated')
-    expect(store.persons[0]?.email).toBe('a@b.com')
   })
 
   it('removePerson() removes from list', async () => {
     const store = usePersonsStore()
     store.persons = [
-      { id: '1', name: 'Alice', email: null, createdAt: '', updatedAt: '' },
-      { id: '2', name: 'Bob', email: null, createdAt: '', updatedAt: '' },
+      { id: '1', name: 'Alice', createdAt: '', updatedAt: '' },
+      { id: '2', name: 'Bob', createdAt: '', updatedAt: '' },
     ]
 
     mockedApi.deletePerson.mockResolvedValue(undefined)

@@ -1,6 +1,7 @@
 import type { TrendReading } from '@/lib/api'
 import { median } from '@/lib/shareHabit'
 import { gapOf, type StateTone } from '@/lib/stateTints'
+import { formatCompactCurrency } from '@/lib/formatters'
 
 /** A month of the summary: both readings of its spending. */
 export interface MonthSpending {
@@ -63,4 +64,22 @@ export function monthTotal(
     Array.from({ length: window }, (_, i) => spent(monthsBefore(month, i + 1)))
   )
   return { month, total, habit, ...gapOf(total, habit) }
+}
+
+/**
+ * The trends' lead sentence, opening on what the month cost: « Novembre :
+ * plus d'achats en restaurant. » becomes « Novembre : 3 390 € de vie
+ * courante ; plus d'achats en restaurant. » A sentence that does not open on
+ * its month is left as it came.
+ */
+export function headlineWithTotal(
+  headline: string,
+  total: MonthTotal,
+  reading: TrendReading
+): string {
+  const spent = `${formatCompactCurrency(total.total)} de ${reading === 'everyday' ? 'vie courante' : 'dépenses'}`
+  return headline.replace(
+    /^(\p{L}+\s:\s)/u,
+    (_match, month: string) => `${month}${spent} ; `
+  )
 }

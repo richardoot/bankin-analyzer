@@ -6,6 +6,7 @@
    * is to choose the new password, then carry on signed in. Without a
    * session the link was consumed or has expired, and the page says so.
    */
+  import { PASSWORD_MIN_LENGTH } from '@/lib/password'
   import { ref, computed } from 'vue'
   import { RouterLink, useRouter } from 'vue-router'
   import { useAuthStore } from '@/stores/auth'
@@ -16,8 +17,6 @@
   import BaseCheckbox from '@/components/ui/BaseCheckbox.vue'
   import BaseButton from '@/components/ui/BaseButton.vue'
   import InlineAlert from '@/components/ui/InlineAlert.vue'
-
-  const MIN_LENGTH = 6
 
   const router = useRouter()
   const authStore = useAuthStore()
@@ -38,8 +37,8 @@
   async function handleSubmit(): Promise<void> {
     localError.value = null
     authStore.clearError()
-    if (password.value.length < MIN_LENGTH) {
-      localError.value = `Le mot de passe doit contenir au moins ${MIN_LENGTH} caractères`
+    if (password.value.length < PASSWORD_MIN_LENGTH) {
+      localError.value = `Le mot de passe doit contenir au moins ${PASSWORD_MIN_LENGTH} caractères`
       return
     }
     if (password.value !== confirmPassword.value) {
@@ -105,7 +104,7 @@
             required
             autocomplete="new-password"
             placeholder="••••••••"
-            :hint="`Au moins ${MIN_LENGTH} caractères`"
+            :hint="`Au moins ${PASSWORD_MIN_LENGTH} caractères`"
             data-testid="reset-password-input"
           />
 

@@ -24,19 +24,17 @@ import {
 } from '@nestjs/common'
 import { recordEvent, timed } from '../common/metrics'
 import { randomUUID } from 'crypto'
+import {
+  FILING_HISTORY_LIMIT,
+  filingHistoryOf,
+} from '../ai-suggestions/filing-history'
 import { PrismaService } from '../prisma/prisma.service'
 import { AccountsService } from '../accounts/accounts.service'
 import { RecurrencesService } from '../recurrences/recurrences.service'
 import { AiSuggestionsService } from '../ai-suggestions/ai-suggestions.service'
 import type { ResolvedAssignment } from '../ai-suggestions/transaction-categorizer'
-import {
-  proposeCategoryFromHistory,
-  type CategorizedHistoryRow,
-} from '../ai-suggestions/category-rules'
-import {
-  filingCategories,
-  isFilingKind,
-} from '../ai-suggestions/transaction-categorizer'
+import { proposeCategoryFromHistory } from '../ai-suggestions/category-rules'
+import { filingCategories } from '../ai-suggestions/transaction-categorizer'
 import {
   EnableBankingClient,
   EnableBankingError,
@@ -2059,8 +2057,6 @@ export class BankSyncService {
     ])
     if (categories.length === 0) return byPosition
 
-    const categoryById = new Map(categories.map(c => [c.id, c]))
-    const subcategoryById = new Map(subcategories.map(s => [s.id, s]))
     const historyRows = await this.prisma.transaction.findMany({
       where: { userId, categoryId: { not: null } },
       select: {
@@ -2072,30 +2068,9 @@ export class BankSyncService {
       // Recent habits over old ones: a merchant filed one way for years and
       // reclassified last month should be read from how it is filed now.
       orderBy: { date: 'desc' },
-      take: 3000,
+      take: FILING_HISTORY_LIMIT,
     })
-    const history: CategorizedHistoryRow[] = []
-    for (const row of historyRows) {
-      const category = row.categoryId
-        ? categoryById.get(row.categoryId)
-        : undefined
-      if (!row.categoryId || !category) continue
-      // A transfer is not evidence for filing a purchase.
-      if (!isFilingKind(row.type)) continue
-      const subcategory = row.subcategoryId
-        ? subcategoryById.get(row.subcategoryId)
-        : undefined
-      history.push({
-        description: row.description,
-        type: row.type,
-        categoryId: row.categoryId,
-        categoryName: category.name,
-        categoryKey: category.catalogKey,
-        subcategoryId: row.subcategoryId,
-        subcategoryName: subcategory?.name ?? null,
-        subcategoryKey: subcategory?.catalogKey ?? null,
-      })
-    }
+    const history = filingHistoryOf(historyRows, categories, subcategories)
 
     const remaining: typeof toInsert = []
     for (const entry of toInsert) {

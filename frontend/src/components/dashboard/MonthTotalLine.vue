@@ -16,6 +16,8 @@
   const props = defineProps<{
     total: MonthTotal
     reading: TrendReading
+    /** Under a sentence that already says the total: the gap alone. */
+    gapOnly?: boolean
   }>()
 
   const PERCENT = new Intl.NumberFormat('fr-FR', {
@@ -55,10 +57,12 @@
     class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-gray-600 tabular-nums dark:text-gray-300"
     data-testid="trends-total"
   >
-    <span>{{ name }} en {{ monthName }}</span>
-    <span class="text-lg font-semibold text-gray-900 dark:text-gray-100">{{
-      formatCompactCurrency(total.total)
-    }}</span>
+    <template v-if="!gapOnly">
+      <span>{{ name }} en {{ monthName }}</span>
+      <span class="text-lg font-semibold text-gray-900 dark:text-gray-100">{{
+        formatCompactCurrency(total.total)
+      }}</span>
+    </template>
     <span
       class="rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap"
       :class="STATE_BADGE_CLASSES[total.tone]"

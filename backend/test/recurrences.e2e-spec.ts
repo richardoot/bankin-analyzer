@@ -452,6 +452,100 @@ describe('Recurrences (e2e)', () => {
       })
     })
 
+    it('keeps the name it had when a payment under another label is attached', async () => {
+      const userId = await userOf(owner)
+      await threeMonthsOfNetflix(userId)
+      await recurrences.recompute(userId)
+      const [before] = (await list(owner)).recurrences
+      const other = await expense(
+        userId,
+        'CB Paypal Netflix Media',
+        -14.99,
+        monthsAgo(3)
+      )
+      const foreign = await expense(
+        userId,
+        'Vir Inst Jean Dupont',
+        -14.99,
+        monthsAgo(4)
+      )
+      for (const transactionId of [other, foreign]) {
+        const linked = await request(ctx.server)
+          .post('/recurrences/links')
+          .set(ctx.auth(owner))
+          .send({
+            transactionId,
+            merchantKey: before?.merchantKey,
+            amountBucket: before?.amountBucket,
+          })
+        expect(linked.status).toBe(201)
+        expect((linked.body as RecurrenceListDto).recurrences[0]).toMatchObject(
+          { name: before?.name, named: false }
+        )
+      }
+    })
+
+    it('brings a dismissed series back with its name and its attached payments', async () => {
+      const userId = await userOf(owner)
+      const { before } = await stravaMarkedAnnual(userId)
+      const key = { merchantKey: 'ireland strava', amountBucket: 60 }
+      await request(ctx.server)
+        .post('/recurrences/links')
+        .set(ctx.auth(owner))
+        .send({ transactionId: before, ...key })
+      await request(ctx.server)
+        .put('/recurrences/name')
+        .set(ctx.auth(owner))
+        .send({ ...key, name: 'Strava Premium' })
+      const dismissed = await request(ctx.server)
+        .put('/recurrences/decisions')
+        .set(ctx.auth(owner))
+        .send({ ...key, decision: 'DISMISSED' })
+      const [setAside] = (dismissed.body as RecurrenceListDto).dismissed
+
+      const stolen = await request(ctx.server)
+        .post(`/recurrences/subscriptions/${setAside?.id}/restore`)
+        .set(ctx.auth(stranger))
+      expect(stolen.status).toBe(404)
+
+      const restored = await request(ctx.server)
+        .post(`/recurrences/subscriptions/${setAside?.id}/restore`)
+        .set(ctx.auth(owner))
+      expect(restored.status).toBe(200)
+      expect(restored.body as RecurrenceListDto).toMatchObject({
+        recurrences: [
+          {
+            name: 'Strava Premium',
+            named: true,
+            period: 'YEARLY',
+            occurrences: 2,
+          },
+        ],
+        dismissed: [],
+      })
+    })
+
+    it('gives a series only set aside back to detection', async () => {
+      const userId = await userOf(owner)
+      await threeMonthsOfNetflix(userId)
+      await recurrences.recompute(userId)
+      const dismissed = await request(ctx.server)
+        .put('/recurrences/decisions')
+        .set(ctx.auth(owner))
+        .send({
+          merchantKey: 'com netflix',
+          amountBucket: 15,
+          decision: 'DISMISSED',
+        })
+      const [setAside] = (dismissed.body as RecurrenceListDto).dismissed
+
+      const restored = await request(ctx.server)
+        .post(`/recurrences/subscriptions/${setAside?.id}/restore`)
+        .set(ctx.auth(owner))
+      expect((restored.body as RecurrenceListDto).recurrences).toHaveLength(1)
+      expect(await prisma.subscription.count()).toBe(0)
+    })
+
     it('takes the name the user gives, and goes back to the labels when cleared', async () => {
       const userId = await userOf(owner)
       await stravaMarkedAnnual(userId)

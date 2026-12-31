@@ -75,30 +75,24 @@
 
   // « + Nouvelle personne »: a folded block under the person select.
   const isAddingPerson = ref(false)
-  const newPerson = ref<{ name: string; email: string }>({
-    name: '',
-    email: '',
-  })
+  const newPersonName = ref('')
   const isCreatingPerson = ref(false)
   /** The store's refusal, kept inside the block rather than only a toast. */
   const newPersonError = ref<string | null>(null)
 
   function closeNewPerson(): void {
     isAddingPerson.value = false
-    newPerson.value = { name: '', email: '' }
+    newPersonName.value = ''
     newPersonError.value = null
   }
 
   async function createPerson(): Promise<void> {
-    const name = newPerson.value.name.trim()
+    const name = newPersonName.value.trim()
     if (!name || isCreatingPerson.value) return
     isCreatingPerson.value = true
     newPersonError.value = null
     try {
-      const created = await personsStore.addPerson(
-        name,
-        newPerson.value.email.trim() || undefined
-      )
+      const created = await personsStore.addPerson(name)
       if (created) {
         form.value.personId = created.id
         closeNewPerson()
@@ -368,26 +362,15 @@
             <InlineAlert v-if="newPersonError">{{
               newPersonError
             }}</InlineAlert>
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <BaseField
-                v-model="newPerson.name"
-                type="text"
-                size="sm"
-                label="Nom *"
-                placeholder="Nom"
-                data-testid="reimbursement-new-person-name"
-                @keyup.enter="createPerson"
-              />
-              <BaseField
-                v-model="newPerson.email"
-                type="email"
-                size="sm"
-                label="Email (optionnel)"
-                placeholder="Email (optionnel)"
-                data-testid="reimbursement-new-person-email"
-                @keyup.enter="createPerson"
-              />
-            </div>
+            <BaseField
+              v-model="newPersonName"
+              type="text"
+              size="sm"
+              label="Nom *"
+              placeholder="Nom"
+              data-testid="reimbursement-new-person-name"
+              @keyup.enter="createPerson"
+            />
             <div class="flex justify-end gap-2">
               <BaseButton
                 variant="secondary"
@@ -400,7 +383,7 @@
               <BaseButton
                 variant="tinted"
                 size="sm"
-                :disabled="!newPerson.name.trim()"
+                :disabled="!newPersonName.trim()"
                 :loading="isCreatingPerson"
                 data-testid="reimbursement-new-person-create"
                 @click="createPerson"

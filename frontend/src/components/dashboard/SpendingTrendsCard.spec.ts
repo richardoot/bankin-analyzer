@@ -362,7 +362,7 @@ const savings: TrendInsightDto = {
   delta: 6,
   deltaPct: null,
   sentence:
-    "Épargne : 18 % du revenu de juillet à septembre, contre 12 % d'avril à juin ; reste à vivre 1 450 € par mois, contre 1 620 €.",
+    "Épargne : 18 % du revenu de juillet à septembre, contre 12 % d'avril à juin ; après charges, il reste 1 450 € par mois, contre 1 620 €.",
   windows: {
     current: { start: '2026-07-01', end: '2026-09-30' },
     reference: { start: '2026-04-01', end: '2026-06-30' },
@@ -522,7 +522,15 @@ describe('SpendingTrendsCard', () => {
     it('says whether it cost more than the habit, before on what', async () => {
       const wrapper = await mountCard({ months: spring })
 
-      expect(lineOf(wrapper)).toContain('Vie courante en septembre')
+      const headline = wrapper
+        .find('[data-testid="trends-headline"]')
+        .text()
+        .replace(/\s+/g, ' ')
+      expect(headline).toMatch(
+        /^Septembre : 1 400 € de vie courante ; vous avez réduit/
+      )
+      // The sentence says the total: the line under it keeps to the gap.
+      expect(lineOf(wrapper)).not.toContain('1 400')
       expect(lineOf(wrapper)).toContain('+40 %')
       expect(lineOf(wrapper)).toMatch(/d'habitude 1 000 €/)
       expect(
