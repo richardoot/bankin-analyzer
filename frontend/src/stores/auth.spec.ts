@@ -76,6 +76,19 @@ describe('auth store — deleting the account', () => {
     vi.unstubAllGlobals()
   })
 
+  it('erases the migration choices kept in the tab', async () => {
+    const removeItem = vi.fn()
+    vi.stubGlobal('sessionStorage', { removeItem })
+    deleteAccount.mockResolvedValue(undefined)
+
+    await signedIn().deleteAccount()
+
+    expect(removeItem).toHaveBeenCalledWith(
+      'bankin-analyzer-legacy-migration-drafts'
+    )
+    vi.unstubAllGlobals()
+  })
+
   it('is over even when the sign-out call fails', async () => {
     deleteAccount.mockResolvedValue(undefined)
     signOut.mockRejectedValue(new Error('offline'))

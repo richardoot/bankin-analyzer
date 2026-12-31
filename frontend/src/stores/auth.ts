@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase'
 import { AccountDeletionError, api, AuthError } from '@/lib/api'
 import type { DbUser } from '@/lib/api'
 import { authErrorCode, describeAuthError } from '@/lib/authErrors'
+import { forgetDrafts } from '@/lib/legacyDrafts'
 
 /**
  * How a deletion ended.
@@ -27,6 +28,7 @@ const THEME_STORAGE_KEY = 'bankin-analyzer-theme'
  * someone), last categories used, reading. The theme says nothing of anyone.
  */
 function forgetInBrowser(): void {
+  forgetDrafts()
   try {
     const keys = Array.from({ length: localStorage.length }, (_, i) =>
       localStorage.key(i)

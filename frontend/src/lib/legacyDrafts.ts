@@ -32,6 +32,15 @@ export function readSavedDrafts(): Record<string, SavedLines> {
   }
 }
 
+/** Every choice at once: the account they were made for is gone. */
+export function forgetDrafts(): void {
+  try {
+    sessionStorage.removeItem(KEY)
+  } catch {
+    // storage refused: nothing was kept
+  }
+}
+
 /** `null` forgets the category. A storage that refuses costs only the memory. */
 export function saveDraft(categoryId: string, lines: SavedLines | null): void {
   const all = readSavedDrafts()
