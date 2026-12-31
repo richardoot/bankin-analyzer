@@ -5,21 +5,24 @@
    * the list a "Subscriptions" category would have given, without filing
    * Netflix by how it is paid rather than by what it is for.
    *
-   * Detection proposes, the user corrects: the ✕ on a row ("Écarter : ce
-   * n'est pas un abonnement") dismisses a series, after a confirmation —
-   * it hides the series until « Rétablir » — and "Confirmer" promotes one
-   * seen only twice. A row opens the transactions it was read from.
+   * The head answers first: what it costs a month and a year, what is
+   * charged next, what came and went lately. All read from the list itself.
+   *
+   * Detection proposes, the user corrects: a row's menu ("Ce n'est pas un
+   * abonnement") dismisses a series, after a confirmation — it hides the
+   * series until « Rétablir » — and "Confirmer" promotes one seen only
+   * twice. A row opens the transactions it was read from.
    *
    * Two tabs: what runs today, and what ran before — each ended charge with
    * when it started, when it stopped, how long it lasted and what it cost.
    */
-  import { computed, onMounted, ref } from 'vue'
-  import { useRouter } from 'vue-router'
+  import { computed, nextTick, onMounted, ref, watch } from 'vue'
+  import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
   import PageShell from '@/components/ui/PageShell.vue'
   import PageHeader from '@/components/ui/PageHeader.vue'
   import EmptyState from '@/components/ui/EmptyState.vue'
   import SkeletonBlock from '@/components/ui/SkeletonBlock.vue'
-  import RecurrenceNameEditor from '@/components/recurrences/RecurrenceNameEditor.vue'
+  import RecurrenceRow from '@/components/recurrences/RecurrenceRow.vue'
   import DivisorBadge from '@/components/recurrences/DivisorBadge.vue'
   import {
     api,
@@ -29,20 +32,58 @@
     type RecurrenceListDto,
     type RecurrencePeriod,
   } from '@/lib/api'
-  import { formatCurrency, formatDate, formatMonth } from '@/lib/formatters'
+  import {
+    formatCurrency,
+    formatDate,
+    formatEuros,
+    formatMonth,
+    plural,
+  } from '@/lib/formatters'
+  import {
+    CHANGE_MONTHS,
+    PERIOD_LABELS,
+    PERIOD_UNITS,
+    dayOf,
+    isLate,
+    nameList,
+    nextCharges,
+    recentChanges,
+  } from '@/lib/recurrences'
   import { useToast } from '@/composables/useToast'
   import SegmentedControl from '@/components/ui/SegmentedControl.vue'
   import InlineAlert from '@/components/ui/InlineAlert.vue'
   import BaseButton from '@/components/ui/BaseButton.vue'
-  import BaseIconButton from '@/components/ui/BaseIconButton.vue'
-  import IconPencil from '@/components/icons/IconPencil.vue'
-  import IconClose from '@/components/icons/IconClose.vue'
   import BaseCard from '@/components/ui/BaseCard.vue'
   import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
   import { MAX_LINK_LIST, transactionsLink } from '@/lib/transactionsLink'
   import TransactionsLink from '@/components/ui/TransactionsLink.vue'
 
   const router = useRouter()
+  const route = useRoute()
+
+  /**
+   * Back from a series' transactions returns to the line it was opened
+   * from. The router scrolls before the list is loaded, on a page still too
+   * short: the place is kept on the history entry and restored once the
+   * list is drawn.
+   */
+  interface PageState {
+    current?: string
+    recurrencesTop?: number
+  }
+  const pageState = (): PageState | null =>
+    window.history.state as PageState | null
+  const returnTo = pageState()?.recurrencesTop
+  onBeforeRouteLeave(() => {
+    const state = pageState()
+    // Leaving by Back, the entry is already the other page's.
+    if (!state?.current?.startsWith('/recurrences')) return
+    window.history.replaceState(
+      { ...state, recurrencesTop: window.scrollY },
+      ''
+    )
+  })
+
   const toast = useToast()
 
   const list = ref<RecurrenceListDto | null>(null)
@@ -51,11 +92,25 @@
   /** The series a decision is being written for, to disable its buttons. */
   const busyKey = ref<string | null>(null)
 
-  type SortKey = 'category' | 'amount' | 'age'
-  const sortBy = ref<SortKey>('category')
+  const SORTS = ['category', 'amount', 'next', 'age'] as const
+  type SortKey = (typeof SORTS)[number]
+  const sortBy = ref<SortKey>(
+    SORTS.find(key => key === route.query.sort) ?? 'category'
+  )
 
   type Tab = 'current' | 'ended'
-  const tab = ref<Tab>('current')
+  const tab = ref<Tab>(route.query.tab === 'ended' ? 'ended' : 'current')
+
+  // Kept in the address, so that Back from a series' transactions returns
+  // to the list it was opened from.
+  watch([tab, sortBy], () => {
+    void router.replace({
+      query: {
+        ...(tab.value === 'ended' ? { tab: tab.value } : {}),
+        ...(sortBy.value === 'category' ? {} : { sort: sortBy.value }),
+      },
+    })
+  })
 
   /**
    * The tabs show two different lists, so they are tabs for real: each
@@ -67,14 +122,6 @@
       panel: 'recurrences-panel-current',
     },
     ended: { tab: 'recurrences-tab-ended', panel: 'recurrences-panel-ended' },
-  }
-
-  const PERIOD_LABELS: Record<RecurrencePeriod, string> = {
-    WEEKLY: 'par semaine',
-    FOUR_WEEKLY: 'toutes les 4 semaines',
-    MONTHLY: 'par mois',
-    QUARTERLY: 'par trimestre',
-    YEARLY: 'par an',
   }
 
   const formatMediumDate = (iso: string): string => formatDate(iso, 'medium')
@@ -131,7 +178,7 @@
       {
         key: 'current',
         label: 'En cours',
-        count: active.value.length + candidates.value.length,
+        count: active.value.length,
       },
       { key: 'ended', label: 'Terminés', count: stopped.value.length },
     ]
@@ -139,6 +186,30 @@
   const stoppedTotal = computed(() =>
     stopped.value.reduce((sum, r) => sum + r.totalPaid, 0)
   )
+  const next = computed(() => nextCharges(active.value))
+  const changes = computed(() => recentChanges(list.value?.recurrences ?? []))
+
+  /** « 18 paiements »: three of them at a grocer's is what gives it away. */
+  const payments = (row: RecurrenceDto): string =>
+    `${row.occurrences} ${plural(row.occurrences, 'paiement')}`
+
+  const fold = (text: string): string =>
+    text
+      .normalize('NFD')
+      .replace(/\p{Diacritic}/gu, '')
+      .toLowerCase()
+  /** The bank's label, when it says more than the name's case or accents. */
+  const bankLabel = (row: RecurrenceDto): string | null =>
+    fold(row.name) === fold(row.label) ? null : row.label
+
+  const candidatesSection = ref<HTMLElement | null>(null)
+  async function showCandidates(): Promise<void> {
+    tab.value = 'current'
+    await nextTick()
+    candidatesSection.value?.scrollIntoView({ block: 'center' })
+    candidatesSection.value?.focus({ preventScroll: true })
+  }
+
   const dismissed = computed(() => list.value?.dismissed ?? [])
   const orphans = computed(() => list.value?.orphans ?? [])
 
@@ -146,6 +217,9 @@
     const copy = [...rows]
     if (sortBy.value === 'age') {
       return copy.sort((a, b) => a.firstDate.localeCompare(b.firstDate))
+    }
+    if (sortBy.value === 'next') {
+      return copy.sort((a, b) => a.nextExpected.localeCompare(b.nextExpected))
     }
     return copy.sort((a, b) => b.monthlyEquivalent - a.monthlyEquivalent)
   }
@@ -230,46 +304,75 @@
     )
   }
 
+  /**
+   * The names dismissed series had on screen. The server names a dismissal
+   * nobody renamed by its merchant key, in lower case and sorted words;
+   * that is all there is after a reload, given a capital at least.
+   */
+  const shownNames = new Map<string, string>()
+  const subscriptionName = (s: SubscriptionSummaryDto): string =>
+    shownNames.get(s.id) ?? s.name.charAt(0).toUpperCase() + s.name.slice(1)
+
   async function decide(
     row: RecurrenceDto,
     decision: 'CONFIRMED' | 'DISMISSED'
-  ): Promise<void> {
-    if (busyKey.value) return
+  ): Promise<boolean> {
+    if (busyKey.value) return false
     busyKey.value = rowKey(row)
     try {
-      list.value = await api.setRecurrenceDecision({
+      const known = new Set(dismissed.value.map(s => s.id))
+      const answer = await api.setRecurrenceDecision({
         merchantKey: row.merchantKey,
         amountBucket: row.amountBucket,
         decision,
       })
+      const added = answer.dismissed.filter(s => !known.has(s.id))
+      if (decision === 'DISMISSED' && added.length === 1) {
+        for (const s of added) shownNames.set(s.id, row.name)
+      }
+      list.value = answer
       toast.success(
         decision === 'DISMISSED'
-          ? `« ${row.name} » retiré des récurrences`
-          : `« ${row.name} » confirmé`
+          ? `« ${row.name} » écarté des récurrences`
+          : `« ${row.name} » confirmé et compté dans le total`
       )
+      return true
     } catch {
-      toast.error("La décision n'a pas pu être enregistrée")
+      toast.error("La décision n'a pas pu être enregistrée. Réessayez.")
+      return false
     } finally {
       busyKey.value = null
     }
   }
 
   /**
-   * The series about to be dismissed. The ✕ sits a thumb away from the
-   * pencil, and a dismissal hides the series until it is restored from
-   * « Écartées » — so it asks first.
+   * The series about to be dismissed: a dismissal hides it until it is
+   * restored from « Écartées », and restoring does not bring a name given
+   * by hand back — so it asks first.
    */
   const dismissing = ref<RecurrenceDto | null>(null)
 
   async function confirmDismiss(): Promise<void> {
     const row = dismissing.value
     if (!row) return
-    await decide(row, 'DISMISSED')
-    dismissing.value = null
+    // A failure leaves the question open, to answer it again.
+    if (await decide(row, 'DISMISSED')) dismissing.value = null
   }
 
   /** The series whose name is being edited, by `rowKey`. */
   const editingKey = ref<string | null>(null)
+
+  const rowRefs = new Map<string, InstanceType<typeof RecurrenceRow>>()
+  function setRowRef(row: RecurrenceDto, el: unknown): void {
+    if (el) {
+      rowRefs.set(rowKey(row), el as InstanceType<typeof RecurrenceRow>)
+    } else rowRefs.delete(rowKey(row))
+  }
+
+  function stopEditing(row: RecurrenceDto): void {
+    editingKey.value = null
+    void nextTick(() => rowRefs.get(rowKey(row))?.focusMenu())
+  }
 
   async function rename(
     row: RecurrenceDto,
@@ -283,7 +386,7 @@
         amountBucket: row.amountBucket,
         name,
       })
-      editingKey.value = null
+      stopEditing(row)
     } catch {
       toast.error("Le nom n'a pas pu être enregistré")
     } finally {
@@ -292,26 +395,48 @@
   }
 
   /**
-   * Forget a subscription: a dismissed one comes back as detection reads
-   * it; a followed one no series answers any more simply goes.
+   * Take a dismissal back: the series returns as detection reads it, in
+   * whichever tab it belongs to, which the message names.
    */
-  async function forget(
-    subscription: SubscriptionSummaryDto,
-    done: string
-  ): Promise<void> {
+  async function restore(subscription: SubscriptionSummaryDto): Promise<void> {
     if (busyKey.value) return
     busyKey.value = subscription.id
     try {
+      const known = new Set(list.value?.recurrences.map(rowKey))
       list.value = await api.deleteSubscription(subscription.id)
-      toast.success(done)
+      const back = list.value.recurrences.find(r => !known.has(rowKey(r)))
+      toast.success(
+        back
+          ? `« ${back.name} » rétabli dans « ${back.status === 'STOPPED' ? 'Terminés' : 'En cours'} »`
+          : `« ${subscriptionName(subscription)} » n'est plus écarté`
+      )
     } catch {
-      toast.error("L'abonnement n'a pas pu être oublié")
+      toast.error("La récurrence n'a pas pu être rétablie. Réessayez.")
     } finally {
       busyKey.value = null
     }
   }
 
-  onMounted(load)
+  /** Stop following a subscription no series answers any more. */
+  async function unfollow(subscription: SubscriptionSummaryDto): Promise<void> {
+    if (busyKey.value) return
+    busyKey.value = subscription.id
+    try {
+      list.value = await api.deleteSubscription(subscription.id)
+      toast.success(`« ${subscriptionName(subscription)} » n'est plus suivi`)
+    } catch {
+      toast.error("L'abonnement n'a pas pu être retiré. Réessayez.")
+    } finally {
+      busyKey.value = null
+    }
+  }
+
+  onMounted(async () => {
+    await load()
+    if (!returnTo) return
+    await nextTick()
+    window.scrollTo({ top: returnTo })
+  })
 </script>
 
 <template>
@@ -337,68 +462,128 @@
 
     <template v-else-if="list">
       <BaseCard class="mb-6" data-testid="recurrences-total">
-        <p class="text-sm text-gray-500 dark:text-gray-400">
-          {{ active.length }}
-          {{ active.length > 1 ? 'charges actives' : 'charge active' }}
-        </p>
-        <p
-          class="mt-1 text-3xl font-semibold tabular-nums text-gray-900 dark:text-gray-100"
-        >
-          {{ formatCurrency(list.monthlyTotal) }}
-          <span class="text-base font-normal text-gray-500 dark:text-gray-400"
-            >/ mois</span
+        <div class="sm:flex sm:items-start sm:justify-between sm:gap-8">
+          <div>
+            <p class="text-sm text-gray-500 dark:text-gray-400">
+              {{ active.length }}
+              {{ plural(active.length, 'charge') }} en cours
+            </p>
+            <p
+              class="mt-1 text-3xl font-semibold tabular-nums text-gray-900 dark:text-gray-100"
+            >
+              {{ formatCurrency(list.monthlyTotal) }}
+              <span
+                class="text-base font-normal text-gray-500 dark:text-gray-400"
+                >/ mois</span
+              >
+            </p>
+            <p
+              v-if="list.monthlyTotal > 0"
+              class="text-sm tabular-nums text-gray-600 dark:text-gray-400"
+              data-testid="recurrences-yearly"
+            >
+              soit {{ formatEuros(list.monthlyTotal * 12) }} par an
+            </p>
+            <TransactionsLink
+              v-if="seriesLink(active, 'Charges actives')"
+              :to="seriesLink(active, 'Charges actives')!"
+              subject="toutes les charges actives"
+              class="mt-1"
+              data-testid="recurrences-total-link"
+            >
+              Voir les transactions
+            </TransactionsLink>
+            <p
+              v-if="list.monthlyTotal > 0"
+              class="mt-2 flex flex-wrap items-center gap-x-1 text-xs text-gray-500 dark:text-gray-400"
+            >
+              <template
+                v-for="(part, index) in [
+                  {
+                    key: 'essential',
+                    nature: 'ESSENTIAL' as Nature,
+                    label: 'Essentiel',
+                    amount: list.byNature.essential,
+                  },
+                  {
+                    key: 'pleasure',
+                    nature: 'PLEASURE' as Nature,
+                    label: 'Plaisir',
+                    amount: list.byNature.pleasure,
+                  },
+                  {
+                    key: 'unclassified',
+                    nature: null as Nature,
+                    label: 'Non classé',
+                    amount: list.byNature.unclassified,
+                  },
+                ].filter(p => p.key !== 'unclassified' || p.amount > 0)"
+                :key="part.key"
+              >
+                <span v-if="index > 0" aria-hidden="true">·</span>
+                <span class="inline-flex items-center">
+                  {{ part.label }} {{ formatCurrency(part.amount) }}
+                  <TransactionsLink
+                    v-if="natureLink(part.nature, part.label)"
+                    :to="natureLink(part.nature, part.label)!"
+                    :subject="`Charges actives · ${part.label}`"
+                    icon-only
+                    class="-my-1 h-6 w-6"
+                    :data-testid="`recurrences-nature-link-${part.key}`"
+                  />
+                </span>
+              </template>
+            </p>
+          </div>
+          <dl
+            v-if="
+              next.length > 0 ||
+              changes.appeared.length > 0 ||
+              changes.ended.length > 0
+            "
+            class="mt-4 space-y-3 border-t border-gray-100 pt-4 text-sm sm:mt-0 sm:w-72 sm:shrink-0 sm:border-t-0 sm:pt-0 dark:border-slate-800"
           >
-        </p>
-        <TransactionsLink
-          v-if="seriesLink(active, 'Charges actives')"
-          :to="seriesLink(active, 'Charges actives')!"
-          subject="toutes les charges actives"
-          class="mt-1"
-          data-testid="recurrences-total-link"
+            <div v-if="next[0]" data-testid="recurrences-next">
+              <dt class="text-xs text-gray-500 dark:text-gray-400">
+                Prochain prélèvement attendu
+              </dt>
+              <dd class="text-gray-900 dark:text-gray-100">
+                {{ nameList(next, 1) }}, vers le
+                {{ formatMediumDate(dayOf(next[0].nextExpected)) }}
+              </dd>
+            </div>
+            <div
+              v-if="changes.appeared.length > 0"
+              data-testid="recurrences-appeared"
+            >
+              <dt class="text-xs text-gray-500 dark:text-gray-400">
+                Apparues depuis {{ CHANGE_MONTHS }} mois
+              </dt>
+              <dd class="break-words text-gray-900 dark:text-gray-100">
+                {{ nameList(changes.appeared) }}
+              </dd>
+            </div>
+            <div v-if="changes.ended.length > 0" data-testid="recurrences-gone">
+              <dt class="text-xs text-gray-500 dark:text-gray-400">
+                Arrêtées depuis {{ CHANGE_MONTHS }} mois
+              </dt>
+              <dd class="break-words text-gray-900 dark:text-gray-100">
+                {{ nameList(changes.ended) }}
+              </dd>
+            </div>
+          </dl>
+        </div>
+        <BaseButton
+          v-if="candidates.length > 0"
+          variant="tinted"
+          size="sm"
+          class="mt-4"
+          data-testid="show-candidates"
+          @click="showCandidates"
         >
-          Voir les transactions
-        </TransactionsLink>
-        <p
-          v-if="list.monthlyTotal > 0"
-          class="mt-2 flex flex-wrap items-center gap-x-1 text-xs text-gray-500 dark:text-gray-400"
-        >
-          <template
-            v-for="(part, index) in [
-              {
-                key: 'essential',
-                nature: 'ESSENTIAL' as Nature,
-                label: 'Essentiel',
-                amount: list.byNature.essential,
-              },
-              {
-                key: 'pleasure',
-                nature: 'PLEASURE' as Nature,
-                label: 'Plaisir',
-                amount: list.byNature.pleasure,
-              },
-              {
-                key: 'unclassified',
-                nature: null as Nature,
-                label: 'Non classé',
-                amount: list.byNature.unclassified,
-              },
-            ].filter(p => p.key !== 'unclassified' || p.amount > 0)"
-            :key="part.key"
-          >
-            <span v-if="index > 0" aria-hidden="true">·</span>
-            <span class="inline-flex items-center">
-              {{ part.label }} {{ formatCurrency(part.amount) }}
-              <TransactionsLink
-                v-if="natureLink(part.nature, part.label)"
-                :to="natureLink(part.nature, part.label)!"
-                :subject="`Charges actives · ${part.label}`"
-                icon-only
-                class="-my-1 h-6 w-6"
-                :data-testid="`recurrences-nature-link-${part.key}`"
-              />
-            </span>
-          </template>
-        </p>
+          {{ candidates.length }}
+          {{ plural(candidates.length, 'charge') }} à confirmer
+        </BaseButton>
       </BaseCard>
 
       <EmptyState
@@ -408,8 +593,14 @@
           orphans.length === 0
         "
         title="Aucune charge récurrente détectée"
-        description="Une charge apparaît ici dès qu'elle revient trois fois au même montant et au même rythme."
-      />
+        description="Une charge apparaît ici dès qu'elle revient trois fois au même montant et au même rythme. Vous pouvez aussi en suivre une vous-même : dans Transactions, ouvrez les actions d'une dépense et choisissez « Suivre comme abonnement »."
+      >
+        <template #action>
+          <TransactionsLink :to="{ path: '/transactions' }" size="md">
+            Ouvrir Transactions
+          </TransactionsLink>
+        </template>
+      </EmptyState>
 
       <template v-else>
         <SegmentedControl
@@ -451,6 +642,7 @@
             >
               <option value="category">Grouper par catégorie</option>
               <option value="amount">Trier par montant</option>
+              <option value="next">Trier par prochaine date</option>
               <option value="age">Trier par ancienneté</option>
             </select>
           </div>
@@ -460,7 +652,7 @@
             :key="group.key"
             as="section"
             padding="none"
-            class="mb-4 overflow-hidden"
+            class="mb-4"
             data-testid="recurrence-group"
           >
             <header
@@ -492,99 +684,64 @@
               </span>
             </header>
             <ul class="divide-y divide-gray-100 dark:divide-slate-800">
-              <li
+              <RecurrenceRow
                 v-for="row in group.rows"
                 :key="row.id"
-                class="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                :ref="el => setRowRef(row, el)"
+                :row="row"
+                :editing="editingKey === rowKey(row)"
+                :busy="busyKey !== null"
                 data-testid="recurrence-row"
+                @open="openTransactions(row)"
+                @edit="editingKey = rowKey(row)"
+                @rename="name => rename(row, name)"
+                @cancel-edit="stopEditing(row)"
+                @dismiss="dismissing = row"
               >
-                <RecurrenceNameEditor
-                  v-if="editingKey === rowKey(row)"
-                  :name="row.name"
-                  :named="row.named"
-                  :saving="busyKey !== null"
-                  @save="name => rename(row, name)"
-                  @cancel="editingKey = null"
-                />
-                <button
-                  v-else
-                  type="button"
-                  class="min-w-0 flex-1 text-left"
-                  :aria-label="`Voir les transactions de ${row.name}`"
-                  @click="openTransactions(row)"
-                >
-                  <span class="flex min-w-0 items-center gap-1.5">
-                    <span
-                      class="truncate font-medium text-gray-900 hover:underline dark:text-gray-100"
-                      data-testid="recurrence-name"
-                      >{{ row.name }}</span
-                    >
-                    <DivisorBadge :divisor="row.divisor" />
-                  </span>
+                <template #amount>
+                  {{ formatCurrency(row.amount) }}
                   <span
-                    v-if="row.name !== row.label"
-                    class="block text-xs break-words text-gray-500 sm:truncate dark:text-gray-400"
-                    >{{ row.label }}</span
+                    class="text-xs font-normal text-gray-500 dark:text-gray-400"
+                    >/ {{ PERIOD_UNITS[row.period] }}</span
                   >
-                  <span
-                    class="block text-xs text-gray-500 sm:truncate dark:text-gray-400"
-                  >
-                    {{
-                      row.subcategoryName ??
-                      row.categoryName ??
-                      'Sans catégorie'
-                    }}
-                    · depuis {{ formatMonthInline(row.firstDate) }} ·
-                    {{ formatCurrency(row.totalPaid) }} payés
-                  </span>
-                </button>
-                <!-- The pencil and the ✕ sit either side of the amount:
-                     a thumb aiming at one no longer lands on the other. -->
-                <div
-                  class="flex items-center justify-between gap-3 sm:justify-end sm:gap-4"
+                </template>
+                <!-- What it weighs over the horizon its rhythm hides. -->
+                <span
+                  class="float-right ml-3 tabular-nums"
+                  data-testid="recurrence-equivalent"
                 >
-                  <BaseIconButton
-                    :disabled="busyKey !== null"
-                    :label="`Renommer ${row.name}`"
-                    data-testid="rename-recurrence"
-                    @click="editingKey = rowKey(row)"
-                  >
-                    <IconPencil />
-                  </BaseIconButton>
-                  <div
-                    class="min-w-0 flex-1 text-right sm:min-w-40 sm:flex-none"
-                  >
-                    <span
-                      class="block tabular-nums font-medium text-gray-900 dark:text-gray-100"
-                      >{{ formatCurrency(row.amount) }}
-                      <span
-                        class="text-xs font-normal text-gray-500 dark:text-gray-400"
-                        >{{ PERIOD_LABELS[row.period] }}</span
-                      ></span
-                    >
-                    <span
-                      v-if="row.period !== 'MONTHLY'"
-                      class="block text-xs tabular-nums text-gray-500 dark:text-gray-400"
-                      >soit {{ formatCurrency(row.monthlyEquivalent) }} /
-                      mois</span
-                    >
-                  </div>
-                  <BaseIconButton
-                    variant="danger"
-                    :disabled="busyKey !== null"
-                    :label="`Écarter ${row.name} : ce n'est pas un abonnement`"
-                    data-testid="dismiss-recurrence"
-                    @click="dismissing = row"
-                  >
-                    <IconClose />
-                  </BaseIconButton>
-                </div>
-              </li>
+                  soit
+                  {{
+                    row.period === 'MONTHLY'
+                      ? `${formatEuros(row.monthlyEquivalent * 12)} / an`
+                      : `${formatCurrency(row.monthlyEquivalent)} / mois`
+                  }}
+                </span>
+                <p>
+                  {{
+                    row.subcategoryName ?? row.categoryName ?? 'Sans catégorie'
+                  }}
+                </p>
+                <p>
+                  {{ isLate(row) ? 'Attendu depuis le' : 'Prochain vers le' }}
+                  {{ formatMediumDate(dayOf(row.nextExpected)) }}
+                </p>
+                <p>
+                  Depuis {{ formatMonthInline(row.firstDate) }} ·
+                  {{ formatCurrency(row.totalPaid) }} en
+                  {{ payments(row) }}
+                </p>
+                <p v-if="bankLabel(row)" class="break-words">
+                  Libellé : {{ bankLabel(row) }}
+                </p>
+              </RecurrenceRow>
             </ul>
           </BaseCard>
 
           <section
             v-if="candidates.length > 0"
+            ref="candidatesSection"
+            tabindex="-1"
             class="mb-4 rounded-xl border border-dashed border-gray-300 bg-white p-4 dark:border-slate-700 dark:bg-slate-900"
             data-testid="recurrence-candidates"
           >
@@ -616,8 +773,8 @@
                   </span>
                   <span class="text-xs text-gray-500 dark:text-gray-400">
                     {{ formatCurrency(row.amount) }}
-                    {{ PERIOD_LABELS[row.period] }} · le
-                    {{ formatMediumDate(row.lastDate) }}
+                    {{ PERIOD_LABELS[row.period] }} · {{ payments(row) }}, le
+                    dernier le {{ formatMediumDate(dayOf(row.lastDate)) }}
                   </span>
                 </button>
                 <div class="flex gap-2">
@@ -629,15 +786,16 @@
                   >
                     Confirmer
                   </BaseButton>
-                  <BaseIconButton
-                    variant="danger"
+                  <BaseButton
+                    size="sm"
+                    variant="secondary"
                     :disabled="busyKey !== null"
-                    :label="`Écarter ${row.name} : ce n'est pas un abonnement`"
+                    :aria-label="`Écarter ${row.name} : ce n'est pas un abonnement`"
                     data-testid="dismiss-recurrence"
                     @click="dismissing = row"
                   >
-                    <IconClose />
-                  </BaseIconButton>
+                    Écarter
+                  </BaseButton>
                 </div>
               </li>
             </ul>
@@ -661,7 +819,7 @@
             v-else
             as="section"
             padding="none"
-            class="mb-4 overflow-hidden"
+            class="mb-4"
             data-testid="recurrence-ended"
           >
             <header
@@ -688,90 +846,43 @@
               </span>
             </header>
             <ul class="divide-y divide-gray-100 dark:divide-slate-800">
-              <li
+              <RecurrenceRow
                 v-for="row in stopped"
                 :key="row.id"
-                class="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                :ref="el => setRowRef(row, el)"
+                :row="row"
+                :editing="editingKey === rowKey(row)"
+                :busy="busyKey !== null"
                 data-testid="ended-row"
+                @open="openTransactions(row)"
+                @edit="editingKey = rowKey(row)"
+                @rename="name => rename(row, name)"
+                @cancel-edit="stopEditing(row)"
+                @dismiss="dismissing = row"
               >
-                <RecurrenceNameEditor
-                  v-if="editingKey === rowKey(row)"
-                  :name="row.name"
-                  :named="row.named"
-                  :saving="busyKey !== null"
-                  @save="name => rename(row, name)"
-                  @cancel="editingKey = null"
-                />
-                <button
-                  v-else
-                  type="button"
-                  class="min-w-0 flex-1 text-left"
-                  :aria-label="`Voir les transactions de ${row.name}`"
-                  @click="openTransactions(row)"
-                >
-                  <span class="flex min-w-0 items-center gap-1.5">
-                    <span
-                      class="truncate font-medium text-gray-900 hover:underline dark:text-gray-100"
-                      data-testid="recurrence-name"
-                      >{{ row.name }}</span
-                    >
-                    <DivisorBadge :divisor="row.divisor" />
-                  </span>
+                <template #amount>
+                  {{ formatCurrency(row.totalPaid) }}
                   <span
-                    v-if="row.name !== row.label"
-                    class="block text-xs break-words text-gray-500 sm:truncate dark:text-gray-400"
-                    >{{ row.label }}</span
+                    class="text-xs font-normal text-gray-500 dark:text-gray-400"
+                    >en {{ payments(row) }}</span
                   >
-                  <span
-                    class="block text-xs text-gray-500 sm:truncate dark:text-gray-400"
-                  >
-                    {{
-                      row.subcategoryName ??
-                      row.categoryName ??
-                      'Sans catégorie'
-                    }}
-                    · {{ formatMonthInline(row.firstDate) }} →
-                    {{ formatMonthInline(row.lastDate) }} ·
-                    {{ formatDuration(row) }}
-                  </span>
-                </button>
-                <!-- The pencil and the ✕ sit either side of the amount:
-                     a thumb aiming at one no longer lands on the other. -->
-                <div
-                  class="flex items-center justify-between gap-3 sm:justify-end sm:gap-4"
-                >
-                  <BaseIconButton
-                    :disabled="busyKey !== null"
-                    :label="`Renommer ${row.name}`"
-                    data-testid="rename-recurrence"
-                    @click="editingKey = rowKey(row)"
-                  >
-                    <IconPencil />
-                  </BaseIconButton>
-                  <div
-                    class="min-w-0 flex-1 text-right sm:min-w-40 sm:flex-none"
-                  >
-                    <span
-                      class="block tabular-nums font-medium text-gray-900 dark:text-gray-100"
-                      >{{ formatCurrency(row.totalPaid) }}</span
-                    >
-                    <span
-                      class="block text-xs tabular-nums text-gray-500 dark:text-gray-400"
-                      >dernier tarif {{ formatCurrency(row.amount) }}
-                      {{ PERIOD_LABELS[row.period] }}</span
-                    >
-                  </div>
-                  <BaseIconButton
-                    variant="danger"
-                    :disabled="busyKey !== null"
-                    :label="`Écarter ${row.name} : ce n'est pas un abonnement`"
-                    data-testid="dismiss-recurrence"
-                    @click="dismissing = row"
-                  >
-                    <IconClose />
-                  </BaseIconButton>
-                </div>
-              </li>
+                </template>
+                <p>
+                  {{
+                    row.subcategoryName ?? row.categoryName ?? 'Sans catégorie'
+                  }}
+                </p>
+                <p>
+                  {{ formatMonthInline(row.firstDate) }} →
+                  {{ formatMonthInline(row.lastDate) }} ·
+                  {{ formatDuration(row) }} · dernier montant
+                  {{ formatCurrency(row.amount) }}
+                  {{ PERIOD_LABELS[row.period] }}
+                </p>
+                <p v-if="bankLabel(row)" class="break-words">
+                  Libellé : {{ bankLabel(row) }}
+                </p>
+              </RecurrenceRow>
             </ul>
           </BaseCard>
         </div>
@@ -782,26 +893,30 @@
           class="mb-4"
           data-testid="recurrence-dismissed"
         >
-          <summary
-            class="cursor-pointer text-sm font-semibold text-gray-800 dark:text-gray-200"
-          >
+          <h2 class="text-sm font-semibold text-gray-800 dark:text-gray-200">
             Écartées ({{ dismissed.length }})
-          </summary>
+          </h2>
+          <p class="text-xs text-gray-500 dark:text-gray-400">
+            Vous avez dit que ce ne sont pas des abonnements : elles ne comptent
+            plus dans vos charges.
+          </p>
           <ul class="mt-2 divide-y divide-gray-100 dark:divide-slate-800">
             <li
               v-for="subscription in dismissed"
               :key="subscription.id"
               class="flex items-center justify-between gap-2 py-2 text-sm"
             >
-              <span class="truncate text-gray-700 dark:text-gray-300">
-                {{ subscription.name }}
+              <span
+                class="min-w-0 break-words text-gray-700 dark:text-gray-300"
+              >
+                {{ subscriptionName(subscription) }}
               </span>
               <BaseButton
                 size="sm"
                 variant="tinted"
                 :disabled="busyKey !== null"
                 data-testid="restore-recurrence"
-                @click="forget(subscription, 'Récurrence rétablie')"
+                @click="restore(subscription)"
               >
                 Rétablir
               </BaseButton>
@@ -815,13 +930,12 @@
           data-testid="recurrence-orphans"
         >
           <h2 class="text-sm font-semibold text-amber-900 dark:text-amber-200">
-            Suivis sans échéance retrouvée ({{ orphans.length }})
+            Suivis sans paiement retrouvé ({{ orphans.length }})
           </h2>
           <p class="mb-2 text-xs text-amber-800 dark:text-amber-300">
             Vous suivez ces abonnements, mais aucune dépense ne leur correspond
             plus : leurs transactions ont peut-être été supprimées ou
-            reclassées. Oubliez-les, ou rattachez-leur un paiement depuis la
-            page Transactions.
+            reclassées. Vous pouvez cesser de les suivre.
           </p>
           <ul class="divide-y divide-amber-100 dark:divide-amber-800/50">
             <li
@@ -829,21 +943,35 @@
               :key="subscription.id"
               class="flex items-center justify-between gap-2 py-2 text-sm"
             >
-              <span class="truncate text-gray-800 dark:text-gray-200">
-                {{ subscription.name }}
+              <span
+                class="min-w-0 break-words text-gray-800 dark:text-gray-200"
+              >
+                {{ subscriptionName(subscription) }}
               </span>
               <BaseButton
                 size="sm"
                 variant="secondary"
                 :disabled="busyKey !== null"
                 data-testid="forget-orphan"
-                @click="forget(subscription, `« ${subscription.name} » oublié`)"
+                @click="unfollow(subscription)"
               >
-                Oublier
+                Ne plus suivre
               </BaseButton>
             </li>
           </ul>
         </section>
+
+        <p
+          class="text-xs text-gray-500 dark:text-gray-400"
+          data-testid="recurrences-help"
+        >
+          Une charge manque ? Dans
+          <TransactionsLink :to="{ path: '/transactions' }"
+            >Transactions</TransactionsLink
+          >, ouvrez les actions d'une de ses dépenses et choisissez « Suivre
+          comme abonnement ». Une ligne est une simple habitude d'achat, des
+          courses par exemple ? Son menu « … » permet de l'écarter.
+        </p>
       </template>
     </template>
 
@@ -859,8 +987,12 @@
       <span class="font-medium text-gray-900 dark:text-gray-100"
         >« {{ dismissing?.name }} »</span
       >
-      ne sera plus proposée comme abonnement. Vous pourrez la rétablir depuis la
-      liste « Écartées ».
+      ({{ dismissing ? payments(dismissing) : '' }}) sortira de vos récurrences
+      et ne comptera plus dans vos charges. Vos transactions ne changent pas, et
+      la liste « Écartées » permet de la rétablir<template
+        v-if="dismissing?.named"
+        >, sans le nom que vous lui avez donné</template
+      >.
     </ConfirmDialog>
   </PageShell>
 </template>
