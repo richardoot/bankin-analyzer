@@ -162,13 +162,15 @@
           >
             <template v-if="importCategoriesFromFile">
               Chaque transaction prend la catégorie et la sous-catégorie écrites
-              dans le fichier. Une sous-catégorie inconnue est créée ; si la
-              catégorie n’existe pas chez vous, la transaction reste à classer.
+              dans le fichier. Une sous-catégorie inconnue est créée&nbsp;; si
+              la catégorie n’existe pas chez vous, la transaction reste à
+              classer.
             </template>
             <template v-else>
               Les catégories du fichier sont ignorées. Chaque transaction est
               classée automatiquement parmi vos catégories existantes, sans en
-              créer ; celles qui n’y trouvent pas leur place restent à classer.
+              créer&nbsp;; celles qui n’y trouvent pas leur place restent à
+              classer.
             </template>
           </p>
         </div>
@@ -206,8 +208,8 @@
         class="mt-4"
         data-testid="theme-not-remembered"
       >
-        Le thème est appliqué, mais votre navigateur refuse de le mémoriser : il
-        sera perdu au prochain chargement de la page.
+        Le thème est appliqué, mais votre navigateur refuse de le
+        mémoriser&nbsp;: il sera perdu au prochain chargement de la page.
       </InlineAlert>
     </SettingsCard>
 

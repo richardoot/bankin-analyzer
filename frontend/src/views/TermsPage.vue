@@ -22,7 +22,7 @@
         Finance Analyzer permet d’importer, de catégoriser et d’analyser ses
         finances personnelles. La synchronisation bancaire se fait au nom de
         votre propre application Enable Banking, que vous créez et déclarez
-        vous-même ; l’accès aux comptes repose sur le consentement que vous
+        vous-même&nbsp;; l’accès aux comptes repose sur le consentement que vous
         donnez à votre banque (DSP2), en lecture seule, et reste révocable à
         tout moment auprès d’elle.
       </p>
@@ -45,16 +45,16 @@
       <p>
         Vous restez responsable de vos identifiants de connexion et de votre
         application Enable Banking (App ID et clé privée). La clé privée n’est
-        téléchargeable qu’une fois depuis le Control Panel d’Enable Banking :
-        conservez-en une copie en lieu sûr.
+        téléchargeable qu’une fois depuis le Control Panel d’Enable
+        Banking&nbsp;: conservez-en une copie en lieu sûr.
       </p>
     </LegalSection>
 
     <LegalSection title="Disponibilité et résiliation">
       <p>
         Le service est fourni tel quel, sans garantie de disponibilité. Vous
-        pouvez supprimer votre compte à tout moment ; cette suppression efface
-        vos données conformément à la
+        pouvez supprimer votre compte à tout moment&nbsp;; cette suppression
+        efface vos données conformément à la
         <RouterLink to="/privacy">politique de confidentialité</RouterLink>.
       </p>
     </LegalSection>

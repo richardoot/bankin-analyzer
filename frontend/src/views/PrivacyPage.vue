@@ -43,23 +43,25 @@
     <LegalSection title="Quelles données sont enregistrées">
       <ul>
         <li>
-          <strong>Votre compte</strong> : votre adresse e-mail et ce qui permet
-          de vous connecter.
+          <strong>Votre compte</strong>&nbsp;: votre adresse e-mail et ce qui
+          permet de vous connecter.
         </li>
         <li>
-          <strong>Vos finances</strong> : vos comptes et vos opérations (date,
-          libellé, montant), importés depuis un fichier ou synchronisés depuis
-          votre banque. Un fichier importé est lu dans votre navigateur : seuls
-          ses opérations et son nom sont enregistrés.
+          <strong>Vos finances</strong>&nbsp;: vos comptes et vos opérations
+          (date, libellé, montant), importés depuis un fichier ou synchronisés
+          depuis votre banque. Un fichier importé est lu dans votre
+          navigateur&nbsp;: seuls ses opérations et son nom sont enregistrés.
         </li>
         <li>
-          <strong>Ce que vous ajoutez</strong> : catégories, notes, étiquettes,
-          budgets, et le nom des personnes à qui vous demandez un remboursement.
+          <strong>Ce que vous ajoutez</strong>&nbsp;: catégories, notes,
+          étiquettes, budgets, et le nom des personnes à qui vous demandez un
+          remboursement.
         </li>
         <li>
-          <strong>Si vous connectez une banque</strong> : l’IBAN et le solde de
-          vos comptes, et chaque opération telle que la banque l’a transmise, y
-          compris le nom de l’émetteur ou du bénéficiaire quand elle le donne.
+          <strong>Si vous connectez une banque</strong>&nbsp;: l’IBAN et le
+          solde de vos comptes, et chaque opération telle que la banque l’a
+          transmise, y compris le nom de l’émetteur ou du bénéficiaire quand
+          elle le donne.
         </li>
       </ul>
       <p>
@@ -75,18 +77,18 @@
         ni vendues, ni utilisées à des fins publicitaires.
       </p>
       <p>
-        Une seule chose est mise en commun entre utilisateurs : les catégories
-        choisies pour un même marchand. Si au moins deux personnes ont classé un
-        marchand de la même façon, cette catégorie peut être appliquée aux
-        opérations des autres. Personne ne voit pour autant vos libellés, vos
-        montants ni votre identité.
+        Une seule chose est mise en commun entre utilisateurs&nbsp;: les
+        catégories choisies pour un même marchand. Si au moins deux personnes
+        ont classé un marchand de la même façon, cette catégorie peut être
+        appliquée aux opérations des autres. Personne ne voit pour autant vos
+        libellés, vos montants ni votre identité.
       </p>
     </LegalSection>
 
     <LegalSection title="Qui les reçoit">
       <p>
         L’application s’appuie sur des services extérieurs. Chacun reçoit ce
-        qu’il lui faut pour son rôle :
+        qu’il lui faut pour son rôle&nbsp;:
       </p>
       <dl class="space-y-3" data-testid="privacy-recipients">
         <div>
@@ -115,7 +117,7 @@
         <div>
           <dt>Enable Banking</dt>
           <dd>
-            Fait le lien avec votre banque, si vous en connectez une : les
+            Fait le lien avec votre banque, si vous en connectez une&nbsp;: les
             données qu’elle transmet passent par lui. Il reçoit aussi un
             identifiant interne et, quand vous connectez une banque ou lancez
             vous-même une synchronisation, votre adresse IP et le type de votre
@@ -146,7 +148,7 @@
     <LegalSection title="Ce que lit l’intelligence artificielle">
       <ul data-testid="privacy-ai">
         <li>
-          <strong>Pour classer une opération</strong> : son libellé, son
+          <strong>Pour classer une opération</strong>&nbsp;: son libellé, son
           montant, si c’est une dépense ou un revenu, la liste de vos catégories
           et, après une synchronisation, jusqu’à deux libellés proches que vous
           avez déjà classés. C’est automatique après une synchronisation, pour
@@ -155,20 +157,20 @@
           catégories du fichier » dans les réglages.
         </li>
         <li>
-          <strong>Pour choisir une icône</strong> : le nom des catégories et
-          sous-catégories qui n’en ont pas.
+          <strong>Pour choisir une icône</strong>&nbsp;: le nom des catégories
+          et sous-catégories qui n’en ont pas.
         </li>
         <li>
-          <strong>Pour rédiger le résumé du mois</strong>, quand vous l’ouvrez :
-          vos totaux du mois (dépenses, revenus, épargne) et les changements
-          relevés, avec leurs montants et le nom des catégories, abonnements ou
-          marchands concernés.
+          <strong>Pour rédiger le résumé du mois</strong>, quand vous
+          l’ouvrez&nbsp;: vos totaux du mois (dépenses, revenus, épargne) et les
+          changements relevés, avec leurs montants et le nom des catégories,
+          abonnements ou marchands concernés.
         </li>
       </ul>
       <p>
         L’application n’y joint ni votre adresse e-mail, ni vos IBAN, ni le nom
-        de vos comptes, ni vos notes. Mais un libellé est écrit par la banque :
-        celui d’un virement peut contenir le nom d’une personne.
+        de vos comptes, ni vos notes. Mais un libellé est écrit par la
+        banque&nbsp;: celui d’un virement peut contenir le nom d’une personne.
       </p>
     </LegalSection>
 
@@ -182,10 +184,10 @@
         plusieurs mois, ou créer et régler des remboursements.
       </p>
       <p>
-        Cet accord porte sur tout votre compte : rien ne le limite techniquement
-        à ces actions, et l’application pourrait aussi supprimer des données.
-        Aucun écran ne permet encore de le retirer. Ce qu’elle fait des données
-        lues dépend de ses propres règles.
+        Cet accord porte sur tout votre compte&nbsp;: rien ne le limite
+        techniquement à ces actions, et l’application pourrait aussi supprimer
+        des données. Aucun écran ne permet encore de le retirer. Ce qu’elle fait
+        des données lues dépend de ses propres règles.
       </p>
     </LegalSection>
 
@@ -194,24 +196,25 @@
         L’application n’utilise pas de cookies. Elle garde dans le stockage
         local de votre navigateur votre session de connexion, le thème, vos
         derniers filtres (recherche comprise) et les dernières catégories
-        utilisées. La déconnexion efface la session ; supprimer votre compte
-        efface aussi le reste, sauf le thème. Sinon, il demeure jusqu’à ce que
-        vous vidiez les données du site.
+        utilisées. La déconnexion efface la session&nbsp;; supprimer votre
+        compte efface aussi le reste, sauf le thème. Sinon, il demeure jusqu’à
+        ce que vous vidiez les données du site.
       </p>
     </LegalSection>
 
     <LegalSection title="Conservation et suppression">
       <p>
-        Vos données sont gardées tant que vous ne les supprimez pas : aucun
+        Vos données sont gardées tant que vous ne les supprimez pas&nbsp;: aucun
         effacement automatique n’est prévu. Supprimer des opérations ou annuler
-        une synchronisation n’efface pas la copie de ce que la banque a transmis
-        ; elle disparaît avec votre compte.
+        une synchronisation n’efface pas la copie de ce que la banque a
+        transmis&nbsp;; elle disparaît avec votre compte.
       </p>
       <p>
         Supprimer votre compte, depuis la page « Mon profil », efface de la base
         toutes vos données et votre identité de connexion. Cela n’efface pas ce
         que les services cités plus haut ont déjà reçu, et ne retire pas
-        l’autorisation donnée à votre banque : elle se révoque auprès d’elle.
+        l’autorisation donnée à votre banque&nbsp;: elle se révoque auprès
+        d’elle.
       </p>
       <p>
         La clé privée de votre application Enable Banking est enregistrée

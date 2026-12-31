@@ -235,7 +235,7 @@
         </dl>
 
         <h2 class="mt-5 text-sm font-semibold text-gray-900 dark:text-gray-100">
-          Si vous autorisez, elle pourra :
+          Si vous autorisez, elle pourra&nbsp;:
         </h2>
         <ul
           class="mt-2 list-disc space-y-1.5 pl-5 text-sm text-gray-700 dark:text-gray-300"
@@ -244,7 +244,7 @@
           <li>
             <strong class="font-semibold">lire</strong> vos opérations, budgets,
             récurrences, étiquettes et remboursements, ainsi que votre profil et
-            votre adresse e-mail ;
+            votre adresse e-mail&nbsp;;
           </li>
           <li>
             <strong class="font-semibold">modifier</strong> le classement, les
@@ -253,8 +253,8 @@
           </li>
         </ul>
         <p class="mt-2 text-sm text-gray-700 dark:text-gray-300">
-          Aucun virement n’est possible : Finance Analyzer ne fait que lire vos
-          banques.
+          Aucun virement n’est possible&nbsp;: Finance Analyzer ne fait que lire
+          vos banques.
         </p>
 
         <InlineAlert
@@ -263,9 +263,9 @@
           class="mt-4"
           data-testid="consent-warning"
         >
-          Rien ne le limite à cette liste : elle pourrait aussi supprimer des
-          données ou changer votre mot de passe. Votre accord est conservé, et
-          aucun écran ne permet encore de le retirer.
+          Rien ne le limite à cette liste&nbsp;: elle pourrait aussi supprimer
+          des données ou changer votre mot de passe. Votre accord est conservé,
+          et aucun écran ne permet encore de le retirer.
         </InlineAlert>
 
         <InlineAlert
@@ -310,15 +310,15 @@
             L’application n’a reçu aucun accès à votre compte.
           </template>
           <template v-else-if="state === 'alreadyApproved'">
-            Vous aviez donné votre accord à cette application : elle retrouve
-            son accès sans nouvelle question.
+            Vous aviez donné votre accord à cette application&nbsp;: elle
+            retrouve son accès sans nouvelle question.
           </template>
           <template v-else>L’application a accès à votre compte.</template>
           Retour vers
           <span class="font-medium break-words" data-testid="consent-return">{{
             destination.address
-          }}</span>. Si rien ne s’ouvre, revenez-y vous-même : cette page peut
-          être fermée.
+          }}</span>. Si rien ne s’ouvre, revenez-y vous-même&nbsp;: cette page
+          peut être fermée.
         </p>
         <div class="mt-6 flex flex-wrap gap-3">
           <BaseButton data-testid="consent-leave" @click="leave">
@@ -349,8 +349,8 @@
             connexion depuis l’application.
           </template>
           <template v-else>
-            Le serveur n’a pas répondu comme prévu. Réessayez sans attendre :
-            une demande expire au bout de quelques minutes.
+            Le serveur n’a pas répondu comme prévu. Réessayez sans
+            attendre&nbsp;: une demande expire au bout de quelques minutes.
           </template>
         </p>
         <div class="mt-6 flex flex-wrap gap-3">
