@@ -1,13 +1,21 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import RecurrencesPage from './RecurrencesPage.vue'
 import { api } from '@/lib/api'
 import type { RecurrenceDto, RecurrenceListDto } from '@/lib/api'
 
 const push = vi.fn()
+const replace = vi.fn()
+const route: { query: Record<string, string> } = { query: {} }
+let leave: () => void = () => {}
 vi.mock('vue-router', () => ({
+  onBeforeRouteLeave: (guard: () => void) => {
+    leave = guard
+  },
+  useRoute: () => route,
   useRouter: () => ({
     push,
+    replace,
     resolve: (to: { path: string }) => ({ href: to.path }),
   }),
   // The totals link to the Transactions page; the route is kept on the
@@ -93,14 +101,35 @@ function listOf(
 
 async function mountPage(list: RecurrenceListDto) {
   vi.spyOn(api, 'getRecurrences').mockResolvedValue(list)
-  const wrapper = mount(RecurrencesPage)
+  const wrapper = mount(RecurrencesPage, { attachTo: document.body })
   await flushPromises()
   return wrapper
 }
 
+/** Open the « … » of the first row and pick one of its actions. */
+async function pick(
+  wrapper: Awaited<ReturnType<typeof mountPage>>,
+  testId: string,
+  row = '[data-testid="recurrence-row"]'
+): Promise<void> {
+  await wrapper.find(`${row} [aria-haspopup="menu"]`).trigger('click')
+  await wrapper.find(`[data-testid="${testId}"]`).trigger('click')
+}
+
+function confirmDialog(): void {
+  document.body
+    .querySelector<HTMLButtonElement>('[data-testid="confirm-dialog-confirm"]')
+    ?.click()
+}
+
+enableAutoUnmount(afterEach)
+
 describe('RecurrencesPage', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
+    route.query = {}
+    replace.mockReset()
+    mockToast.error.mockReset()
     push.mockReset()
     mockToast.success.mockReset()
   })
@@ -109,7 +138,7 @@ describe('RecurrencesPage', () => {
     const wrapper = await mountPage(listOf([recurrence(), rent]))
 
     const total = wrapper.find('[data-testid="recurrences-total"]').text()
-    expect(total).toContain('2 charges actives')
+    expect(total).toContain('2 charges en cours')
     expect(total).toContain('674,99')
   })
 
@@ -171,17 +200,20 @@ describe('RecurrencesPage', () => {
     })
   })
 
-  it('dismisses with an icon that says what it does', async () => {
+  it('says in words, in the menu of a row, what each action does', async () => {
     const wrapper = await mountPage(listOf([recurrence()]))
 
-    const button = wrapper.find('[data-testid="dismiss-recurrence"]')
-    expect(button.text()).toBe('')
-    expect(button.attributes('aria-label')).toBe(
-      "Écarter Netflix : ce n'est pas un abonnement"
+    const trigger = wrapper.get(
+      '[data-testid="recurrence-row"] [aria-haspopup="menu"]'
     )
-    expect(button.attributes('title')).toBe(
-      "Écarter Netflix : ce n'est pas un abonnement"
-    )
+    expect(trigger.attributes('aria-label')).toBe('Actions sur Netflix')
+    await trigger.trigger('click')
+
+    expect(wrapper.findAll('[role="menuitem"]').map(i => i.text())).toEqual([
+      'Voir les transactions',
+      'Renommer',
+      "Ce n'est pas un abonnement",
+    ])
   })
 
   it('shows the service name over the bank label', async () => {
@@ -196,11 +228,10 @@ describe('RecurrencesPage', () => {
     const wrapper = await mountPage(listOf([recurrence()]))
 
     const lines = wrapper
-      .findAll('[data-testid="recurrence-row"] button > span.block')
-      .filter(line => /Prlv Sepa|payés/.test(line.text()))
+      .findAll('[data-testid="recurrence-meta"] p')
+      .filter(line => /Prlv Sepa|paiements/.test(line.text()))
     expect(lines).toHaveLength(2)
     for (const line of lines) {
-      expect(line.classes()).toContain('text-xs')
       expect(line.classes()).not.toContain('truncate')
     }
   })
@@ -211,7 +242,7 @@ describe('RecurrencesPage', () => {
       .spyOn(api, 'renameRecurrence')
       .mockResolvedValue(listOf([{ ...rent, name: 'Loyer', named: true }]))
 
-    await wrapper.find('[data-testid="rename-recurrence"]').trigger('click')
+    await pick(wrapper, 'rename-recurrence')
     await wrapper
       .find('[data-testid="recurrence-name-input"]')
       .setValue('Loyer')
@@ -239,7 +270,7 @@ describe('RecurrencesPage', () => {
         listOf([{ ...recurrence(), name: 'Paypal', named: false }])
       )
 
-    await wrapper.find('[data-testid="rename-recurrence"]').trigger('click')
+    await pick(wrapper, 'rename-recurrence')
     await wrapper.find('[data-testid="recurrence-name-reset"]').trigger('click')
     await flushPromises()
 
@@ -265,22 +296,20 @@ describe('RecurrencesPage', () => {
       })
     )
 
-    const netflixRow = wrapper
-      .findAll('[data-testid="recurrence-row"]')
-      .find(r => r.text().includes('Paypal'))
-    await netflixRow
-      ?.find('[data-testid="dismiss-recurrence"]')
-      .trigger('click')
+    // By category, heaviest first: the rent, then Netflix.
+    await pick(
+      wrapper,
+      'dismiss-recurrence',
+      '[data-testid="recurrence-group"]:last-of-type'
+    )
     await flushPromises()
-    // Nothing yet: the ✕ asks first, naming the series.
+    // Nothing yet: it asks first, naming the series.
     expect(decide).not.toHaveBeenCalled()
     const dialog = document.body.querySelector('[role="dialog"]')
     expect(dialog?.textContent).toContain('Netflix')
-    ;(
-      document.body.querySelector(
-        '[data-testid="confirm-dialog-confirm"]'
-      ) as HTMLButtonElement
-    ).click()
+    // It has a name of its own, which a dismissal taken back loses.
+    expect(dialog?.textContent).toContain('sans le nom')
+    confirmDialog()
     await flushPromises()
 
     expect(decide).toHaveBeenCalledWith({
@@ -376,8 +405,8 @@ describe('RecurrencesPage', () => {
     const wrapper = await mountPage(listOf([recurrence()]))
 
     const row = wrapper.find('[data-testid="recurrence-row"]').text()
-    expect(row).toContain('depuis févr. 2026')
-    expect(row).toContain('133,92')
+    expect(row).toContain('Depuis févr. 2026')
+    expect(row).toMatch(/133,92.€ en\s+8 paiements/)
   })
 
   it('keeps ended charges in their own tab, latest ended first', async () => {
@@ -444,8 +473,192 @@ describe('RecurrencesPage', () => {
     )
 
     const row = wrapper.find('[data-testid="recurrence-row"]').text()
-    expect(row).toContain('toutes les 4 semaines')
+    expect(row).toContain('/ 4 sem.')
     expect(row).toContain('54,17')
+  })
+
+  describe('the head', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date(2026, 8, 20))
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('says what the charges cost a year and what is charged next', async () => {
+      const wrapper = await mountPage(
+        listOf([
+          recurrence(),
+          { ...rent, nextExpected: '2026-10-05T00:00:00.000Z' },
+        ])
+      )
+
+      // 674,99 × 12
+      expect(
+        wrapper
+          .get('[data-testid="recurrences-yearly"]')
+          .text()
+          .replace(/\s/g, ' ')
+      ).toBe('soit 8 100 € par an')
+      expect(wrapper.get('[data-testid="recurrences-next"]').text()).toMatch(
+        /Netflix, vers le\s+1 oct. 2026/
+      )
+    })
+
+    it('says a charge is late rather than coming', async () => {
+      const wrapper = await mountPage(
+        listOf([{ ...recurrence(), nextExpected: '2026-09-15T00:00:00.000Z' }])
+      )
+
+      expect(wrapper.find('[data-testid="recurrences-next"]').exists()).toBe(
+        false
+      )
+      expect(wrapper.get('[data-testid="recurrence-meta"]').text()).toMatch(
+        /Attendu depuis le\s+15 sept. 2026/
+      )
+    })
+
+    it('names what came and went lately', async () => {
+      const wrapper = await mountPage(
+        listOf([
+          rent,
+          recurrence({
+            id: 'rec-disney',
+            name: 'Disney Plus',
+            firstDate: '2026-06-03T00:00:00.000Z',
+          }),
+          recurrence({
+            id: 'rec-gym',
+            name: 'Basic Fit',
+            status: 'STOPPED',
+            lastDate: '2026-07-03T00:00:00.000Z',
+          }),
+        ])
+      )
+
+      expect(
+        wrapper.get('[data-testid="recurrences-appeared"] dd').text()
+      ).toBe('Disney Plus')
+      expect(wrapper.get('[data-testid="recurrences-gone"] dd').text()).toBe(
+        'Basic Fit'
+      )
+    })
+  })
+
+  it('gives the yearly cost of a monthly charge on its row', async () => {
+    const wrapper = await mountPage(listOf([recurrence()]))
+
+    expect(
+      wrapper
+        .get('[data-testid="recurrence-equivalent"]')
+        .text()
+        .replace(/\s+/g, ' ')
+    ).toBe('soit 180 € / an')
+  })
+
+  it('counts the running charges alone, and leads to those to confirm', async () => {
+    const wrapper = await mountPage(
+      listOf([
+        rent,
+        recurrence({ id: 'rec-ugc', status: 'CANDIDATE', name: 'UGC' }),
+      ])
+    )
+    expect(wrapper.get('[data-testid="tab-current"]').text()).toContain('(1)')
+    await wrapper.get('[data-testid="tab-ended"]').trigger('click')
+
+    const button = wrapper.get('[data-testid="show-candidates"]')
+    expect(button.text().replace(/\s+/g, ' ')).toBe('1 charge à confirmer')
+    await button.trigger('click')
+    await flushPromises()
+
+    expect(document.activeElement?.getAttribute('data-testid')).toBe(
+      'recurrence-candidates'
+    )
+  })
+
+  it('keeps the tab and the sort in the address, and reads them back', async () => {
+    const wrapper = await mountPage(listOf([rent]))
+    await wrapper.get('[data-testid="recurrences-sort"]').setValue('next')
+    await wrapper.get('[data-testid="tab-ended"]').trigger('click')
+    expect(replace).toHaveBeenLastCalledWith({
+      query: { tab: 'ended', sort: 'next' },
+    })
+
+    route.query = { tab: 'ended' }
+    const back = await mountPage(listOf([rent]))
+    expect(back.find('[data-testid="ended-empty"]').exists()).toBe(true)
+  })
+
+  it('returns to where the list was left', async () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    window.history.replaceState({ current: '/recurrences' }, '')
+    await mountPage(listOf([rent]))
+    expect(scrollTo).not.toHaveBeenCalled()
+
+    vi.spyOn(window, 'scrollY', 'get').mockReturnValue(640)
+    leave()
+    await mountPage(listOf([rent]))
+    window.history.replaceState(null, '')
+
+    expect(scrollTo).toHaveBeenCalledWith({ top: 640 })
+  })
+
+  it('gives the keyboard back to the row when a rename is cancelled', async () => {
+    const wrapper = await mountPage(listOf([rent]))
+    await pick(wrapper, 'rename-recurrence')
+    await wrapper
+      .get('[data-testid="recurrence-name-editor"]')
+      .trigger('keydown', { key: 'Escape' })
+    await flushPromises()
+
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(
+      'Actions sur Martin Paul'
+    )
+  })
+
+  it('keeps the question open when a dismissal fails', async () => {
+    const wrapper = await mountPage(listOf([rent]))
+    vi.spyOn(api, 'setRecurrenceDecision').mockRejectedValue(new Error('down'))
+    await pick(wrapper, 'dismiss-recurrence')
+    confirmDialog()
+    await flushPromises()
+
+    expect(mockToast.error).toHaveBeenCalled()
+    expect(document.body.querySelector('[role="dialog"]')).not.toBeNull()
+  })
+
+  it('lists a dismissal under the name it had, and says where it returns', async () => {
+    const wrapper = await mountPage(listOf([{ ...rent, status: 'STOPPED' }]))
+    await wrapper.get('[data-testid="tab-ended"]').trigger('click')
+    vi.spyOn(api, 'setRecurrenceDecision').mockResolvedValue(
+      listOf([], {
+        dismissed: [
+          {
+            id: 'sub-rent',
+            // The server only knows its merchant key.
+            name: 'martin paul',
+            state: 'DISMISSED',
+            createdAt: '2026-10-07T00:00:00.000Z',
+          },
+        ],
+      })
+    )
+    await pick(wrapper, 'dismiss-recurrence', '[data-testid="ended-row"]')
+    confirmDialog()
+    await flushPromises()
+    expect(
+      wrapper.get('[data-testid="recurrence-dismissed"]').text()
+    ).toContain('Martin Paul')
+
+    vi.spyOn(api, 'deleteSubscription').mockResolvedValue(
+      listOf([{ ...rent, status: 'STOPPED' }])
+    )
+    await wrapper.get('[data-testid="restore-recurrence"]').trigger('click')
+    await flushPromises()
+    expect(mockToast.success).toHaveBeenLastCalledWith(
+      '« Martin Paul » rétabli dans « Terminés »'
+    )
   })
 
   it('says so when nothing was detected', async () => {

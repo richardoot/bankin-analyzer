@@ -1542,15 +1542,21 @@
   const isMarkingRecurring = ref(false)
   /** The series it can be attached to, loaded as the modal opens. */
   const followedRecurrences = ref<RecurrenceDto[] | null>(null)
+  const followedRecurrencesFailed = ref(false)
 
-  async function openMarkRecurring(tx: TransactionDto): Promise<void> {
-    markRecurringTx.value = tx
+  async function loadFollowedRecurrences(): Promise<void> {
     followedRecurrences.value = null
+    followedRecurrencesFailed.value = false
     try {
       followedRecurrences.value = (await api.getRecurrences()).recurrences
     } catch {
-      followedRecurrences.value = []
+      followedRecurrencesFailed.value = true
     }
+  }
+
+  async function openMarkRecurring(tx: TransactionDto): Promise<void> {
+    markRecurringTx.value = tx
+    await loadFollowedRecurrences()
   }
 
   async function confirmMarkRecurring(
@@ -1567,16 +1573,18 @@
         })
         toast.success(`« ${tx.description} » suivi comme abonnement`)
       } else {
-        const list = await api.linkTransactionToRecurrence({
-          transactionId: tx.id,
-          merchantKey: choice.merchantKey,
-          amountBucket: choice.amountBucket,
-        })
-        const target = list.recurrences.find(
+        // Named as it was chosen: once attached, the line can change the
+        // series' price, hence its key, and even its automatic name.
+        const target = followedRecurrences.value?.find(
           r =>
             r.merchantKey === choice.merchantKey &&
             r.amountBucket === choice.amountBucket
         )
+        await api.linkTransactionToRecurrence({
+          transactionId: tx.id,
+          merchantKey: choice.merchantKey,
+          amountBucket: choice.amountBucket,
+        })
         toast.success(`Rattaché à « ${target?.name ?? 'l’abonnement'} »`)
       }
       markRecurringTx.value = null
@@ -2746,8 +2754,10 @@
       :open="markRecurringTx !== null"
       :transaction="markRecurringTx"
       :recurrences="followedRecurrences"
+      :recurrences-failed="followedRecurrencesFailed"
       :loading="isMarkingRecurring"
       @cancel="markRecurringTx = null"
+      @retry-recurrences="loadFollowedRecurrences"
       @confirm="confirmMarkRecurring"
     />
 
