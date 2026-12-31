@@ -57,6 +57,11 @@
   // The panel is 14rem wide; opened near the right edge of a phone it
   // would run off-screen, so it hangs from whichever side has the room.
   const alignRight = ref(false)
+  /** Same reason, the other way: the last rows of a screen have no room below. */
+  const openUp = ref(false)
+  const PANEL_HEIGHT = 320
+  /** The tab bar of a phone covers the bottom of the window. */
+  const BOTTOM_BAR = 72
   const search = ref('')
   const root = ref<HTMLElement | null>(null)
   const searchInput = ref<HTMLInputElement | null>(null)
@@ -86,6 +91,31 @@
     if (!q) return false
     return !props.tags.some(t => normalize(t.name) === q)
   })
+
+  /**
+   * What Enter does: attach what is already there before creating. « cour »
+   * then Enter used to create a second tag beside « Courses ».
+   */
+  const enterTag = computed(() => {
+    const q = normalize(search.value)
+    if (!q) return null
+    return (
+      filteredTags.value.find(t => normalize(t.name) === q) ??
+      filteredTags.value[0] ??
+      null
+    )
+  })
+
+  function onEnter(): void {
+    const tag = enterTag.value
+    if (!tag) {
+      if (canCreate.value) create()
+      return
+    }
+    if (props.busy) return
+    if (!selectedSet.value.has(tag.id)) emit('attach', tag.id)
+    search.value = ''
+  }
 
   function toggle(tag: TagDto): void {
     if (props.busy) return
@@ -138,8 +168,10 @@
    */
   function openPanel(from: HTMLElement | null): void {
     if (root.value) {
-      const { left } = root.value.getBoundingClientRect()
+      const { left, top, bottom } = root.value.getBoundingClientRect()
       alignRight.value = left + 256 > window.innerWidth
+      const below = window.innerHeight - bottom - BOTTOM_BAR
+      openUp.value = below < PANEL_HEIGHT && top > below
     }
     opener = from
     open.value = true
@@ -193,8 +225,11 @@
 
     <div
       v-if="open"
-      class="absolute z-30 mt-1 w-64 max-w-[calc(100vw-2rem)] rounded-lg border border-gray-200 bg-white p-2 shadow-lg sm:w-56 dark:border-slate-700 dark:bg-slate-800"
-      :class="alignRight ? 'right-0' : 'left-0'"
+      class="absolute z-30 w-64 max-w-[calc(100vw-2rem)] rounded-lg border border-gray-200 bg-white p-2 shadow-lg sm:w-56 dark:border-slate-700 dark:bg-slate-800"
+      :class="[
+        alignRight ? 'right-0' : 'left-0',
+        openUp ? 'bottom-full mb-1' : 'top-full mt-1',
+      ]"
     >
       <input
         ref="searchInput"
@@ -203,7 +238,7 @@
         placeholder="Rechercher ou créer…"
         aria-label="Rechercher ou créer une étiquette"
         class="mb-2 w-full rounded-md border border-gray-200 bg-gray-50 px-2 py-2 text-base text-gray-700 sm:py-1 sm:text-xs focus:border-primary-400 focus:outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-gray-200"
-        @keydown.enter.prevent="canCreate ? create() : null"
+        @keydown.enter.prevent="onEnter"
       />
 
       <ul class="max-h-52 space-y-0.5 overflow-y-auto">
@@ -211,6 +246,9 @@
           <button
             type="button"
             class="flex min-h-[40px] w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs hover:bg-gray-100 sm:min-h-0 disabled:opacity-50 dark:hover:bg-slate-700"
+            :class="
+              enterTag?.id === tag.id ? 'bg-gray-100 dark:bg-slate-700' : ''
+            "
             :disabled="busy"
             :aria-pressed="selectedSet.has(tag.id)"
             @click="toggle(tag)"

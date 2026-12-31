@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { computed, ref, watch } from 'vue'
+  import { computed, nextTick, ref, watch } from 'vue'
   import type {
     RecurrencePeriod,
     ReimbursementDto,
@@ -131,10 +131,24 @@
   // The draft starts from the stored note each time editing opens; the page
   // only learns about it on save.
   const noteDraft = ref('')
+  const rowRoot = ref<HTMLElement | null>(null)
   watch(
     () => props.isEditingNote,
     editing => {
-      if (editing) noteDraft.value = props.transaction.note ?? ''
+      if (editing) {
+        noteDraft.value = props.transaction.note ?? ''
+        return
+      }
+      // Saved or cancelled from the keyboard: it goes on from this line, not
+      // from the top of the page. Left for another control, it stays there.
+      const root = rowRoot.value
+      const focused = document.activeElement
+      if (!root?.contains(focused) || focused?.tagName !== 'INPUT') return
+      void nextTick(() => {
+        Array.from(root.querySelectorAll<HTMLElement>('[data-note-button]'))
+          .find(button => button.offsetParent !== null)
+          ?.focus()
+      })
     }
   )
 
@@ -413,6 +427,7 @@
 
 <template>
   <div
+    ref="rowRoot"
     class="group border-l-4 px-4 py-2.5 transition-colors hover:bg-gray-50 lg:py-3 dark:hover:bg-slate-800"
     :class="[
       {
@@ -620,6 +635,7 @@
           type="button"
           class="relative block max-w-full truncate text-left text-xs italic text-gray-500 pointer-coarse:before:absolute pointer-coarse:before:inset-x-0 pointer-coarse:before:-inset-y-3.5 pointer-coarse:before:content-[''] hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
           :title="transaction.note"
+          data-note-button
           @click="emit('start-note')"
         >
           {{ transaction.note }}
@@ -710,7 +726,8 @@
           v-else
           type="button"
           class="block w-full truncate rounded text-left text-sm text-gray-500 hover:text-gray-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-gray-400 dark:hover:text-gray-300"
-          :title="transaction.note ?? 'Ajouter une note'"
+          :title="transaction.note || 'Ajouter une note'"
+          data-note-button
           @click="emit('start-note')"
         >
           <span v-if="transaction.note" class="block truncate">{{

@@ -28,6 +28,7 @@
   import SingleSettlementModal from '@/components/settlements/SingleSettlementModal.vue'
   import IncomeSettlementModal from '@/components/settlements/IncomeSettlementModal.vue'
   import { availableAmountOf, sureMatch } from '@/lib/settlements'
+  import { mergeSaved, stillMatches } from '@/lib/transactionEdits'
   import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
   import PageShell from '@/components/ui/PageShell.vue'
   import PageHeader from '@/components/ui/PageHeader.vue'
@@ -814,11 +815,6 @@
     return transactionsMeta.value?.totalPages ?? 0
   })
 
-  // Computed: total transactions count
-  const totalTransactions = computed(() => {
-    return transactionsMeta.value?.total ?? 0
-  })
-
   // Computed: page numbers to display
   const visiblePages = computed(() => {
     const pages: number[] = []
@@ -916,7 +912,23 @@
    */
   const isWholeFilterSelected = ref(false)
 
-  const matchingCount = computed(() => transactionsMeta.value?.total ?? 0)
+  /**
+   * Lines edited out of the filter — filed while the list shows « Sans
+   * catégorie », pointed while it shows the unpointed. They stay in place,
+   * so the hand does not lose its position and a mistake is one tap from
+   * being corrected; the counts leave them out, and « Actualiser » drops them.
+   */
+  const departedCount = computed(
+    () =>
+      transactions.value.filter(
+        tx =>
+          editedIds.value.has(tx.id) && !stillMatches(tx, listedFilters.value)
+      ).length
+  )
+
+  const matchingCount = computed(() =>
+    Math.max(0, (transactionsMeta.value?.total ?? 0) - departedCount.value)
+  )
 
   const selectedCount = computed(() =>
     isWholeFilterSelected.value ? matchingCount.value : selectedIds.value.size
@@ -930,7 +942,7 @@
     () =>
       !isWholeFilterSelected.value &&
       isAllSelected.value &&
-      matchingCount.value > transactions.value.length
+      matchingCount.value > transactions.value.length - departedCount.value
   )
 
   function selectWholeFilter() {
@@ -1006,6 +1018,29 @@
     return current ? { current, index } : null
   }
 
+  /**
+   * Rows edited since the list was loaded: the only ones that may have
+   * stopped matching the filters while staying on screen.
+   */
+  const editedIds = ref<Set<string>>(new Set())
+  /** The filters the rows on screen were loaded with. */
+  const listedFilters = ref<TransactionQueryParams>({})
+
+  /**
+   * Change a row where it stands now. Located at the moment of writing, never
+   * from a slot kept across a request: the list may have been sorted, paged
+   * or refreshed in between, and the slot would name another transaction.
+   */
+  function patchRow(
+    id: string,
+    change: (current: TransactionDto) => TransactionDto
+  ): void {
+    const found = locate(id)
+    if (!found) return
+    transactions.value[found.index] = change(found.current)
+    editedIds.value = new Set(editedIds.value).add(id)
+  }
+
   function startEditNote(tx: TransactionDto) {
     editingNoteId.value = tx.id
   }
@@ -1020,31 +1055,17 @@
       return
     }
 
-    // Optimistic update
-    const found = locate(tx.id)
-    const previousNote = tx.note
-    if (found) {
-      transactions.value[found.index] = { ...tx, note: newNote || null }
-    }
+    const previousNote = tx.note ?? null
+    patchRow(tx.id, row => ({ ...row, note: newNote || null }))
     cancelEditNote()
 
     try {
-      // Omitted rather than sent as `undefined`: clearing a note is saying
-      // nothing, not saying nothing-in-particular.
-      const updated = await api.updateTransaction(tx.id, {
-        ...(newNote && { note: newNote }),
-      })
-      if (found) {
-        transactions.value[found.index] = updated
-      }
+      // An emptied note is sent as an empty string: left out, the server
+      // would keep the old one and send it back.
+      const updated = await api.updateTransaction(tx.id, { note: newNote })
+      patchRow(tx.id, row => mergeSaved(row, updated))
     } catch {
-      // Rollback
-      if (found) {
-        transactions.value[found.index] = {
-          ...found.current,
-          note: previousNote ?? null,
-        }
-      }
+      patchRow(tx.id, row => ({ ...row, note: previousNote }))
       toast.error('Échec de la mise à jour de la note')
     }
   }
@@ -1063,6 +1084,7 @@
   }
 
   function openCategoryModal(tx: TransactionDto) {
+    dismissFilingToast()
     editingTransaction.value = tx
     showCategoryModal.value = true
   }
@@ -1070,39 +1092,96 @@
   function closeCategoryModal() {
     showCategoryModal.value = false
     editingTransaction.value = null
+    filingRun.value = null
   }
 
-  // Handle category and subcategory selection from modal
-  async function handleCategorySubcategorySelect(
-    categoryId: string | null,
-    subcategoryId: string | null
-  ) {
-    if (!editingTransaction.value) return
+  // ── Filing one after the other ──
+  /**
+   * The unfiled lines of the page, taken in one go: the dialog stays open and
+   * moves to the next one after each choice. The queue is fixed when it
+   * starts, so « Précédente » finds the line just filed.
+   */
+  const filingRun = ref<{ ids: string[]; index: number } | null>(null)
+  /** Filings sent and not answered yet: the end of a run waits for them. */
+  const pendingFilings = new Set<Promise<boolean>>()
 
-    const tx = editingTransaction.value
+  const unfiledRows = computed(() =>
+    transactions.value.filter(tx => !tx.categoryId)
+  )
+  /**
+   * How many the page held when it was loaded. The strip above the list is
+   * drawn from it, so it does not vanish — and pull the list up under the
+   * finger — as the lines get filed.
+   */
+  const unfiledAtLoad = ref(0)
 
-    // Check if anything changed
-    if (categoryId === tx.categoryId && subcategoryId === tx.subcategoryId) {
-      closeCategoryModal()
+  function startFilingRun(): void {
+    const ids = unfiledRows.value.map(tx => tx.id)
+    if (ids.length === 0) return
+    dismissFilingToast()
+    filingRun.value = { ids, index: 0 }
+    showFilingStep(0)
+  }
+
+  function showFilingStep(index: number): void {
+    const run = filingRun.value
+    if (!run) return
+    const id = run.ids[index]
+    const row = id ? locate(id) : null
+    if (!row) {
+      void finishFilingRun()
       return
     }
+    filingRun.value = { ...run, index }
+    editingTransaction.value = row.current
+    showCategoryModal.value = true
+  }
 
-    // Optimistic update — resolve category name for immediate display
-    const found = locate(tx.id)
-    const previousTx = { ...tx }
-    if (found) {
-      const newCategory = categoryId
-        ? allCategories.value.find(c => c.id === categoryId)
-        : null
-      transactions.value[found.index] = {
-        ...tx,
-        categoryId,
-        categoryName: newCategory?.name,
-        categoryIcon: newCategory?.icon ?? null,
-        subcategoryId: subcategoryId ?? null,
-      }
-    }
+  async function finishFilingRun(): Promise<void> {
+    const ids = filingRun.value?.ids ?? []
     closeCategoryModal()
+    await Promise.allSettled(pendingFilings)
+    const filed = ids.filter(id => locate(id)?.current.categoryId).length
+    if (filed > 0) {
+      filingToast = toast.success(
+        `${filed} ${plural(filed, 'opération')} ${plural(filed, 'classée')}`
+      )
+    }
+    // Nothing left to do on this page while the filter holds more: bring the
+    // next ones, one tap from being filed in turn.
+    if (
+      departedCount.value === transactions.value.length &&
+      matchingCount.value > 0
+    ) {
+      dropDepartedRows()
+    }
+  }
+
+  /** The filing in words, for the message that confirms it. */
+  function filingPath(
+    categoryId: string | null,
+    subcategoryId: string | null
+  ): string {
+    const category = allCategories.value.find(c => c.id === categoryId)
+    if (!category) return ''
+    const sub = allSubcategories.value.find(s => s.id === subcategoryId)
+    return sub ? `${category.name} › ${sub.name}` : category.name
+  }
+
+  /** Files a transaction; false when the server refused and the row is back. */
+  async function fileTransaction(
+    tx: TransactionDto,
+    categoryId: string | null,
+    subcategoryId: string | null
+  ): Promise<boolean> {
+    const category = allCategories.value.find(c => c.id === categoryId)
+    patchRow(tx.id, row => ({
+      ...row,
+      categoryId,
+      categoryName: category?.name,
+      categoryIcon: category?.icon ?? null,
+      subcategoryId,
+    }))
 
     try {
       // Null is a filing too: "à classer". And the type follows the
@@ -1111,59 +1190,167 @@
         categoryId,
         subcategoryId,
       })
-      if (found) {
-        transactions.value[found.index] = updated
-      }
+      patchRow(tx.id, row => mergeSaved(row, updated))
 
-      // The modal can create subcategories on the fly: refresh the list so the
-      // filter dropdown offers them too.
-      fetchSubcategories()
-
-      // Nothing to ask about any more. A reimbursement is anchored on this
-      // transaction, so it follows the category change on its own — the prompt
-      // that used to appear here existed only to keep a duplicated income
-      // category in step, and getting it wrong silently credited the deduction
-      // to another category.
-    } catch {
-      // Rollback
-      if (found) {
-        transactions.value[found.index] = previousTx
+      // The modal can create subcategories on the fly: read the list again
+      // then, so the filter dropdown offers the new one too.
+      if (
+        subcategoryId &&
+        !allSubcategories.value.some(s => s.id === subcategoryId)
+      ) {
+        await fetchSubcategories()
       }
-      toast.error('Échec de la mise à jour de la catégorie')
+      return true
+    } catch (err) {
+      patchRow(tx.id, row => ({
+        ...row,
+        categoryId: tx.categoryId ?? null,
+        categoryName: tx.categoryName,
+        categoryIcon: tx.categoryIcon ?? null,
+        subcategoryId: tx.subcategoryId ?? null,
+      }))
+      console.error('Failed to file the transaction:', err)
+      toast.error(`« ${tx.description} » n'a pas pu être classée`)
+      return false
     }
+  }
+
+  /**
+   * The last word on a filing. One at a time, and gone when the dialog opens
+   * again: a phone has no room for the message of the line before.
+   */
+  let filingToast: number | undefined
+
+  function dismissFilingToast(): void {
+    if (filingToast !== undefined) toast.remove(filingToast)
+    filingToast = undefined
+  }
+
+  /** Says where the line went, and offers to take it back. */
+  function confirmFiling(
+    tx: TransactionDto,
+    categoryId: string | null,
+    subcategoryId: string | null
+  ): void {
+    dismissFilingToast()
+    filingToast = toast.success(
+      categoryId
+        ? `« ${tx.description} » classée dans ${filingPath(categoryId, subcategoryId)}`
+        : `« ${tx.description} » remise à classer`,
+      {
+        label: 'Annuler',
+        run: () => {
+          const now = locate(tx.id)?.current ?? {
+            ...tx,
+            categoryId,
+            subcategoryId,
+          }
+          void fileTransaction(
+            now,
+            tx.categoryId ?? null,
+            tx.subcategoryId ?? null
+          )
+        },
+      }
+    )
+  }
+
+  // Handle category and subcategory selection from modal
+  async function handleCategorySubcategorySelect(
+    categoryId: string | null,
+    subcategoryId: string | null
+  ) {
+    const tx = editingTransaction.value
+    if (!tx) return
+
+    const unchanged =
+      categoryId === (tx.categoryId ?? null) &&
+      subcategoryId === (tx.subcategoryId ?? null)
+    const filing = unchanged
+      ? null
+      : fileTransaction(tx, categoryId, subcategoryId)
+    if (filing) {
+      pendingFilings.add(filing)
+      void filing.finally(() => pendingFilings.delete(filing))
+    }
+
+    if (filingRun.value) {
+      showFilingStep(filingRun.value.index + 1)
+      return
+    }
+    closeCategoryModal()
+    if (filing && (await filing)) confirmFiling(tx, categoryId, subcategoryId)
   }
 
   // Toggle pointed status
   async function togglePointed(tx: TransactionDto) {
-    // Optimistic update
-    const found = locate(tx.id)
-    const previousPointed = tx.isPointed
-    if (found) {
-      transactions.value[found.index] = { ...tx, isPointed: !tx.isPointed }
-    }
+    const isPointed = !tx.isPointed
+    patchRow(tx.id, row => ({ ...row, isPointed }))
 
     try {
-      const updated = await api.updateTransaction(tx.id, {
-        isPointed: !previousPointed,
-      })
-      if (found) {
-        transactions.value[found.index] = updated
-      }
+      const updated = await api.updateTransaction(tx.id, { isPointed })
+      patchRow(tx.id, row => mergeSaved(row, updated))
     } catch {
-      // Rollback
-      if (found) {
-        transactions.value[found.index] = {
-          ...found.current,
-          isPointed: previousPointed,
-        }
-      }
+      patchRow(tx.id, row => ({ ...row, isPointed: !isPointed }))
       toast.error('Échec de la mise à jour du pointage')
     }
   }
 
   // Bulk actions
+  /**
+   * Pointing every match of the filter reaches lines that are not on screen
+   * and cannot be put back in one go, unlike a page: it is asked first.
+   */
+  const pointingWholeFilter = ref<boolean | null>(null)
+
+  function requestBulkPointed(pointed: boolean): void {
+    if (isWholeFilterSelected.value) pointingWholeFilter.value = pointed
+    else void bulkTogglePointed(pointed)
+  }
+
+  async function confirmBulkPointed(): Promise<void> {
+    if (pointingWholeFilter.value === null) return
+    await bulkTogglePointed(pointingWholeFilter.value)
+    pointingWholeFilter.value = null
+  }
+
+  /** The ticked rows as they are now — none for a whole filter. */
+  function selectedRows(): TransactionDto[] {
+    if (isWholeFilterSelected.value) return []
+    return transactions.value.filter(tx => selectedIds.value.has(tx.id))
+  }
+
+  async function reportBulkFailure(
+    err: unknown,
+    fallback: string
+  ): Promise<void> {
+    console.error('Bulk update failed:', err)
+    const message = err instanceof Error ? err.message : fallback
+    // The server refuses a filter whose count moved, in English.
+    if (message.startsWith('Selection changed')) {
+      await fetchTransactions()
+      toast.error(
+        'La liste a changé entre-temps, elle vient d’être actualisée. Refaites votre sélection.'
+      )
+      return
+    }
+    toast.error(message)
+  }
+
+  /** Take a bulk action back, then show the list as it is again. */
+  async function undoBulk(requests: () => Promise<unknown>[]): Promise<void> {
+    const results = await Promise.allSettled(requests())
+    await fetchTransactions()
+    if (results.some(r => r.status === 'rejected'))
+      toast.error('Certaines transactions n’ont pas pu être rétablies')
+    else toast.success('Modification annulée')
+  }
+
   async function bulkTogglePointed(pointed: boolean) {
     if (selectedIds.value.size === 0) return
+    const changed = selectedRows()
+      .filter(tx => tx.isPointed !== pointed)
+      .map(tx => tx.id)
 
     try {
       isBulkUpdating.value = true
@@ -1175,21 +1362,61 @@
       await fetchTransactions()
       exitSelectionMode()
       toast.success(
-        pointed
-          ? `${count} ${plural(count, 'transaction')} ${plural(count, 'pointée')}`
-          : `${count} ${plural(count, 'transaction')} ${plural(count, 'dépointée')}`
+        `${count} ${plural(count, 'transaction')} ${plural(count, pointed ? 'pointée' : 'dépointée')}`,
+        changed.length > 0
+          ? {
+              label: 'Annuler',
+              run: () =>
+                void undoBulk(() => [
+                  api.bulkUpdateTransactions(
+                    { ids: changed },
+                    { isPointed: !pointed }
+                  ),
+                ]),
+            }
+          : undefined
       )
     } catch (err) {
-      console.error('Failed to bulk update pointed:', err)
-      toast.error(
-        err instanceof Error
-          ? err.message
-          : 'Échec de la mise à jour du pointage'
-      )
+      await reportBulkFailure(err, 'Échec de la mise à jour du pointage')
     } finally {
       isBulkUpdating.value = false
     }
   }
+
+  /**
+   * The requests that put rows back where they were filed: one per former
+   * category, and one per row that had none (the bulk route takes no « none »).
+   */
+  function refilingRequests(
+    rows: TransactionDto[]
+  ): (() => Promise<unknown>)[] {
+    const groups = new Map<string, TransactionDto[]>()
+    for (const tx of rows) {
+      const key = tx.categoryId
+        ? `${tx.categoryId}/${tx.subcategoryId ?? ''}`
+        : tx.id
+      groups.set(key, [...(groups.get(key) ?? []), tx])
+    }
+    return [...groups.values()].flatMap(group => {
+      const [first] = group
+      if (!first) return []
+      const { categoryId, subcategoryId = null } = first
+      return categoryId
+        ? () =>
+            api.bulkUpdateTransactions(
+              { ids: group.map(tx => tx.id) },
+              { categoryId, subcategoryId }
+            )
+        : () =>
+            api.updateTransaction(first.id, {
+              categoryId: null,
+              subcategoryId: null,
+            })
+    })
+  }
+
+  /** Beyond this many requests, taking back would run into the API's limit. */
+  const MAX_UNDO_REQUESTS = 25
 
   /**
    * What the bulk action applies to. Sending the filter rather than a list of
@@ -1215,6 +1442,13 @@
     subcategoryId: string | null
   ) {
     if (selectedCount.value === 0) return
+    const undo = refilingRequests(
+      selectedRows().filter(
+        tx =>
+          (tx.categoryId ?? null) !== categoryId ||
+          (tx.subcategoryId ?? null) !== subcategoryId
+      )
+    )
 
     try {
       isBulkUpdating.value = true
@@ -1226,13 +1460,16 @@
       exitSelectionMode()
       showBulkCategoryModal.value = false
       toast.success(
-        `${updated} transaction${updated > 1 ? 's' : ''} déplacée${updated > 1 ? 's' : ''}`
+        `${updated} transaction${updated > 1 ? 's' : ''} déplacée${updated > 1 ? 's' : ''}`,
+        undo.length > 0 && undo.length <= MAX_UNDO_REQUESTS
+          ? {
+              label: 'Annuler',
+              run: () => void undoBulk(() => undo.map(request => request())),
+            }
+          : undefined
       )
     } catch (err) {
-      console.error('Failed to bulk update category:', err)
-      // Carries the server's message when the selection went stale, which the
-      // user can act on: refresh and try again.
-      toast.error(err instanceof Error ? err.message : 'Échec du déplacement')
+      await reportBulkFailure(err, 'Échec du déplacement')
     } finally {
       isBulkUpdating.value = false
     }
@@ -1470,15 +1707,27 @@
       isLoadingTransactions.value = true
       transactionsError.value = null
 
+      const page = currentPage.value
+      const filters = currentFilters.value
       const response = await api.getTransactions({
-        page: currentPage.value,
+        page,
         limit: pageSize.value,
         sortBy: sortBy.value,
         sortOrder: sortOrder.value,
-        ...currentFilters.value,
+        ...filters,
       })
       if (sequence !== fetchSequence) return
+      // The page asked for no longer exists: its last lines were just pointed
+      // or filed out of the filter. The last page is where they went from.
+      const lastPage = response.meta.totalPages
+      if (response.data.length === 0 && lastPage > 0 && page > lastPage) {
+        currentPage.value = lastPage
+        return
+      }
       transactions.value = response.data
+      editedIds.value = new Set()
+      listedFilters.value = filters
+      unfiledAtLoad.value = unfiledRows.value.length
       transactionsMeta.value = response.meta
       hasLoadedOnce.value = true
       // Clear selection on page change
@@ -1750,8 +1999,27 @@
     }
   }
 
+  /** Reload the page without the lines edited out of the filter. */
+  function dropDepartedRows(): void {
+    void fetchTransactions()
+    scrollToListTop()
+  }
+
   // Go to page
   function goToPage(page: number) {
+    // The server counts pages over what matches now: with five lines edited
+    // out of this page, the next one would start five lines too far and they
+    // would never be shown. This page is reloaded first; it now holds them.
+    if (page === currentPage.value + 1 && departedCount.value > 0) {
+      const count = departedCount.value
+      toast.info(
+        count === 1
+          ? 'La ligne traitée est sortie de la liste, les suivantes sont remontées sur cette page.'
+          : `Les ${count} lignes traitées sont sorties de la liste, les suivantes sont remontées sur cette page.`
+      )
+      dropDepartedRows()
+      return
+    }
     if (page >= 1 && page <= totalPages.value) {
       currentPage.value = page
     }
@@ -1795,9 +2063,7 @@
       const updated = await api.updateTransaction(tx.id, {
         amortizationMonths: months,
       })
-      // Located again: the list may have been replaced while waiting.
-      const found = locate(tx.id)
-      if (found) transactions.value[found.index] = updated
+      patchRow(tx.id, row => mergeSaved(row, updated))
       toast.success(
         months === null
           ? `« ${tx.description} » n'est plus étalé`
@@ -1820,32 +2086,24 @@
     tagId: string
   ): Promise<void> {
     const tag = tagsStore.tags.find(t => t.id === tagId)
-    const found = locate(tx.id)
-    if (!tag || !found) return
-
-    const { current } = found
+    const current = locate(tx.id)?.current
+    if (!tag || !current) return
     if ((current.tags ?? []).some(t => t.id === tagId)) return
 
-    // Optimistic add
-    transactions.value[found.index] = {
-      ...current,
+    patchRow(tx.id, row => ({
+      ...row,
       tags: [
-        ...(current.tags ?? []),
+        ...(row.tags ?? []),
         { id: tag.id, name: tag.name, color: tag.color, icon: tag.icon },
       ],
-    }
+    }))
 
     const attached = await tagsStore.attachToTransactions(tagId, [tx.id])
     if (attached === 0) {
-      // Rollback. Located again rather than reusing the slot above: awaiting
-      // the request gives the list time to be replaced under us.
-      const after = locate(tx.id)
-      if (after) {
-        transactions.value[after.index] = {
-          ...after.current,
-          tags: (after.current.tags ?? []).filter(t => t.id !== tagId),
-        }
-      }
+      patchRow(tx.id, row => ({
+        ...row,
+        tags: (row.tags ?? []).filter(t => t.id !== tagId),
+      }))
     }
   }
 
@@ -1853,24 +2111,25 @@
     tx: TransactionDto,
     tagId: string
   ): Promise<void> {
-    const found = locate(tx.id)
-    if (!found) return
+    const previous = locate(tx.id)?.current.tags
+    if (!previous) return
 
-    const previous = found.current.tags ?? []
-    // Optimistic remove
-    transactions.value[found.index] = {
-      ...found.current,
-      tags: previous.filter(t => t.id !== tagId),
-    }
+    patchRow(tx.id, row => ({
+      ...row,
+      tags: (row.tags ?? []).filter(t => t.id !== tagId),
+    }))
 
     const ok = await tagsStore.detachFromTransaction(tagId, tx.id)
     if (!ok) {
-      // Located again: awaiting the request gives the list time to change.
-      const after = locate(tx.id)
-      if (after) {
-        transactions.value[after.index] = { ...after.current, tags: previous }
-      }
+      patchRow(tx.id, row => ({ ...row, tags: previous }))
+      return
     }
+    // One tap on a small cross: an event's total changes with it.
+    const name = previous.find(t => t.id === tagId)?.name
+    toast.success(`Étiquette « ${name ?? ''} » retirée`, {
+      label: 'Annuler',
+      run: () => void handleAttachTag(tx, tagId),
+    })
   }
 
   async function handleCreateTag(
@@ -2249,12 +2508,11 @@
       <template #summary>
         <span aria-live="polite">
           <span class="md:hidden"
-            >{{ totalTransactions }}
-            {{ plural(totalTransactions, 'résultat') }}</span
+            >{{ matchingCount }} {{ plural(matchingCount, 'résultat') }}</span
           >
           <span class="hidden md:inline"
-            >{{ totalTransactions }}
-            {{ plural(totalTransactions, 'transaction') }}</span
+            >{{ matchingCount }}
+            {{ plural(matchingCount, 'transaction') }}</span
           >
         </span>
       </template>
@@ -2433,7 +2691,7 @@
               class="flex-1 lg:flex-none"
               :disabled="isBulkUpdating"
               data-testid="bulk-pointed"
-              @click="bulkTogglePointed(true)"
+              @click="requestBulkPointed(true)"
             >
               <IconCheck class="h-4 w-4" />
               Pointer
@@ -2444,7 +2702,7 @@
               class="flex-1 lg:flex-none"
               :disabled="isBulkUpdating"
               data-testid="bulk-unpointed"
-              @click="bulkTogglePointed(false)"
+              @click="requestBulkPointed(false)"
             >
               <IconClose class="h-4 w-4" />
               Dépointer
@@ -2563,11 +2821,42 @@
         </EmptyState>
 
         <div v-else>
+          <!-- Several lines to file: one dialog for all of them -->
+          <div
+            v-if="unfiledAtLoad > 1 && !isSelectionMode"
+            data-testid="filing-run-strip"
+            class="flex min-h-[52px] items-center justify-between gap-3 border-b border-gray-200 px-4 py-2 text-sm text-gray-700 dark:border-slate-700 dark:text-gray-300"
+          >
+            <span role="status">
+              {{
+                unfiledRows.length === 0
+                  ? 'Tout est classé sur cette page'
+                  : `${unfiledRows.length} ${plural(unfiledRows.length, 'opération')} sans catégorie`
+              }}
+              <span v-if="unfiledRows.length > 0" class="max-sm:hidden"
+                >sur cette page</span
+              >
+            </span>
+            <BaseButton
+              v-if="unfiledRows.length > 0"
+              size="sm"
+              variant="tinted"
+              class="shrink-0"
+              data-testid="filing-run-start"
+              @click="startFilingRun"
+            >
+              Classer à la suite
+            </BaseButton>
+          </div>
+
           <!-- Table header (lg and up); the card layout below has none.
                pl-5: the padding of a row plus its 4px edge. -->
           <div
-            class="hidden items-center gap-2 rounded-t-xl border-b border-gray-200 bg-gray-50 py-3 pr-4 pl-5 text-sm font-medium text-gray-500 lg:grid dark:border-slate-700 dark:bg-slate-800 dark:text-gray-400"
-            :class="rowGridClass(isSelectionMode)"
+            class="hidden items-center gap-2 border-b border-gray-200 bg-gray-50 py-3 pr-4 pl-5 text-sm font-medium text-gray-500 lg:grid dark:border-slate-700 dark:bg-slate-800 dark:text-gray-400"
+            :class="[
+              rowGridClass(isSelectionMode),
+              unfiledAtLoad > 1 && !isSelectionMode ? '' : 'rounded-t-xl',
+            ]"
           >
             <div v-if="isSelectionMode" class="flex items-center">
               <input
@@ -2618,7 +2907,11 @@
           <!-- Transactions rows -->
           <div
             class="divide-y divide-gray-100 dark:divide-slate-700"
-            :class="totalPages > 1 ? '' : '[&>*:last-child]:rounded-b-xl'"
+            :class="
+              totalPages > 1 || departedCount > 0
+                ? ''
+                : '[&>*:last-child]:rounded-b-xl'
+            "
           >
             <TransactionRow
               v-for="tx in transactions"
@@ -2655,6 +2948,31 @@
               @unlink-recurrence="unlinkRecurrence(tx)"
               @show-recurrence="showRecurrence(tx)"
             />
+          </div>
+
+          <!-- Lines edited out of the filter: said at the end of the list,
+               where the work ends, so nothing above moves under the finger. -->
+          <div
+            v-if="departedCount > 0"
+            role="status"
+            data-testid="transactions-departed"
+            class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-gray-100 px-4 py-3 text-sm text-gray-600 dark:border-slate-700 dark:text-gray-400"
+          >
+            <span>
+              {{
+                departedCount === 1
+                  ? '1 ligne traitée ne correspond plus aux filtres'
+                  : `${departedCount} lignes traitées ne correspondent plus aux filtres`
+              }}
+            </span>
+            <BaseButton
+              size="sm"
+              variant="secondary"
+              data-testid="transactions-departed-drop"
+              @click="dropDepartedRows"
+            >
+              Actualiser la liste
+            </BaseButton>
           </div>
 
           <!-- Pagination -->
@@ -2794,6 +3112,18 @@
       suivi.
     </ConfirmDialog>
 
+    <ConfirmDialog
+      :open="pointingWholeFilter !== null"
+      :title="`${pointingWholeFilter ? 'Pointer' : 'Dépointer'} les ${matchingCount} transactions du filtre ?`"
+      :confirm-label="pointingWholeFilter ? 'Pointer' : 'Dépointer'"
+      :loading="isBulkUpdating"
+      @confirm="confirmBulkPointed"
+      @cancel="pointingWholeFilter = null"
+    >
+      Toutes les pages sont concernées, et l'état actuel de chaque transaction
+      ne pourra pas être rétabli d'un coup.
+    </ConfirmDialog>
+
     <TransactionReimbursementModal
       ref="reimbursementModalRef"
       :is-open="showReimbursementModal"
@@ -2829,11 +3159,17 @@
       :transaction-type="filingKindOf(editingTransaction)"
       :current-category-id="editingTransaction?.categoryId ?? null"
       :current-subcategory-id="editingTransaction?.subcategoryId ?? null"
+      :operation="editingTransaction"
+      :run="
+        filingRun
+          ? { position: filingRun.index + 1, total: filingRun.ids.length }
+          : null
+      "
+      @skip="showFilingStep((filingRun?.index ?? 0) + 1)"
+      @previous="showFilingStep((filingRun?.index ?? 1) - 1)"
       @close="closeCategoryModal"
       @select="handleCategorySubcategorySelect"
     />
-
-    <!-- Reimbursement category confirmation after a transaction category change -->
 
     <!-- Settlement detail (read-only) for income transactions -->
     <SingleSettlementModal

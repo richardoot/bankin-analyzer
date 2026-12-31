@@ -99,6 +99,16 @@ describe('useToast', () => {
     expect(toastDuration('error', 'x'.repeat(2000))).toBe(15000)
   })
 
+  it('leaves the time to reach an action', () => {
+    const { toasts, success } = useToast()
+    success('Classée', { label: 'Annuler', run: () => {} })
+
+    vi.advanceTimersByTime(7999)
+    expect(toasts.value).toHaveLength(1)
+    vi.advanceTimersByTime(1)
+    expect(toasts.value).toHaveLength(0)
+  })
+
   it('holds a toast while paused, then lets it run out the rest', () => {
     const { toasts, success, pause, resume } = useToast()
     success('Hover me')

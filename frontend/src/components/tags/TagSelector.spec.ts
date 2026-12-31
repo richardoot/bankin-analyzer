@@ -72,4 +72,23 @@ describe('TagSelector', () => {
     wrapper.unmount()
     opener.remove()
   })
+
+  it('takes an existing tag on Enter before creating one', async () => {
+    const wrapper = mount(TagSelector, {
+      props: { selectedTagIds: [], tags },
+    })
+    await wrapper
+      .get('button[aria-label="Ajouter une étiquette"]')
+      .trigger('click')
+    const known = tags[1]?.name ?? ''
+
+    await wrapper.get('input').setValue(known.slice(0, 3).toLowerCase())
+    await wrapper.get('input').trigger('keydown', { key: 'Enter' })
+    expect(wrapper.emitted('attach')).toEqual([[tags[1]?.id]])
+    expect(wrapper.emitted('create')).toBeUndefined()
+
+    await wrapper.get('input').setValue('zzz')
+    await wrapper.get('input').trigger('keydown', { key: 'Enter' })
+    expect(wrapper.emitted('create')).toEqual([['zzz']])
+  })
 })

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import CategorySubcategoryModal from './CategorySubcategoryModal.vue'
-import type { CategoryDto, SubcategoryDto } from '@/lib/api'
+import type { CategoryDto, SubcategoryDto, TransactionDto } from '@/lib/api'
 
 vi.mock('@/lib/api', () => ({
   api: {
@@ -82,6 +82,19 @@ const mockSubcategories: SubcategoryDto[] = [
   },
 ]
 
+const operation: TransactionDto = {
+  id: 'tx-1',
+  date: '2026-11-11',
+  description: 'CB VINTED',
+  amount: -15,
+  type: 'EXPENSE',
+  accountId: 'acc-1',
+  account: 'Compte courant',
+  isPointed: false,
+  note: 'robe',
+  createdAt: '2026-11-11',
+}
+
 const baseProps = {
   isOpen: true,
   transactionType: 'EXPENSE' as const,
@@ -107,18 +120,29 @@ describe('CategorySubcategoryModal', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(localStorage.getItem).mockReturnValue(null)
   })
 
   it('offers the catalogue categories of the transaction type, and no way to create one', async () => {
     const wrapper = await mountModal()
 
     const picks = wrapper.findAll('[data-testid^="pick-category-"]')
-    expect(picks).toHaveLength(2)
-    expect(nth(picks, 0).text()).toContain('Alimentation')
-    expect(nth(picks, 1).text()).toContain('Logement')
+    expect(picks.map(p => p.text())).toEqual([
+      expect.stringContaining('Alimentation'),
+      expect.stringContaining('Logement'),
+    ])
     expect(wrapper.text()).not.toContain("Revenus d'activité")
     expect(wrapper.text()).not.toContain('Nouvelle catégorie')
-    expect(wrapper.text()).toContain('À classer')
+  })
+
+  it('names the transaction being filed', async () => {
+    const wrapper = await mountModal({ operation })
+
+    const named = wrapper.get('[data-testid="filing-operation"]').text()
+    expect(named).toContain('CB VINTED')
+    expect(named).toContain('15,00')
+    expect(named).toContain('Compte courant')
+    expect(named).toContain('robe')
   })
 
   it('shows a category from before the catalogue greyed, not as a pick', async () => {
@@ -146,17 +170,46 @@ describe('CategorySubcategoryModal', () => {
     expect(hit.text()).toContain('Loyer')
 
     await hit.trigger('click')
-    await wrapper.find('[data-testid="confirm-filing"]').trigger('click')
 
-    expect(wrapper.emitted('select')?.[0]).toEqual(['cat-housing', 'sub-rent'])
+    expect(wrapper.emitted('select')).toEqual([['cat-housing', 'sub-rent']])
   })
 
-  it('lists the subcategories of the chosen category with their attributes', async () => {
+  it('files the closest match on Enter', async () => {
+    const wrapper = await mountModal()
+    const search = wrapper.get('[data-testid="category-search"]')
+
+    await search.trigger('keydown', { key: 'Enter' })
+    expect(wrapper.emitted('select')).toBeUndefined()
+
+    await search.setValue('super')
+    await wrapper
+      .get('[data-testid="category-search"]')
+      .trigger('keydown', { key: 'Enter' })
+
+    expect(wrapper.emitted('select')).toEqual([['cat-food', 'sub-groceries']])
+  })
+
+  it('unfolds a category matched on Enter instead of guessing its subcategory', async () => {
+    const wrapper = await mountModal()
+
+    await wrapper.get('[data-testid="category-search"]').setValue('logem')
+    await wrapper
+      .get('[data-testid="category-search"]')
+      .trigger('keydown', { key: 'Enter' })
+
+    expect(wrapper.emitted('select')).toBeUndefined()
+    expect(wrapper.find('[data-testid="subcategory-panel"]').exists()).toBe(
+      true
+    )
+  })
+
+  it('unfolds the subcategories of the chosen category, with their attributes, and files on the second click', async () => {
     const wrapper = await mountModal()
 
     await wrapper
       .find('[data-testid="pick-category-cat-housing"]')
       .trigger('click')
+    expect(wrapper.emitted('select')).toBeUndefined()
 
     const chips = wrapper.findAll('[data-testid^="pick-subcategory-"]')
     expect(chips.map(c => c.text())).toEqual([
@@ -164,10 +217,25 @@ describe('CategorySubcategoryModal', () => {
       expect.stringContaining('Autre'),
     ])
     expect(nth(chips, 0).text()).toContain('Engagé')
-    expect(wrapper.text()).toContain('Catégorie seule')
+
+    await nth(chips, 0).trigger('click')
+    expect(wrapper.emitted('select')).toEqual([['cat-housing', 'sub-rent']])
   })
 
-  it('creates a subcategory inside the chosen category and selects it', async () => {
+  it('files under the category alone', async () => {
+    const wrapper = await mountModal()
+
+    await wrapper
+      .find('[data-testid="pick-category-cat-housing"]')
+      .trigger('click')
+    const alone = wrapper.get('[data-testid="pick-category-alone"]')
+    expect(alone.text()).toBe('Catégorie seule')
+    await alone.trigger('click')
+
+    expect(wrapper.emitted('select')).toEqual([['cat-housing', null]])
+  })
+
+  it('creates a subcategory inside the chosen category and files under it', async () => {
     const wrapper = await mountModal()
     vi.mocked(api.createSubcategory).mockResolvedValue({
       id: 'sub-new',
@@ -194,36 +262,112 @@ describe('CategorySubcategoryModal', () => {
       categoryId: 'cat-food',
       name: 'Traiteur',
     })
-    await wrapper.find('[data-testid="confirm-filing"]').trigger('click')
-    expect(wrapper.emitted('select')?.[0]).toEqual(['cat-food', 'sub-new'])
+    expect(wrapper.emitted('select')).toEqual([['cat-food', 'sub-new']])
   })
 
-  it('keeps Confirmer disabled until the filing changes', async () => {
+  it('opens on the current filing, marked as such', async () => {
     const wrapper = await mountModal({
       currentCategoryId: 'cat-food',
       currentSubcategoryId: 'sub-groceries',
     })
 
-    // Read again after the click: the stubbed Teleport re-renders its
-    // subtree, so a wrapper taken before it goes stale.
-    const confirm = () => wrapper.find('[data-testid="confirm-filing"]')
-    expect(confirm().attributes('disabled')).toBeDefined()
-
-    await wrapper
-      .find('[data-testid="pick-category-cat-housing"]')
-      .trigger('click')
-    expect(confirm().attributes('disabled')).toBeUndefined()
+    expect(
+      wrapper
+        .get('[data-testid="pick-subcategory-sub-groceries"]')
+        .attributes('aria-pressed')
+    ).toBe('true')
   })
 
-  it('emits a null filing for "À classer"', async () => {
+  it('takes the filing off, and offers it only when there is one', async () => {
+    const unfiled = await mountModal()
+    expect(unfiled.find('[data-testid="unfile"]').exists()).toBe(false)
+
     const wrapper = await mountModal({ currentCategoryId: 'cat-food' })
+    const unfile = wrapper.get('[data-testid="unfile"]')
+    expect(unfile.text()).toBe('À classer')
+    await unfile.trigger('click')
 
-    await wrapper
-      .findAll('button')
-      .find(b => b.text() === 'À classer')!
-      .trigger('click')
-    await wrapper.find('[data-testid="confirm-filing"]').trigger('click')
+    expect(wrapper.emitted('select')).toEqual([[null, null]])
+  })
 
-    expect(wrapper.emitted('select')?.[0]).toEqual([null, null])
+  it('offers the last filings in one click, leaving out those that no longer exist', async () => {
+    vi.mocked(localStorage.getItem).mockReturnValue(
+      JSON.stringify([
+        { categoryId: 'cat-housing', subcategoryId: 'sub-housing-other' },
+        { categoryId: 'cat-gone', subcategoryId: null },
+        { categoryId: 'cat-food', subcategoryId: 'sub-gone' },
+        { categoryId: 'cat-salary', subcategoryId: null },
+        { categoryId: 'cat-food', subcategoryId: 'sub-groceries' },
+      ])
+    )
+    const wrapper = await mountModal()
+
+    const recents = wrapper.findAll('[data-testid="recent-filings"] button')
+    // « Autre » is named with its category, and an income is not offered on
+    // an expense.
+    expect(recents.map(r => r.text())).toEqual([
+      'Logement › Autre',
+      'Supermarché',
+    ])
+    await nth(recents, 1).trigger('click')
+    expect(wrapper.emitted('select')).toEqual([['cat-food', 'sub-groceries']])
+  })
+
+  describe('one transaction after the other', () => {
+    it('says where it is, skips and goes back', async () => {
+      const wrapper = await mountModal({
+        operation,
+        run: { position: 1, total: 3 },
+      })
+      expect(wrapper.text()).toContain('Opération 1 sur 3')
+      expect(
+        wrapper.get('[data-testid="filing-previous"]').attributes('disabled')
+      ).toBeDefined()
+
+      await wrapper.get('[data-testid="filing-skip"]').trigger('click')
+      expect(wrapper.emitted('skip')).toHaveLength(1)
+
+      await wrapper.setProps({ run: { position: 2, total: 3 } })
+      await wrapper.get('[data-testid="filing-previous"]').trigger('click')
+      expect(wrapper.emitted('previous')).toHaveLength(1)
+    })
+
+    it('does not read the lists again, nor file the next one on a double tap', async () => {
+      const wrapper = await mountModal({
+        operation,
+        run: { position: 1, total: 2 },
+      })
+      await wrapper
+        .get('[data-testid="pick-category-cat-food"]')
+        .trigger('click')
+
+      vi.useFakeTimers()
+      try {
+        await wrapper.setProps({
+          operation: { ...operation, id: 'tx-2' },
+          run: { position: 2, total: 2 },
+        })
+        // The next one starts folded, on its own filing.
+        expect(wrapper.find('[data-testid="subcategory-panel"]').exists()).toBe(
+          false
+        )
+        await wrapper
+          .get('[data-testid="pick-category-cat-food"]')
+          .trigger('click')
+        const pick = () =>
+          wrapper
+            .get('[data-testid="pick-subcategory-sub-groceries"]')
+            .trigger('click')
+        await pick()
+        expect(wrapper.emitted('select')).toBeUndefined()
+
+        vi.advanceTimersByTime(400)
+        await pick()
+        expect(wrapper.emitted('select')).toHaveLength(1)
+      } finally {
+        vi.useRealTimers()
+      }
+      expect(api.getCategories).toHaveBeenCalledOnce()
+    })
   })
 })
