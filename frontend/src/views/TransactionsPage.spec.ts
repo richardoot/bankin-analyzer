@@ -658,6 +658,108 @@ describe('TransactionsPage — optimistic updates', () => {
     return action
   }
 
+  describe('filing a transaction', () => {
+    const dialog = (wrapper: VueWrapper) =>
+      wrapper.getComponent({ name: 'CategorySubcategoryModal' })
+    const unfiled = (id: string) =>
+      makeTx({ id, description: id, categoryId: null, categoryName: undefined })
+    const answerAsAsked = () =>
+      vi.mocked(api.updateTransaction).mockImplementation(async (id, data) => ({
+        ...unfiled(id),
+        ...data,
+        categoryName: data.categoryId ? 'Alimentation' : undefined,
+      }))
+
+    it('says where it went and takes it back on demand', async () => {
+      const wrapper = await mountWith([unfiled('a')])
+      answerAsAsked()
+      await wrapper.get('[data-testid="row-card"]').trigger('click')
+      expect(dialog(wrapper).props('operation')).toMatchObject({ id: 'a' })
+
+      dialog(wrapper).vm.$emit('select', 'cat-1', 'sub-1')
+      await flushPromises()
+
+      expect(dialog(wrapper).props('isOpen')).toBe(false)
+      expect(mockToast.success).toHaveBeenCalledWith(
+        '« a » classée dans Alimentation › Courses',
+        expect.objectContaining({ label: 'Annuler' })
+      )
+
+      lastAction().run()
+      await flushPromises()
+      expect(api.updateTransaction).toHaveBeenLastCalledWith('a', {
+        categoryId: null,
+        subcategoryId: null,
+      })
+      expect(wrapper.get('[data-testid="row-grid"]').text()).toContain(
+        'Sans catégorie'
+      )
+    })
+
+    it('puts the line back and offers nothing to undo when the server refuses', async () => {
+      const wrapper = await mountWith([unfiled('a')])
+      vi.mocked(api.updateTransaction).mockRejectedValue(new Error('non'))
+      await wrapper.get('[data-testid="row-card"]').trigger('click')
+      dialog(wrapper).vm.$emit('select', 'cat-1', null)
+      await flushPromises()
+
+      expect(mockToast.success).not.toHaveBeenCalled()
+      expect(mockToast.error).toHaveBeenCalledWith(
+        "« a » n'a pas pu être classée"
+      )
+      expect(wrapper.get('[data-testid="row-grid"]').text()).toContain(
+        'Sans catégorie'
+      )
+    })
+
+    it('files the unfiled lines of the page one after the other', async () => {
+      const wrapper = await mountWith([
+        unfiled('a'),
+        makeTx({ id: 'filed' }),
+        unfiled('b'),
+        unfiled('c'),
+      ])
+      answerAsAsked()
+      const strip = () => wrapper.get('[data-testid="filing-run-strip"]')
+      expect(strip().text()).toContain('3 opérations sans catégorie')
+
+      await wrapper.get('[data-testid="filing-run-start"]').trigger('click')
+      expect(dialog(wrapper).props('run')).toEqual({ position: 1, total: 3 })
+
+      dialog(wrapper).vm.$emit('select', 'cat-1', null)
+      await flushPromises()
+      // Open still, on the next unfiled one; no toast over the dialog.
+      expect(dialog(wrapper).props('isOpen')).toBe(true)
+      expect(dialog(wrapper).props('operation')).toMatchObject({ id: 'b' })
+      expect(mockToast.success).not.toHaveBeenCalled()
+
+      // Back on the first: it shows how it was just filed.
+      dialog(wrapper).vm.$emit('previous')
+      await flushPromises()
+      expect(dialog(wrapper).props('operation')).toMatchObject({
+        id: 'a',
+        categoryId: 'cat-1',
+      })
+      dialog(wrapper).vm.$emit('skip')
+      dialog(wrapper).vm.$emit('skip')
+      await flushPromises()
+      expect(dialog(wrapper).props('operation')).toMatchObject({ id: 'c' })
+      dialog(wrapper).vm.$emit('select', 'cat-1', null)
+      await flushPromises()
+
+      expect(dialog(wrapper).props('isOpen')).toBe(false)
+      expect(mockToast.success).toHaveBeenCalledWith('2 opérations classées')
+      expect(strip().text()).toContain('1 opération sans catégorie')
+    })
+
+    it('offers no run for a single unfiled line', async () => {
+      const wrapper = await mountWith([unfiled('a'), makeTx({ id: 'b' })])
+      expect(wrapper.find('[data-testid="filing-run-strip"]').exists()).toBe(
+        false
+      )
+    })
+  })
+
   describe('a line edited out of the filter', () => {
     const page = (ids: string[]) => ids.map(id => makeTx({ id }))
     const pointFirst = async (wrapper: VueWrapper) => {

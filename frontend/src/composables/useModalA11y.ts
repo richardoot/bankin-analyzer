@@ -4,7 +4,8 @@ import { nextTick, onBeforeUnmount, watch, type Ref } from 'vue'
  * Keyboard and focus behavior every modal owes its user, in one place:
  *
  * - Escape closes the dialog,
- * - focus moves into the dialog when it opens,
+ * - focus moves into the dialog when it opens, on the control marked
+ *   `data-autofocus` when there is one,
  * - Tab cycles inside it instead of reaching the page behind,
  * - focus returns to the element that opened it when it closes,
  * - the page behind stops scrolling while it is open.
@@ -117,7 +118,12 @@ export function useModalA11y(options: ModalA11yOptions): void {
     // The panel renders behind a v-if, so it only exists after this tick.
     void nextTick(() => {
       const items = focusables()
-      const target = items[0] ?? options.panel.value
+      // A dialog made for typing says where the keyboard starts; the others
+      // start on their first control.
+      const target =
+        items.find(el => el.hasAttribute('data-autofocus')) ??
+        items[0] ??
+        options.panel.value
       target?.focus?.()
     })
   }

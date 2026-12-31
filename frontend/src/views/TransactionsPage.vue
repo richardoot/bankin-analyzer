@@ -1084,6 +1084,7 @@
   }
 
   function openCategoryModal(tx: TransactionDto) {
+    dismissFilingToast()
     editingTransaction.value = tx
     showCategoryModal.value = true
   }
@@ -1091,24 +1092,88 @@
   function closeCategoryModal() {
     showCategoryModal.value = false
     editingTransaction.value = null
+    filingRun.value = null
   }
 
-  // Handle category and subcategory selection from modal
-  async function handleCategorySubcategorySelect(
-    categoryId: string | null,
-    subcategoryId: string | null
-  ) {
-    if (!editingTransaction.value) return
+  // ── Filing one after the other ──
+  /**
+   * The unfiled lines of the page, taken in one go: the dialog stays open and
+   * moves to the next one after each choice. The queue is fixed when it
+   * starts, so « Précédente » finds the line just filed.
+   */
+  const filingRun = ref<{ ids: string[]; index: number } | null>(null)
+  /** Filings sent and not answered yet: the end of a run waits for them. */
+  const pendingFilings = new Set<Promise<boolean>>()
 
-    const tx = editingTransaction.value
+  const unfiledRows = computed(() =>
+    transactions.value.filter(tx => !tx.categoryId)
+  )
+  /**
+   * How many the page held when it was loaded. The strip above the list is
+   * drawn from it, so it does not vanish — and pull the list up under the
+   * finger — as the lines get filed.
+   */
+  const unfiledAtLoad = ref(0)
 
-    // Check if anything changed
-    if (categoryId === tx.categoryId && subcategoryId === tx.subcategoryId) {
-      closeCategoryModal()
+  function startFilingRun(): void {
+    const ids = unfiledRows.value.map(tx => tx.id)
+    if (ids.length === 0) return
+    dismissFilingToast()
+    filingRun.value = { ids, index: 0 }
+    showFilingStep(0)
+  }
+
+  function showFilingStep(index: number): void {
+    const run = filingRun.value
+    if (!run) return
+    const id = run.ids[index]
+    const row = id ? locate(id) : null
+    if (!row) {
+      void finishFilingRun()
       return
     }
+    filingRun.value = { ...run, index }
+    editingTransaction.value = row.current
+    showCategoryModal.value = true
+  }
 
-    const previous = tx
+  async function finishFilingRun(): Promise<void> {
+    const ids = filingRun.value?.ids ?? []
+    closeCategoryModal()
+    await Promise.allSettled(pendingFilings)
+    const filed = ids.filter(id => locate(id)?.current.categoryId).length
+    if (filed > 0) {
+      filingToast = toast.success(
+        `${filed} ${plural(filed, 'opération')} ${plural(filed, 'classée')}`
+      )
+    }
+    // Nothing left to do on this page while the filter holds more: bring the
+    // next ones, one tap from being filed in turn.
+    if (
+      departedCount.value === transactions.value.length &&
+      matchingCount.value > 0
+    ) {
+      dropDepartedRows()
+    }
+  }
+
+  /** The filing in words, for the message that confirms it. */
+  function filingPath(
+    categoryId: string | null,
+    subcategoryId: string | null
+  ): string {
+    const category = allCategories.value.find(c => c.id === categoryId)
+    if (!category) return ''
+    const sub = allSubcategories.value.find(s => s.id === subcategoryId)
+    return sub ? `${category.name} › ${sub.name}` : category.name
+  }
+
+  /** Files a transaction; false when the server refused and the row is back. */
+  async function fileTransaction(
+    tx: TransactionDto,
+    categoryId: string | null,
+    subcategoryId: string | null
+  ): Promise<boolean> {
     const category = allCategories.value.find(c => c.id === categoryId)
     patchRow(tx.id, row => ({
       ...row,
@@ -1117,7 +1182,6 @@
       categoryIcon: category?.icon ?? null,
       subcategoryId,
     }))
-    closeCategoryModal()
 
     try {
       // Null is a filing too: "à classer". And the type follows the
@@ -1128,25 +1192,94 @@
       })
       patchRow(tx.id, row => mergeSaved(row, updated))
 
-      // The modal can create subcategories on the fly: refresh the list so the
-      // filter dropdown offers them too.
-      fetchSubcategories()
-
-      // Nothing to ask about any more. A reimbursement is anchored on this
-      // transaction, so it follows the category change on its own — the prompt
-      // that used to appear here existed only to keep a duplicated income
-      // category in step, and getting it wrong silently credited the deduction
-      // to another category.
-    } catch {
+      // The modal can create subcategories on the fly: read the list again
+      // then, so the filter dropdown offers the new one too.
+      if (
+        subcategoryId &&
+        !allSubcategories.value.some(s => s.id === subcategoryId)
+      ) {
+        await fetchSubcategories()
+      }
+      return true
+    } catch (err) {
       patchRow(tx.id, row => ({
         ...row,
-        categoryId: previous.categoryId ?? null,
-        categoryName: previous.categoryName,
-        categoryIcon: previous.categoryIcon ?? null,
-        subcategoryId: previous.subcategoryId ?? null,
+        categoryId: tx.categoryId ?? null,
+        categoryName: tx.categoryName,
+        categoryIcon: tx.categoryIcon ?? null,
+        subcategoryId: tx.subcategoryId ?? null,
       }))
-      toast.error('Échec de la mise à jour de la catégorie')
+      console.error('Failed to file the transaction:', err)
+      toast.error(`« ${tx.description} » n'a pas pu être classée`)
+      return false
     }
+  }
+
+  /**
+   * The last word on a filing. One at a time, and gone when the dialog opens
+   * again: a phone has no room for the message of the line before.
+   */
+  let filingToast: number | undefined
+
+  function dismissFilingToast(): void {
+    if (filingToast !== undefined) toast.remove(filingToast)
+    filingToast = undefined
+  }
+
+  /** Says where the line went, and offers to take it back. */
+  function confirmFiling(
+    tx: TransactionDto,
+    categoryId: string | null,
+    subcategoryId: string | null
+  ): void {
+    dismissFilingToast()
+    filingToast = toast.success(
+      categoryId
+        ? `« ${tx.description} » classée dans ${filingPath(categoryId, subcategoryId)}`
+        : `« ${tx.description} » remise à classer`,
+      {
+        label: 'Annuler',
+        run: () => {
+          const now = locate(tx.id)?.current ?? {
+            ...tx,
+            categoryId,
+            subcategoryId,
+          }
+          void fileTransaction(
+            now,
+            tx.categoryId ?? null,
+            tx.subcategoryId ?? null
+          )
+        },
+      }
+    )
+  }
+
+  // Handle category and subcategory selection from modal
+  async function handleCategorySubcategorySelect(
+    categoryId: string | null,
+    subcategoryId: string | null
+  ) {
+    const tx = editingTransaction.value
+    if (!tx) return
+
+    const unchanged =
+      categoryId === (tx.categoryId ?? null) &&
+      subcategoryId === (tx.subcategoryId ?? null)
+    const filing = unchanged
+      ? null
+      : fileTransaction(tx, categoryId, subcategoryId)
+    if (filing) {
+      pendingFilings.add(filing)
+      void filing.finally(() => pendingFilings.delete(filing))
+    }
+
+    if (filingRun.value) {
+      showFilingStep(filingRun.value.index + 1)
+      return
+    }
+    closeCategoryModal()
+    if (filing && (await filing)) confirmFiling(tx, categoryId, subcategoryId)
   }
 
   // Toggle pointed status
@@ -1594,6 +1727,7 @@
       transactions.value = response.data
       editedIds.value = new Set()
       listedFilters.value = filters
+      unfiledAtLoad.value = unfiledRows.value.length
       transactionsMeta.value = response.meta
       hasLoadedOnce.value = true
       // Clear selection on page change
@@ -2662,11 +2796,42 @@
         </EmptyState>
 
         <div v-else>
+          <!-- Several lines to file: one dialog for all of them -->
+          <div
+            v-if="unfiledAtLoad > 1 && !isSelectionMode"
+            data-testid="filing-run-strip"
+            class="flex min-h-[52px] items-center justify-between gap-3 border-b border-gray-200 px-4 py-2 text-sm text-gray-700 dark:border-slate-700 dark:text-gray-300"
+          >
+            <span role="status">
+              {{
+                unfiledRows.length === 0
+                  ? 'Tout est classé sur cette page'
+                  : `${unfiledRows.length} ${plural(unfiledRows.length, 'opération')} sans catégorie`
+              }}
+              <span v-if="unfiledRows.length > 0" class="max-sm:hidden"
+                >sur cette page</span
+              >
+            </span>
+            <BaseButton
+              v-if="unfiledRows.length > 0"
+              size="sm"
+              variant="tinted"
+              class="shrink-0"
+              data-testid="filing-run-start"
+              @click="startFilingRun"
+            >
+              Classer à la suite
+            </BaseButton>
+          </div>
+
           <!-- Table header (lg and up); the card layout below has none.
                pl-5: the padding of a row plus its 4px edge. -->
           <div
-            class="hidden items-center gap-2 rounded-t-xl border-b border-gray-200 bg-gray-50 py-3 pr-4 pl-5 text-sm font-medium text-gray-500 lg:grid dark:border-slate-700 dark:bg-slate-800 dark:text-gray-400"
-            :class="rowGridClass(isSelectionMode)"
+            class="hidden items-center gap-2 border-b border-gray-200 bg-gray-50 py-3 pr-4 pl-5 text-sm font-medium text-gray-500 lg:grid dark:border-slate-700 dark:bg-slate-800 dark:text-gray-400"
+            :class="[
+              rowGridClass(isSelectionMode),
+              unfiledAtLoad > 1 && !isSelectionMode ? '' : 'rounded-t-xl',
+            ]"
           >
             <div v-if="isSelectionMode" class="flex items-center">
               <input
@@ -2967,11 +3132,17 @@
       :transaction-type="filingKindOf(editingTransaction)"
       :current-category-id="editingTransaction?.categoryId ?? null"
       :current-subcategory-id="editingTransaction?.subcategoryId ?? null"
+      :operation="editingTransaction"
+      :run="
+        filingRun
+          ? { position: filingRun.index + 1, total: filingRun.ids.length }
+          : null
+      "
+      @skip="showFilingStep((filingRun?.index ?? 0) + 1)"
+      @previous="showFilingStep((filingRun?.index ?? 1) - 1)"
       @close="closeCategoryModal"
       @select="handleCategorySubcategorySelect"
     />
-
-    <!-- Reimbursement category confirmation after a transaction category change -->
 
     <!-- Settlement detail (read-only) for income transactions -->
     <SingleSettlementModal
