@@ -150,18 +150,23 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /**
+   * Closes the session on every device; when the server cannot be told, on
+   * this one at least. Signing out must work offline: a session believed
+   * closed on a shared computer is the worst outcome. Never throws.
+   */
   async function signOut(): Promise<void> {
     try {
       loading.value = true
       error.value = null
       const { error: signOutError } = await supabase.auth.signOut()
-      if (signOutError) {
-        throw signOutError
-      }
-    } catch (err) {
-      fail(err, 'Déconnexion impossible')
-      throw err
+      if (signOutError) await supabase.auth.signOut({ scope: 'local' })
+    } catch {
+      // Whatever the network said, the session is dropped below.
     } finally {
+      session.value = null
+      user.value = null
+      dbUser.value = null
       loading.value = false
     }
   }

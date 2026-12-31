@@ -1,72 +1,80 @@
 <script setup lang="ts">
-  import { ref, computed, onMounted, onUnmounted } from 'vue'
-  import { useRouter } from 'vue-router'
+  import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
   import { useAuthStore } from '@/stores/auth'
+  import { useSignOut } from '@/composables/useSignOut'
 
-  const router = useRouter()
+  /**
+   * The account's corner of the navbar: two links and the way out. A
+   * disclosure, not an ARIA menu: its links are real links, reached with
+   * Tab. Escape closes it and hands the keyboard back; so does leaving it.
+   */
   const authStore = useAuthStore()
+  const { isSigningOut, signOut } = useSignOut()
 
   const isOpen = ref(false)
   const dropdownRef = ref<HTMLElement | null>(null)
+  const triggerRef = ref<HTMLButtonElement | null>(null)
 
   const userEmail = computed(() => authStore.user?.email ?? '')
   const userInitial = computed(() => userEmail.value.charAt(0).toUpperCase())
-  const loading = computed(() => authStore.loading)
 
   // Les historiques ont rejoint la page Données, à côté de leurs sources —
   // ils n'ont rien à faire entre le profil et la déconnexion.
   const menuItems = [
-    {
-      to: '/profile',
-      label: 'Mon profil',
-      icon: 'user',
-    },
-    {
-      to: '/settings',
-      label: 'Réglages',
-      icon: 'settings',
-    },
+    { to: '/profile', label: 'Mon profil', icon: 'user' },
+    { to: '/settings', label: 'Réglages', icon: 'settings' },
   ]
 
-  function toggle() {
+  function toggle(): void {
     isOpen.value = !isOpen.value
   }
 
-  function close() {
+  function close(): void {
     isOpen.value = false
   }
 
-  function handleClickOutside(event: MouseEvent) {
-    if (
-      dropdownRef.value &&
-      !dropdownRef.value.contains(event.target as Node)
-    ) {
-      close()
-    }
+  function closeToTrigger(): void {
+    if (!isOpen.value) return
+    close()
+    triggerRef.value?.focus()
   }
 
-  async function handleSignOut() {
-    close()
-    await authStore.signOut()
-    router.push('/')
+  function handleClickOutside(event: MouseEvent): void {
+    if (!dropdownRef.value?.contains(event.target as Node)) close()
   }
 
-  function navigateTo(path: string) {
+  function handleFocusOut(event: FocusEvent): void {
+    const next = event.relatedTarget as Node | null
+    if (next && !dropdownRef.value?.contains(next)) close()
+  }
+
+  async function handleSignOut(): Promise<void> {
+    await signOut()
     close()
-    router.push(path)
   }
 
   onMounted(() => document.addEventListener('click', handleClickOutside))
-  onUnmounted(() => document.removeEventListener('click', handleClickOutside))
+  onBeforeUnmount(() =>
+    document.removeEventListener('click', handleClickOutside)
+  )
+
+  const itemClass =
+    'flex w-full items-center gap-3 px-4 py-2 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50 pointer-coarse:min-h-[44px] dark:text-gray-300 dark:hover:bg-slate-700/50'
 </script>
 
 <template>
-  <div ref="dropdownRef" class="relative">
+  <div
+    ref="dropdownRef"
+    class="relative"
+    @focusout="handleFocusOut"
+    @keydown.esc="closeToTrigger"
+  >
     <!-- Trigger button -->
     <button
+      ref="triggerRef"
       type="button"
       aria-label="Menu utilisateur"
-      aria-haspopup="menu"
+      aria-controls="user-menu"
       :aria-expanded="isOpen"
       class="flex items-center gap-2 rounded-full p-1 transition-colors hover:bg-gray-100 dark:hover:bg-slate-800"
       @click="toggle"
@@ -105,7 +113,8 @@
     >
       <div
         v-if="isOpen"
-        role="menu"
+        id="user-menu"
+        data-testid="user-menu"
         class="absolute right-0 mt-2 w-64 origin-top-right rounded-lg bg-white dark:bg-slate-800 shadow-lg ring-1 ring-black/5 dark:ring-white/10"
       >
         <!-- User email header -->
@@ -120,13 +129,12 @@
 
         <!-- Menu items -->
         <div class="py-1">
-          <button
+          <RouterLink
             v-for="item in menuItems"
             :key="item.to"
-            type="button"
-            role="menuitem"
-            class="flex w-full items-center gap-3 px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-slate-700/50 transition-colors"
-            @click="navigateTo(item.to)"
+            :to="item.to"
+            :class="itemClass"
+            @click="close"
           >
             <!-- User icon -->
             <svg
@@ -145,7 +153,7 @@
             </svg>
             <!-- Settings icon -->
             <svg
-              v-else-if="item.icon === 'settings'"
+              v-else
               class="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500"
               fill="none"
               viewBox="0 0 24 24"
@@ -164,36 +172,21 @@
                 d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
               />
             </svg>
-            <!-- History icon -->
-            <svg
-              v-else-if="item.icon === 'history'"
-              class="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-              />
-            </svg>
-            <span class="min-w-0 flex-1 text-left">{{ item.label }}</span>
-          </button>
+            <span class="min-w-0 flex-1">{{ item.label }}</span>
+          </RouterLink>
         </div>
 
-        <!-- Sign out -->
+        <!-- Sign out: not a destruction, so not red. -->
         <div class="border-t border-gray-100 dark:border-slate-700 py-1">
           <button
             type="button"
-            role="menuitem"
-            :disabled="loading"
-            class="flex w-full items-center gap-3 px-4 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors disabled:opacity-50"
+            :disabled="isSigningOut"
+            :class="itemClass"
+            data-testid="user-menu-sign-out"
             @click="handleSignOut"
           >
             <svg
-              class="h-4 w-4 shrink-0"
+              class="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -205,7 +198,7 @@
                 d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
               />
             </svg>
-            Déconnexion
+            {{ isSigningOut ? 'Déconnexion…' : 'Se déconnecter' }}
           </button>
         </div>
       </div>
