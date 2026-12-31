@@ -249,6 +249,23 @@ describe('TransactionRow', () => {
     expect(wrapper.text()).toContain('Remboursé')
   })
 
+  it('counts only what is still owed as « en attente »', () => {
+    const wrapper = mountRow({
+      reimbursements: [
+        reimb({
+          id: 'r-1',
+          amount: 30,
+          amountRemaining: 0,
+          status: 'COMPLETED',
+        }),
+        reimb({ id: 'r-2', amount: 30, amountRemaining: 12 }),
+      ],
+    })
+    expect(wrapper.get('[data-testid="row-meta"]').text()).toMatch(
+      /12[.,]00\s€\s*en attente/
+    )
+  })
+
   it('relays « Régler » from the table list and the expanded card list', async () => {
     const debt = reimb({ id: 'r-open', amountRemaining: 10 })
     const wrapper = mountRow({ reimbursements: [debt] })

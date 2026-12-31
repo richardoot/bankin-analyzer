@@ -20,6 +20,7 @@ vi.mock('@/lib/api', () => ({
     updateTransaction: vi.fn(),
     bulkUpdateTransactions: vi.fn(),
     getSettlement: vi.fn(),
+    deleteSettlement: vi.fn(),
     getTags: vi.fn(),
     getTagFamilies: vi.fn(),
     attachTagToTransactions: vi.fn(),
@@ -1728,6 +1729,91 @@ describe('TransactionsPage — optimistic updates', () => {
       return wrapper
     }
 
+    it('leads to the settlement instead of dropping a debt partly repaid', async () => {
+      const wrapper = await mountWithDebt()
+      vi.mocked(api.getReimbursements).mockResolvedValue([
+        {
+          ...debt,
+          amountReceived: 1,
+          amountRemaining: 1,
+          status: 'PARTIAL',
+          settlementIds: ['s-1'],
+        },
+      ])
+      await (
+        wrapper.vm as unknown as { fetchReimbursements: () => Promise<void> }
+      ).fetchReimbursements()
+      await flushPromises()
+      const settlement = {
+        id: 's-1',
+        personId: 'p-1',
+        personName: 'Thomas',
+        incomeTransactionId: 'tx-in',
+        incomeTransactionDescription: 'VIR Thomas',
+        incomeTransactionDate: '2026-01-20',
+        incomeTransactionAmount: 1,
+        amountUsed: 1,
+        note: null,
+        createdAt: '2026-01-20T00:00:00.000Z',
+        reimbursements: [],
+      }
+      vi.mocked(api.getSettlement).mockResolvedValue(settlement)
+      vi.mocked(api.deleteSettlement).mockResolvedValue(undefined)
+
+      await nth(
+        wrapper.findAll(
+          'button[aria-label="Supprimer le remboursement de Thomas"]'
+        ),
+        0
+      ).trigger('click')
+      expect(wrapper.text()).toContain('Un règlement est déjà enregistré')
+      expect(wrapper.text()).not.toContain('Supprimer ce remboursement ?')
+      await wrapper
+        .get('[data-testid="reimbursement-view-settlement"]')
+        .trigger('click')
+      await flushPromises()
+
+      // Its detail is where it is cancelled, from this page too.
+      const detail = wrapper.findComponent({ name: 'SettlementDetailModal' })
+      expect(detail.props('settlement')).toEqual(settlement)
+      detail.vm.$emit('delete')
+      await flushPromises()
+      await nth(
+        wrapper.findAll('button').filter(b => b.text() === 'Oui, annuler'),
+        0
+      ).trigger('click')
+      await flushPromises()
+      expect(api.deleteSettlement).toHaveBeenCalledWith('s-1')
+      expect(detail.props('isOpen')).toBe(false)
+    })
+
+    it('names the expense on a debt settled right after it was assigned', async () => {
+      const wrapper = await mountWithDebt()
+      const { transaction: _expense, ...answer } = debt
+      const row = nth(wrapper.findAllComponents({ name: 'TransactionRow' }), 0)
+      const tx = row.props('transaction')
+      row.vm.$emit('open-reimbursement')
+      await flushPromises()
+      wrapper
+        .findComponent({ name: 'TransactionReimbursementModal' })
+        .vm.$emit(
+          'created',
+          { ...answer, id: 'r-new', transactionId: tx.id },
+          false
+        )
+      await flushPromises()
+
+      await nth(
+        wrapper.findAll('[data-testid="reimbursement-settle-r-new"]'),
+        0
+      ).trigger('click')
+      expect(
+        wrapper
+          .findComponent({ name: 'SingleSettlementModal' })
+          .props('reimbursement').transaction
+      ).toMatchObject({ id: tx.id, description: tx.description, date: tx.date })
+    })
+
     it('opens the single settlement with the debt from the ledger', async () => {
       const wrapper = await mountWithDebt()
       const modal = wrapper.findComponent({ name: 'SingleSettlementModal' })
@@ -1768,7 +1854,8 @@ describe('TransactionsPage — optimistic updates', () => {
       await flushPromises()
 
       expect(mockToast.success).toHaveBeenCalledWith(
-        'Règlement de Thomas enregistré (2.00 €)'
+        expect.stringContaining('Règlement de Thomas enregistré (2.00 €)'),
+        expect.objectContaining({ label: 'Annuler' })
       )
       expect(api.getReimbursements).toHaveBeenCalledOnce()
       expect(api.getTransactions).toHaveBeenCalledOnce()
@@ -1957,7 +2044,8 @@ describe('TransactionsPage — optimistic updates', () => {
       await flushPromises()
 
       expect(mockToast.success).toHaveBeenCalledWith(
-        'Règlement de Thomas enregistré (52.50 €)'
+        expect.stringContaining('Règlement de Thomas enregistré (52.50 €)'),
+        expect.objectContaining({ label: 'Annuler' })
       )
       expect(api.getReimbursements).toHaveBeenCalledOnce()
       expect(api.getTransactions).toHaveBeenCalledOnce()

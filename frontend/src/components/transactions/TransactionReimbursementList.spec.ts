@@ -94,17 +94,36 @@ describe('TransactionReimbursementList', () => {
       expect(wrapper.emitted('delete')).toBeUndefined()
     })
 
-    it('puts « Régler » before the delete cross', () => {
+    it('puts « Régler » before the pencil', () => {
       const wrapper = mountList(dense)
 
       const settle = wrapper.find(
         '[data-testid="reimbursement-settle-r-pending"]'
       ).element
-      const cross = wrapper.find(
-        'button[aria-label="Supprimer le remboursement de Thomas"]'
+      const pencil = wrapper.find(
+        'button[aria-label="Modifier le remboursement de Thomas"]'
       ).element
-      expect(settle.nextElementSibling).toBe(cross)
+      expect(settle.nextElementSibling).toBe(pencil)
     })
+
+    it('shows what is still owed on an open debt, and edits it', async () => {
+      const wrapper = mountList(dense)
+
+      expect(wrapper.text()).toMatch(/32,50\s€\s*restants sur\s*52,50\s€/)
+      await wrapper
+        .get('[data-testid="reimbursement-edit-r-partial"]')
+        .trigger('click')
+      expect(wrapper.emitted('edit')).toEqual([[debts[1]]])
+      expect(
+        wrapper.find('[data-testid="reimbursement-edit-r-done"]').exists()
+      ).toBe(false)
+    })
+  })
+
+  it('keeps the delete cross off the phone, beside « Régler »', () => {
+    const cross = '[aria-label="Supprimer le remboursement de Thomas"]'
+    expect(mountList(true).find(cross).exists()).toBe(false)
+    expect(mountList(false).find(cross).exists()).toBe(true)
   })
 
   it('gives « Régler » a 44 px touch target in the dense fit only', () => {

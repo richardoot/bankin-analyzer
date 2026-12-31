@@ -106,6 +106,8 @@
     'delete-reimbursement': [id: string]
     /** « Régler » on one open debt of the expense. */
     settle: [reimbursement: ReimbursementDto]
+    /** The pencil on one open debt: its person, its amount, its note. */
+    'edit-reimbursement': [reimbursement: ReimbursementDto]
     /** « Régler {personne} »: the income's sure match, pre-selected. */
     'settle-match': []
     /** « Régler une dette avec ce revenu » : every pending debt, none ticked. */
@@ -190,9 +192,12 @@
   )
 
   const reimbursementSummary = computed(() => {
-    const total = props.reimbursements.reduce((sum, r) => sum + r.amount, 0)
     return {
-      totalAmount: total,
+      // What is still awaited: a part already repaid is not « en attente ».
+      totalAmount: props.reimbursements.reduce(
+        (sum, r) => sum + r.amountRemaining,
+        0
+      ),
       allCompleted: props.reimbursements.every(r => r.status === 'COMPLETED'),
     }
   })
@@ -675,6 +680,7 @@
           dense
           @delete="id => emit('delete-reimbursement', id)"
           @settle="r => emit('settle', r)"
+          @edit="r => emit('edit-reimbursement', r)"
         />
       </div>
     </div>
@@ -1011,6 +1017,7 @@
         :remaining-amount="remainingAmount"
         @delete="id => emit('delete-reimbursement', id)"
         @settle="r => emit('settle', r)"
+        @edit="r => emit('edit-reimbursement', r)"
       />
     </div>
   </div>

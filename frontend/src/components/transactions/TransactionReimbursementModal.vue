@@ -11,6 +11,12 @@
    * The person list comes from the store, so a missing person can be created
    * in place (« + Nouvelle personne ») without leaving the modal; the amount
    * and note already typed stay as they are.
+   *
+   * A shared bill is assigned in one go: « Confirmer et continuer » keeps the
+   * modal open for the next person, with the share just used.
+   *
+   * With `reimbursement`, the same form corrects an existing debt: a wrong
+   * person or a wrong amount no longer has to be deleted and typed again.
    */
   import { computed, ref, watch } from 'vue'
   import BaseModal from '@/components/ui/BaseModal.vue'
@@ -19,23 +25,41 @@
   import SectionLabel from '@/components/ui/SectionLabel.vue'
   import InlineAlert from '@/components/ui/InlineAlert.vue'
   import IconPlus from '@/components/icons/IconPlus.vue'
+  import IconTrash from '@/components/icons/IconTrash.vue'
   import { api } from '@/lib/api'
-  import type { TransactionDto } from '@/lib/api'
+  import type { ReimbursementDto } from '@/lib/api'
   import { formatCurrency, formatDate } from '@/lib/formatters'
   import { useToast } from '@/composables/useToast'
   import { usePersonsStore } from '@/stores/persons'
 
-  const props = defineProps<{
-    isOpen: boolean
-    transaction: TransactionDto | null
-    remainingAmount: number
-  }>()
+  /** The expense, as much of it as the form shows. */
+  interface AssignedExpense {
+    id: string
+    date: string
+    description: string
+    amount: number
+  }
+
+  const props = withDefaults(
+    defineProps<{
+      isOpen: boolean
+      transaction: AssignedExpense | null
+      /** What is left to assign — the edited debt's own amount included. */
+      remainingAmount: number
+      /** The debt to correct; none to assign a new one. */
+      reimbursement?: ReimbursementDto | null | undefined
+      /** The debts already on this expense, named while assigning another. */
+      assigned?: ReimbursementDto[] | undefined
+    }>(),
+    { reimbursement: null, assigned: () => [] }
+  )
 
   const emit = defineEmits<{
     close: []
-    created: [
-      reimbursement: Awaited<ReturnType<typeof api.createReimbursement>>,
-    ]
+    /** `another`: the modal stays open for the next person. */
+    created: [reimbursement: ReimbursementDto, another: boolean]
+    updated: [reimbursement: ReimbursementDto]
+    delete: [reimbursement: ReimbursementDto]
   }>()
 
   const toast = useToast()
@@ -87,12 +111,20 @@
     }
   }
 
+  const received = computed(() => props.reimbursement?.amountReceived ?? 0)
+  /** The settlement names its person: the debt under it cannot change hands. */
+  const personLocked = computed(() => received.value > 0)
+
+  function initialForm() {
+    const debt = props.reimbursement
+    return debt
+      ? { personId: debt.personId, amount: debt.amount, note: debt.note ?? '' }
+      : { personId: '', amount: props.remainingAmount, note: '' }
+  }
+
   function resetForm(): void {
-    form.value = {
-      personId: '',
-      amount: props.remainingAmount,
-      note: '',
-    }
+    form.value = initialForm()
+    savedNote.value = ''
     customDivisor.value = 2
     closeNewPerson()
   }
@@ -117,11 +149,40 @@
     if (amount.value > props.remainingAmount) {
       return `Le montant dépasse le restant à assigner (${formatCurrency(props.remainingAmount)}).`
     }
+    if (amount.value < received.value) {
+      return `${formatCurrency(received.value)} ont déjà été réglés : le montant ne peut pas être inférieur.`
+    }
     return undefined
   })
 
+  const isChanged = computed(() => {
+    const debt = props.reimbursement
+    return (
+      !debt ||
+      form.value.personId !== debt.personId ||
+      amount.value !== debt.amount ||
+      form.value.note !== (debt.note ?? '')
+    )
+  })
+
+  /** The note kept for the next person: already saved with the last one. */
+  const savedNote = ref('')
+
+  /** A person chosen or a note typed: closing by accident asks first. */
+  const isDirty = computed(() =>
+    props.reimbursement
+      ? isChanged.value
+      : form.value.personId !== '' || form.value.note !== savedNote.value
+  )
+
+  /** Something would be left for another person once this share is taken. */
+  const canContinue = computed(
+    () => !props.reimbursement && props.remainingAmount - amount.value > 0.005
+  )
+
   const canSubmit = computed(
     () =>
+      isChanged.value &&
       form.value.personId !== '' &&
       amount.value > 0 &&
       amountError.value === undefined &&
@@ -129,11 +190,26 @@
       !isCreatingPerson.value
   )
 
-  async function handleSubmit(): Promise<void> {
+  async function handleSubmit(another = false): Promise<void> {
     if (!props.transaction || !canSubmit.value) return
 
+    const debt = props.reimbursement
     try {
       isCreating.value = true
+      if (debt) {
+        const updated = await api.updateReimbursement(debt.id, {
+          ...(form.value.personId !== debt.personId && {
+            personId: form.value.personId,
+          }),
+          ...(amount.value !== debt.amount && { amount: amount.value }),
+          // An emptied note is sent as such: left out, it would stay.
+          ...(form.value.note !== (debt.note ?? '') && {
+            note: form.value.note,
+          }),
+        })
+        emit('updated', updated)
+        return
+      }
       // The optional fields are omitted rather than sent as `undefined`:
       // under `exactOptionalPropertyTypes` those are different things, and the
       // payload should say "no category" by saying nothing.
@@ -143,14 +219,23 @@
         amount: amount.value,
         ...(form.value.note && { note: form.value.note }),
       })
-      emit('created', newReimbursement)
+      const left = props.remainingAmount - amount.value
+      emit('created', newReimbursement, another)
+      if (another) {
+        // The next share is most often the same one.
+        form.value.personId = ''
+        savedNote.value = form.value.note
+        form.value.amount = Math.round(Math.min(amount.value, left) * 100) / 100
+      }
     } catch (err) {
-      console.error('Failed to create reimbursement:', err)
+      console.error('Failed to save reimbursement:', err)
       // The modal stays open with the form as typed, so the user can retry.
       toast.error(
         err instanceof Error
           ? err.message
-          : 'Impossible de créer le remboursement'
+          : debt
+            ? 'Impossible de modifier le remboursement'
+            : 'Impossible de créer le remboursement'
       )
     } finally {
       isCreating.value = false
@@ -177,9 +262,12 @@
 <template>
   <BaseModal
     :open="isOpen && transaction !== null"
-    title="Assigner un remboursement"
-    max-width="md"
+    :title="
+      reimbursement ? 'Modifier le remboursement' : 'Assigner un remboursement'
+    "
+    max-width="lg"
     :closable="!isCreating"
+    :dirty="isDirty"
     @close="emit('close')"
   >
     <template v-if="transaction">
@@ -200,7 +288,9 @@
           <div
             class="rounded-lg border border-gray-200 bg-white p-2 dark:border-slate-600 dark:bg-slate-700"
           >
-            <SectionLabel>Restant à assigner</SectionLabel>
+            <SectionLabel>{{
+              reimbursement ? 'Maximum possible' : 'Restant à assigner'
+            }}</SectionLabel>
             <p
               class="text-lg font-semibold"
               :class="
@@ -213,6 +303,19 @@
             </p>
           </div>
         </div>
+        <p
+          v-if="!reimbursement && assigned.length > 0"
+          class="mt-2 text-sm text-gray-600 dark:text-gray-400"
+          role="status"
+          data-testid="reimbursement-assigned"
+        >
+          Déjà assigné :
+          {{
+            assigned
+              .map(r => `${r.personName} ${formatCurrency(r.amount)}`)
+              .join(', ')
+          }}
+        </p>
       </div>
 
       <!-- Form -->
@@ -222,6 +325,7 @@
             v-model="form.personId"
             as="select"
             label="Personne *"
+            :disabled="personLocked"
             data-testid="reimbursement-person"
           >
             <option value="">Sélectionnez une personne</option>
@@ -235,7 +339,7 @@
           </BaseField>
 
           <button
-            v-if="!isAddingPerson"
+            v-if="!isAddingPerson && !personLocked"
             type="button"
             data-testid="reimbursement-new-person"
             class="mt-1 inline-flex min-h-[40px] items-center text-sm text-primary-700 hover:underline sm:min-h-0 dark:text-primary-400"
@@ -244,8 +348,17 @@
             + Nouvelle personne
           </button>
 
+          <p
+            v-if="personLocked"
+            class="mt-1.5 text-xs text-gray-500 dark:text-gray-400"
+            data-testid="reimbursement-person-locked"
+          >
+            Un règlement est déjà enregistré : annulez-le pour changer de
+            personne.
+          </p>
+
           <div
-            v-else
+            v-if="isAddingPerson"
             data-testid="reimbursement-new-person-block"
             class="mt-2 space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-3 dark:border-slate-600 dark:bg-slate-800"
           >
@@ -359,22 +472,48 @@
       </div>
     </template>
 
+    <template v-if="reimbursement" #footer-start>
+      <BaseButton
+        variant="danger-outline"
+        :disabled="isCreating"
+        data-testid="reimbursement-delete"
+        @click="emit('delete', reimbursement)"
+      >
+        <IconTrash class="h-4 w-4" />
+        Supprimer
+      </BaseButton>
+    </template>
+
     <template #footer>
+      <!-- On a phone the header's cross already closes. -->
       <BaseButton
         variant="secondary"
         class="flex-1"
+        :class="canContinue ? 'max-sm:hidden' : ''"
         :disabled="isCreating"
         @click="emit('close')"
       >
         Annuler
       </BaseButton>
       <BaseButton
+        v-if="canContinue"
+        variant="secondary"
+        class="flex-1 whitespace-nowrap"
+        :disabled="!canSubmit"
+        title="Enregistrer cette part, puis assigner celle d'une autre personne"
+        data-testid="reimbursement-create-another"
+        @click="handleSubmit(true)"
+      >
+        Confirmer et continuer
+      </BaseButton>
+      <BaseButton
         class="flex-1"
         :disabled="!canSubmit"
         :loading="isCreating"
-        @click="handleSubmit"
+        data-testid="reimbursement-submit"
+        @click="handleSubmit()"
       >
-        Confirmer
+        {{ reimbursement ? 'Enregistrer' : 'Confirmer' }}
       </BaseButton>
     </template>
   </BaseModal>
