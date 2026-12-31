@@ -249,7 +249,7 @@ async function setAmount(
 function amountField(wrapper: VueWrapper, label: string) {
   const field = wrapper
     .findAll('label')
-    .find(l => l.text() === `Montant affecté à ${label}`)
+    .find(l => l.text() === `Montant imputé à ${label}`)
   if (!field) throw new Error(`No amount field for ${label}`)
   return wrapper.get(`#${CSS.escape(field.attributes('for') ?? '')}`)
 }
@@ -565,7 +565,7 @@ describe('SettlementModal', () => {
 
     // 45 EUR against the 45 EUR retained: nothing is left over, and the
     // untouched Netflix line never enters the settlement.
-    expect(wrapper.text()).toContain('Tout est affecté')
+    expect(wrapper.text()).toContain('Tout est imputé')
 
     await confirmSettlement(wrapper)
 
@@ -779,6 +779,17 @@ describe('SettlementModal', () => {
     } finally {
       window.matchMedia = original
     }
+  })
+
+  it('ticks the only debt already, and still closes without asking', async () => {
+    const wrapper = await mountModal({ pending: [carrefour] })
+
+    expect(
+      wrapper.get('[data-testid="settlement-continue"]').attributes('disabled')
+    ).toBeUndefined()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(wrapper.emitted('close')).toHaveLength(1)
   })
 
   it('says so when the person owes nothing', async () => {

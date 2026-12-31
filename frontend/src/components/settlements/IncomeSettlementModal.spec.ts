@@ -368,7 +368,9 @@ describe('IncomeSettlementModal', () => {
         ).value
       ).toBe('0')
       expect(wrapper.text()).toContain('reste en attente')
-      expect(wrapper.text()).toMatch(/Solder malgré 6,00\s€/)
+      expect(wrapper.text()).toMatch(
+        /Solder cette ligne malgré l'écart de 6,00\s€/
+      )
       expect(wrapper.text()).toContain("Le règlement est daté d'aujourd'hui")
       expect(
         wrapper.get('[data-testid="income-settlement-allocated-total"]').text()

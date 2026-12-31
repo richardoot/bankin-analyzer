@@ -187,4 +187,19 @@ describe('IncomeTransactionPicker candidate set', () => {
       '/transactions?type=INCOME&label=Revenus+pour+Alice+Martin'
     )
   })
+
+  it('says when part of a receipt is already used', async () => {
+    vi.mocked(api.getTransactions).mockResolvedValue(
+      page([
+        income({
+          amount: 200,
+          settlements: [{ amountUsed: 155 }] as NonNullable<
+            TransactionDto['settlements']
+          >,
+        }),
+      ])
+    )
+    const wrapper = await mountPicker()
+    expect(wrapper.text()).toMatch(/reste sur\s+200,00\s€/)
+  })
 })
