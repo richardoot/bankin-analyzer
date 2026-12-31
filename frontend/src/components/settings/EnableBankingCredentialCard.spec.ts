@@ -126,7 +126,7 @@ describe('EnableBankingCredentialCard', () => {
     )
   })
 
-  it('reports the server’s refusal rather than a generic message', async () => {
+  it('says beside the form what is wrong with the key, in French', async () => {
     vi.mocked(api.saveEnableBankingCredential).mockRejectedValue(
       new Error('This private key cannot be used to sign a request.')
     )
@@ -142,9 +142,9 @@ describe('EnableBankingCredentialCard', () => {
       .trigger('click')
     await flushPromises()
 
-    expect(toastError).toHaveBeenCalledWith(
-      'This private key cannot be used to sign a request.'
-    )
+    expect(
+      wrapper.get('[data-testid="credential-save-error"]').text()
+    ).toContain('Cette clé privée est illisible')
     expect(wrapper.emitted('changed')).toBeFalsy()
   })
 
@@ -181,6 +181,14 @@ describe('EnableBankingCredentialCard', () => {
     const wrapper = await mountCard(null)
 
     expect(wrapper.text()).toContain('/bank-callback')
+  })
+
+  it('opens the tutorial while there is an application to create, and folds it after', async () => {
+    const fresh = await mountCard(null)
+    expect(fresh.get('details').attributes('open')).toBeDefined()
+
+    const done = await mountCard('app-1')
+    expect(done.get('details').attributes('open')).toBeUndefined()
   })
 
   it('links to the Enable Banking sign-in page in the tutorial', async () => {

@@ -13,20 +13,36 @@
   import InlineAlert from '@/components/ui/InlineAlert.vue'
   import StepIndicator from '@/components/ui/StepIndicator.vue'
   import PlanStepPeriod from './wizard/PlanStepPeriod.vue'
+  import type { Preset } from './wizard/PlanStepPeriod.vue'
   import PlanStepSource from './wizard/PlanStepSource.vue'
   import PlanStepEnvelopes from './wizard/PlanStepEnvelopes.vue'
   import type { EnvelopeRow } from './wizard/PlanStepEnvelopes.vue'
   import { useFiltersStore } from '@/stores/filters'
-  import { MONTHS_FR_LONG, parseDecimal } from '@/lib/formatters'
+  import { MONTHS_FR_LONG, formatDate } from '@/lib/formatters'
+
+  interface PlanWindow {
+    id: string
+    name: string
+    startDate: string
+    endDate: string
+  }
 
   // ── Props / emits ────────────────────────────────────────────────────────
   const props = defineProps<{
     open: boolean
+    /**
+     * The budgets that exist: two cannot share a month, so the period
+     * offered starts after them and a clash is said at step 1, not once
+     * every envelope is typed. Undefined while they are not known.
+     */
+    plans?: PlanWindow[] | undefined
   }>()
 
   const emit = defineEmits<{
     (e: 'close'): void
     (e: 'created', plan: BudgetPlanDto): void
+    /** Whether leaving the page now would lose what the wizard holds. */
+    (e: 'dirty-change', dirty: boolean): void
   }>()
 
   const modalRef = ref<InstanceType<typeof BaseModal> | null>(null)
@@ -34,7 +50,6 @@
   const filtersStore = useFiltersStore()
 
   // ── Step 1 state ─────────────────────────────────────────────────────────
-  type Preset = 'next-month' | 'next-quarter' | 'next-year' | 'custom'
   const preset = ref<Preset>('next-month')
   const startMonth = ref('') // YYYY-MM
   const endMonth = ref('') // YYYY-MM
@@ -148,13 +163,66 @@
     return `Budget ${formatMonthLabel(startYm)} → ${formatMonthLabel(endYm)}`
   }
 
+  // ── The months other budgets take ────────────────────────────────────────
+  function thisMonth(): string {
+    const now = new Date()
+    return ymOf(now.getFullYear(), now.getMonth() + 1)
+  }
+
+  /** The budget holding a month, if any. */
+  function planCovering(ym: string): PlanWindow | undefined {
+    return props.plans?.find(
+      p => p.startDate.slice(0, 7) <= ym && ym <= p.endDate.slice(0, 7)
+    )
+  }
+
+  /** Offered only when the budgets are known and none runs today. */
+  const thisMonthFree = computed(
+    () => props.plans !== undefined && !planCovering(thisMonth())
+  )
+
+  /**
+   * Where « Mois prochain » and the longer presets start: next month, or
+   * the first one after the budgets that already hold it.
+   */
+  const nextFreeMonth = computed(() => {
+    const now = new Date()
+    let start = shiftMonth(now.getFullYear(), now.getMonth() + 1, 1)
+    let follows: string | null = null
+    for (;;) {
+      const plan = planCovering(ymOf(start.year, start.month))
+      const end = plan && ymToParts(plan.endDate.slice(0, 7))
+      if (!plan || !end) return { start, follows }
+      follows = plan.name
+      start = shiftMonth(end.year, end.month, 1)
+    }
+  })
+
+  const defaultPreset = computed<Preset>(() =>
+    thisMonthFree.value ? 'this-month' : 'next-month'
+  )
+
+  /** Two budgets cannot share a month: said while the period is chosen. */
+  const overlapError = computed<string | null>(() => {
+    if (!startMonth.value || !endMonth.value) return null
+    const clash = props.plans?.find(
+      p =>
+        p.startDate.slice(0, 7) <= endMonth.value &&
+        startMonth.value <= p.endDate.slice(0, 7)
+    )
+    if (!clash) return null
+    return `« ${clash.name} » couvre déjà une partie de ces mois (${formatDate(clash.startDate, 'medium')} → ${formatDate(clash.endDate, 'medium')}). Choisissez une autre période.`
+  })
+
   // ── Apply preset ─────────────────────────────────────────────────────────
   function applyPreset(p: Preset) {
     preset.value = p
     if (p === 'custom') return
-    const now = new Date()
-    const next = shiftMonth(now.getFullYear(), now.getMonth() + 1, 1) // next month
-    if (p === 'next-month') {
+    const next = nextFreeMonth.value.start
+    if (p === 'this-month') {
+      startMonth.value = thisMonth()
+      endMonth.value = thisMonth()
+    } else if (p === 'next-month') {
       const ym = ymOf(next.year, next.month)
       startMonth.value = ym
       endMonth.value = ym
@@ -173,6 +241,7 @@
 
   // Auto-update name when range changes (unless user manually edited it)
   watch([startMonth, endMonth], ([s, e]) => {
+    error.value = null
     if (!userEditedName.value) {
       name.value = suggestedName(s, e)
     }
@@ -187,6 +256,7 @@
     if (e.year < s.year || (e.year === s.year && e.month < s.month)) {
       return 'La date de fin doit être après la date de début'
     }
+    if (overlapError.value) return overlapError.value
     if (!name.value.trim()) return 'Donnez un nom au budget'
     return null
   })
@@ -259,6 +329,7 @@
    * input — others stay empty so the user must opt in.
    */
   function seedEntriesFrom(categories: CategoryAverageDto[]): void {
+    hasTypedAmounts.value = false
     previewEntries.value = new Map(
       categories
         .filter(c => seedBasisAmount(c) > 0)
@@ -454,6 +525,7 @@
         return dto
       })
       previewCategories.value = mergeCategoriesWithStats(copiedAsAverages)
+      hasTypedAmounts.value = false
       previewEntries.value = new Map(
         source.entries.map(e => [e.categoryId, e.amount])
       )
@@ -487,6 +559,9 @@
     seedEntriesFrom(previewCategories.value)
   })
 
+  /** The months the envelopes were last filled from. */
+  let loadedReference = ''
+
   // Refresh the preview when the source / lookback / source plan / toggles change
   watch(
     [
@@ -503,11 +578,30 @@
       // the entries and would wipe what was just typed on step 3. Loading
       // happens on 1 → 2 and on any option change while step 2 is active.
       if (previousStepValue === 3) return
+      // Nor does going back to the period and forward again, unless the
+      // period moved the months the averages are read over.
+      const reference = JSON.stringify(lookbackRange(lookback.value))
+      if (
+        previousStepValue === 1 &&
+        hasTypedAmounts.value &&
+        reference === loadedReference
+      )
+        return
+      loadedReference = reference
       if (source === 'averages') {
         // loadAveragesPreview already populates referenceIncomeAvg
         await loadAveragesPreview()
       } else if (source === 'copy') {
         await loadPlansList()
+        // The latest budget is the one most often taken over. Setting it
+        // comes back here to load it.
+        const latest = [...existingPlans.value].sort((a, b) =>
+          b.startDate.localeCompare(a.startDate)
+        )[0]
+        if (copyFromPlanId.value === null && latest) {
+          copyFromPlanId.value = latest.id
+          return
+        }
         await Promise.all([loadCopyPreview(), loadIncomeReference()])
       } else {
         // "Partir de zéro" — show every visible expense category with empty
@@ -515,6 +609,7 @@
         await Promise.all([loadAllExpenseCategories(), loadIncomeReference()])
         previewCategories.value = mergeCategoriesWithStats([])
         previewEntries.value = new Map()
+        hasTypedAmounts.value = false
       }
     }
   )
@@ -533,6 +628,9 @@
     }
   }
 
+  // The fields go with the step: so does what could not be read in them.
+  watch(step, () => invalidFields.value.clear())
+
   function prevStep() {
     error.value = null
     if (step.value === 3) step.value = 2
@@ -540,10 +638,13 @@
   }
 
   // ── Manual entry edit ────────────────────────────────────────────────────
-  function setEntryAmount(catId: string, value: string) {
-    const num = parseDecimal(value)
-    if (Number.isFinite(num) && num > 0) {
-      previewEntries.value.set(catId, num)
+  /** An amount typed since the base last filled the envelopes. */
+  const hasTypedAmounts = ref(false)
+
+  function setEntryAmount(catId: string, amount: number | null) {
+    hasTypedAmounts.value = true
+    if (amount !== null && amount > 0) {
+      previewEntries.value.set(catId, amount)
     } else {
       previewEntries.value.delete(catId)
     }
@@ -587,14 +688,15 @@
    */
   const savingsTarget = ref<number | null>(null)
 
-  function setSavingsTarget(raw: string): void {
-    const trimmed = raw.trim()
-    if (trimmed === '') {
-      savingsTarget.value = null
-      return
-    }
-    const parsed = parseDecimal(trimmed)
-    savingsTarget.value = Number.isFinite(parsed) && parsed >= 0 ? parsed : null
+  function setSavingsTarget(amount: number | null): void {
+    savingsTarget.value = amount
+  }
+
+  /** The fields that cannot be read: nothing is created on them. */
+  const invalidFields = ref(new Set<string>())
+  function setInvalid(field: string, invalid: boolean): void {
+    if (invalid) invalidFields.value.add(field)
+    else invalidFields.value.delete(field)
   }
 
   /**
@@ -638,6 +740,11 @@
 
   // ── Submit ───────────────────────────────────────────────────────────────
   async function submit() {
+    if (isLoadingPreview.value) return
+    if (invalidFields.value.size > 0) {
+      error.value = 'Corrigez les montants illisibles avant de créer le budget.'
+      return
+    }
     if (step1Error.value) {
       error.value = step1Error.value
       return
@@ -653,12 +760,15 @@
         startDate: startDateOfMonth(startMonth.value),
         endDate: endDateOfMonth(endMonth.value),
         entries,
-        // Both halves of the equation travel together: a target without the
-        // income it was decided against cannot produce a reserve.
-        ...(savingsTarget.value !== null && referenceIncomeAvg.value > 0
+        // The income this step showed is the plan's reference, savings
+        // decided or not: without it the page can plan no savings. A target
+        // never goes alone: it cannot produce a reserve without the income.
+        ...(referenceIncomeAvg.value > 0
           ? {
-              savingsTarget: round2(savingsTarget.value),
               referenceIncome: round2(referenceIncomeAvg.value),
+              ...(savingsTarget.value !== null
+                ? { savingsTarget: round2(savingsTarget.value) }
+                : {}),
             }
           : {}),
       })
@@ -674,17 +784,20 @@
 
   function reset() {
     step.value = 1
-    preset.value = 'next-month'
-    applyPreset('next-month')
     userEditedName.value = false
+    applyPreset(defaultPreset.value)
     initSource.value = 'averages'
     lookback.value = '6m'
     copyFromPlanId.value = null
     previewEntries.value = new Map()
     previewCategories.value = []
     allExpenseCategories.value = []
+    existingPlans.value = []
+    hasTypedAmounts.value = false
+    invalidFields.value.clear()
     deductReimbursements.value = true
-    deductPendingReimbursements.value = false
+    deductPendingReimbursements.value =
+      filtersStore.deductPendingReimbursements ?? false
     referenceIncomeAvg.value = 0
     referenceIncomeLabel.value = ''
     savingsTarget.value = null
@@ -704,7 +817,13 @@
    */
   const isDirty = computed(
     () =>
-      step.value > 1 || userEditedName.value || preset.value !== 'next-month'
+      step.value > 1 ||
+      userEditedName.value ||
+      preset.value !== defaultPreset.value
+  )
+  watch(
+    () => props.open && isDirty.value,
+    dirty => emit('dirty-change', dirty)
   )
 
   /** Confirmed by the user (or nothing to lose): the draft goes. */
@@ -719,12 +838,13 @@
     modalRef.value?.requestClose()
   }
 
-  // Initialize defaults the first time the modal opens
+  // The default period, each time the modal opens
   watch(
     () => props.open,
     open => {
-      if (open && !startMonth.value) {
-        applyPreset('next-month')
+      // Nothing walked yet: the budgets may have changed since the last time.
+      if (open && step.value === 1 && !userEditedName.value) {
+        applyPreset(defaultPreset.value)
       }
     },
     { immediate: true }
@@ -761,6 +881,8 @@
       v-model:name="name"
       :preset="preset"
       :plan-month-count="planMonthCount"
+      :this-month-free="thisMonthFree"
+      :follows-plan="nextFreeMonth.follows"
       @set-preset="applyPreset"
       @name-edited="userEditedName = true"
     />
@@ -777,6 +899,7 @@
       :existing-plans="existingPlans"
       :is-loading-plans="isLoadingPlans"
       :has-exceptional-in-lookback="hasExceptionalInLookback"
+      :has-typed-amounts="hasTypedAmounts"
     />
 
     <!-- Step 3 : the envelopes themselves, and the savings equation -->
@@ -800,10 +923,15 @@
       :everyday="seedBasis === 'everyday'"
       @update-entry="setEntryAmount"
       @set-savings="setSavingsTarget"
+      @invalid="setInvalid"
     />
 
-    <InlineAlert v-if="error" class="mt-4" data-testid="modal-error">
-      {{ error }}
+    <InlineAlert
+      v-if="error || (step === 1 && overlapError)"
+      class="mt-4"
+      data-testid="modal-error"
+    >
+      {{ error ?? overlapError }}
     </InlineAlert>
 
     <template #footer>
@@ -825,6 +953,7 @@
         v-else
         data-testid="create-plan-button"
         :loading="isSubmitting"
+        :disabled="isLoadingPreview || invalidFields.size > 0"
         @click="submit"
       >
         Créer le budget

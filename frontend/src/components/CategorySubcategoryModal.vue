@@ -1,18 +1,24 @@
 <script setup lang="ts">
   /**
-   * Filing one transaction: the catalogue as a tree, searched across both
-   * levels — typing "loyer" surfaces Logement › Loyer, not just categories
-   * whose name says "loyer".
+   * Filing one transaction, named at the top: on a phone the dialog covers
+   * the list, and nobody files a line they cannot read.
    *
-   * No category is created here any more: the vocabulary is the catalogue's.
-   * A subcategory of the user's own can still be added on the spot, inside
+   * The catalogue is a tree searched across both levels — typing "loyer"
+   * surfaces Logement › Loyer. Choosing is filing: a category unfolds its
+   * subcategories right under itself, and a subcategory (or « Catégorie
+   * seule ») files at once. There is no confirm step; the page offers to
+   * take the filing back instead. From the keyboard, Enter in the search
+   * takes the highlighted match.
+   *
+   * With `run`, the dialog stays open from one transaction to the next: the
+   * page changes `operation` after each choice, and the footer carries
+   * « Précédente » and « Passer ».
+   *
+   * No category is created here: the vocabulary is the catalogue's. A
+   * subcategory of the user's own can still be added on the spot, inside
    * the chosen category, and takes that category's default attributes. A
    * category from before the catalogue is shown greyed with the reason: new
    * filings go to the catalogue, the assistant deals with the old ones.
-   *
-   * One scrolling body: the categories, then the subcategories of the chosen
-   * one, which scroll into view when a category is picked. Two nested
-   * scroll areas left the subcategory pane 190px tall on a phone.
    */
   import { ref, watch, computed, nextTick } from 'vue'
   import BaseModal from '@/components/ui/BaseModal.vue'
@@ -22,37 +28,65 @@
   import SectionLabel from '@/components/ui/SectionLabel.vue'
   import IconSpinner from '@/components/icons/IconSpinner.vue'
   import IconXCircle from '@/components/icons/IconXCircle.vue'
-  import { api, type CategoryDto, type SubcategoryDto } from '@/lib/api'
+  import {
+    api,
+    type CategoryDto,
+    type SubcategoryDto,
+    type TransactionDto,
+  } from '@/lib/api'
   import {
     isCatalogCategory,
     isLegacyCategory,
     kindOf,
     normalizeForSearch,
   } from '@/lib/categories'
+  import { formatCurrency, formatDate } from '@/lib/formatters'
+  import {
+    recentFilings,
+    rememberFiling,
+    type Filing,
+  } from '@/lib/recentFilings'
+  import { useMediaQuery } from '@/composables/useMediaQuery'
   import CategoryAttributeBadges from '@/components/settings/CategoryAttributeBadges.vue'
 
-  const props = defineProps<{
-    isOpen: boolean
-    transactionType: 'EXPENSE' | 'INCOME'
-    currentCategoryId: string | null
-    currentSubcategoryId: string | null
-  }>()
+  const props = withDefaults(
+    defineProps<{
+      isOpen: boolean
+      transactionType: 'EXPENSE' | 'INCOME'
+      currentCategoryId: string | null
+      currentSubcategoryId: string | null
+      /** The transaction being filed. */
+      operation?: TransactionDto | null | undefined
+      /** Filing one after the other: where we are (from 1), out of how many. */
+      run?: { position: number; total: number } | null | undefined
+    }>(),
+    { operation: null, run: null }
+  )
 
   const emit = defineEmits<{
     close: []
     select: [categoryId: string | null, subcategoryId: string | null]
+    /** In a run: leave this one as it is, or come back to the one before. */
+    skip: []
+    previous: []
   }>()
 
   const categories = ref<CategoryDto[]>([])
   const subcategories = ref<SubcategoryDto[]>([])
-  const selectedCategoryId = ref<string | null>(null)
-  const selectedSubcategoryId = ref<string | null>(null)
+  /** The category whose subcategories are unfolded. */
+  const openCategoryId = ref<string | null>(null)
   const isLoading = ref(false)
   const isCreatingSubcategory = ref(false)
   const error = ref<string | null>(null)
   const newSubcategoryName = ref('')
   const searchQuery = ref('')
-  const subcategoryPanelRef = ref<HTMLElement | null>(null)
+  const recents = ref<Filing[]>([])
+  const content = ref<HTMLElement | null>(null)
+  const searchField = ref<HTMLElement | null>(null)
+
+  // Where there is a mouse there is a keyboard: the search takes the focus.
+  // On a phone it would raise the virtual keyboard over the choices.
+  const hasKeyboard = useMediaQuery('(pointer: fine)')
 
   const subcategoriesByCategory = computed(() => {
     const map = new Map<string, SubcategoryDto[]>()
@@ -94,95 +128,185 @@
     )
   }
 
-  const ofType = computed(() =>
-    categories.value.filter(c => c.type === props.transactionType)
-  )
+  function listed(keep: (category: CategoryDto) => boolean): CategoryDto[] {
+    return categories.value
+      .filter(c => keep(c) && matches(c))
+      .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+  }
+
+  interface Section {
+    key: 'catalog' | 'transfer' | 'legacy'
+    label: string
+    items: CategoryDto[]
+  }
 
   /**
-   * Transfers accept a row from either side: filing under one is what turns
-   * a purchase-looking row into money moved, and the type follows.
+   * The catalogue, the only place a new filing goes; the transfers, which
+   * accept a row from either side (filing under one turns a purchase-looking
+   * row into money moved, and the type follows); then the categories from
+   * before the catalogue, greyed, so a current filing among them stays
+   * legible without taking a new one.
    */
-  const transferCategories = computed(() =>
-    categories.value
-      .filter(
-        c => isCatalogCategory(c) && kindOf(c) === 'TRANSFER' && matches(c)
-      )
-      .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
-  )
-
-  /** The catalogue, the only place a new filing goes. */
-  const catalogCategories = computed(() =>
-    ofType.value
-      .filter(c => isCatalogCategory(c) && matches(c))
-      .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
-  )
-
-  /**
-   * The categories from before the catalogue. Shown, greyed, so the current
-   * filing stays legible when it is one of them; not selectable, so no new
-   * filing lands there.
-   */
-  const legacyCategories = computed(() =>
-    ofType.value
-      .filter(c => isLegacyCategory(c) && matches(c))
-      .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+  const sections = computed<Section[]>(() =>
+    (
+      [
+        {
+          key: 'catalog',
+          label: 'Catégorie',
+          items: listed(
+            c => c.type === props.transactionType && isCatalogCategory(c)
+          ),
+        },
+        {
+          key: 'transfer',
+          label: 'Transferts',
+          items: listed(c => isCatalogCategory(c) && kindOf(c) === 'TRANSFER'),
+        },
+        {
+          key: 'legacy',
+          label: 'Avant le catalogue',
+          items: listed(
+            c => c.type === props.transactionType && isLegacyCategory(c)
+          ),
+        },
+      ] satisfies Section[]
+    ).filter(section => section.items.length > 0)
   )
 
   const nothingMatches = computed(
-    () =>
-      searchQuery.value !== '' &&
-      catalogCategories.value.length === 0 &&
-      transferCategories.value.length === 0 &&
-      legacyCategories.value.length === 0
+    () => searchQuery.value !== '' && sections.value.length === 0
   )
 
-  const selectedCategory = computed(() =>
-    categories.value.find(c => c.id === selectedCategoryId.value)
+  /** 0 for a name that starts with the search, 1 for one of its words, 2 inside a word. */
+  function matchRank(name: string): number | null {
+    const at = normalizeForSearch(name)
+    if (at.startsWith(term.value)) return 0
+    if (at.split(/[\s'’-]+/).some(word => word.startsWith(term.value))) return 1
+    return at.includes(term.value) ? 2 : null
+  }
+
+  /** What Enter takes from the search: the closest name, categories first. */
+  const bestMatch = computed<{
+    categoryId: string
+    subcategoryId: string | null
+  } | null>(() => {
+    if (!term.value) return null
+    const names = sections.value
+      .filter(section => section.key !== 'legacy')
+      .flatMap(section => section.items)
+      .flatMap(category => [
+        { categoryId: category.id, subcategoryId: null, name: category.name },
+        ...matchingSubcategories(category).map(sub => ({
+          categoryId: category.id,
+          subcategoryId: sub.id,
+          name: sub.name,
+        })),
+      ])
+    for (const rank of [0, 1, 2]) {
+      const found = names
+        .filter(n => matchRank(n.name) === rank)
+        .sort(
+          (a, b) =>
+            Number(a.subcategoryId !== null) - Number(b.subcategoryId !== null)
+        )[0]
+      if (found) return found
+    }
+    return null
+  })
+
+  function isBest(categoryId: string, subcategoryId: string | null): boolean {
+    return (
+      bestMatch.value?.categoryId === categoryId &&
+      bestMatch.value.subcategoryId === subcategoryId
+    )
+  }
+
+  const MAX_RECENTS = 4
+  /** The last filings that fit this side, named in full for whoever hovers. */
+  const recentChoices = computed(() =>
+    recents.value
+      .flatMap(filing => {
+        const category = categories.value.find(c => c.id === filing.categoryId)
+        if (!category || !isCatalogCategory(category)) return []
+        if (
+          category.type !== props.transactionType &&
+          kindOf(category) !== 'TRANSFER'
+        )
+          return []
+        const sub = filing.subcategoryId
+          ? subcategories.value.find(s => s.id === filing.subcategoryId)
+          : null
+        if (sub === undefined) return []
+        const path = sub ? `${category.name} › ${sub.name}` : category.name
+        return [
+          {
+            ...filing,
+            icon: category.icon,
+            path,
+            // « Autre » alone says nothing: every category has one.
+            label: sub && !sub.catalogKey?.endsWith('.other') ? sub.name : path,
+          },
+        ]
+      })
+      .slice(0, MAX_RECENTS)
   )
 
-  const selectedSubcategories = computed(() =>
-    selectedCategoryId.value ? subcategoriesOf(selectedCategoryId.value) : []
-  )
+  function canAddSubcategory(category: CategoryDto): boolean {
+    return isCatalogCategory(category) && kindOf(category) !== 'TRANSFER'
+  }
 
-  const selectedSubcategoryName = computed(
-    () =>
-      subcategories.value.find(s => s.id === selectedSubcategoryId.value)?.name
-  )
+  function isCurrent(categoryId: string, subcategoryId: string | null) {
+    return (
+      props.currentCategoryId === categoryId &&
+      props.currentSubcategoryId === subcategoryId
+    )
+  }
 
-  const canAddSubcategory = computed(
-    () =>
-      selectedCategory.value !== undefined &&
-      isCatalogCategory(selectedCategory.value) &&
-      kindOf(selectedCategory.value) !== 'TRANSFER'
-  )
+  /**
+   * The second tap of a double tap lands on the next transaction of a run,
+   * under the very same button: too soon to be meant for it.
+   */
+  const DOUBLE_TAP_MS = 300
+  let steppedAt = 0
 
-  const hasChanges = computed(
-    () =>
-      selectedCategoryId.value !== props.currentCategoryId ||
-      selectedSubcategoryId.value !== props.currentSubcategoryId
-  )
+  /** Start on a transaction: its own category unfolded, nothing searched. */
+  function reset(): void {
+    openCategoryId.value = props.currentCategoryId
+    newSubcategoryName.value = ''
+    searchQuery.value = ''
+    error.value = null
+    recents.value = recentFilings()
+  }
 
   watch(
     () => props.isOpen,
     async isOpen => {
-      if (isOpen) {
-        await load()
-        selectedCategoryId.value = props.currentCategoryId
-        selectedSubcategoryId.value = props.currentSubcategoryId
-      } else {
-        selectedCategoryId.value = null
-        selectedSubcategoryId.value = null
-        newSubcategoryName.value = ''
-        searchQuery.value = ''
-        error.value = null
-      }
+      if (!isOpen) return
+      reset()
+      await load()
+      revealPanel()
     },
     { immediate: true }
   )
 
+  // The next transaction of a run, in the same dialog.
+  watch(
+    () => props.operation?.id,
+    async (id, previous) => {
+      if (!props.isOpen || !id || !previous) return
+      steppedAt = Date.now()
+      reset()
+      await nextTick()
+      content.value?.scrollIntoView?.({ block: 'start' })
+      revealPanel()
+      if (hasKeyboard.value) searchField.value?.querySelector('input')?.focus()
+    }
+  )
+
   async function load() {
-    isLoading.value = true
-    error.value = null
+    // The lists of the last opening serve while they are read again: ten
+    // transactions in a row must not wait for the same answer ten times.
+    isLoading.value = categories.value.length === 0
     try {
       const [cats, subs] = await Promise.all([
         api.getCategories(),
@@ -198,22 +322,32 @@
     }
   }
 
-  async function createSubcategory() {
+  function panel(): HTMLElement | null {
+    return (
+      content.value?.querySelector('[data-testid="subcategory-panel"]') ?? null
+    )
+  }
+
+  function revealPanel(): void {
+    void nextTick(() => panel()?.scrollIntoView?.({ block: 'nearest' }))
+  }
+
+  async function createSubcategory(category: CategoryDto) {
     const name = newSubcategoryName.value.trim()
-    if (!name || !selectedCategoryId.value || !canAddSubcategory.value) return
+    if (!name || isCreatingSubcategory.value) return
 
     isCreatingSubcategory.value = true
     error.value = null
     try {
       const created = await api.createSubcategory({
-        categoryId: selectedCategoryId.value,
+        categoryId: category.id,
         name,
       })
       if (!subcategories.value.some(s => s.id === created.id)) {
         subcategories.value = [...subcategories.value, created]
       }
-      selectedSubcategoryId.value = created.id
       newSubcategoryName.value = ''
+      file(category.id, created.id)
     } catch (e) {
       error.value = 'Erreur lors de la création de la sous-catégorie'
       console.error(e)
@@ -222,388 +356,394 @@
     }
   }
 
-  function selectCategory(
-    categoryId: string | null,
-    subcategoryId: string | null = null
-  ) {
-    if (categoryId !== selectedCategoryId.value) {
-      selectedCategoryId.value = categoryId
-      newSubcategoryName.value = ''
+  /** Unfold a category — or file at once when there is nothing under it. */
+  function pickCategory(category: CategoryDto): void {
+    if (
+      subcategoriesOf(category.id).length === 0 &&
+      !canAddSubcategory(category)
+    ) {
+      file(category.id, null)
+      return
     }
-    selectedSubcategoryId.value = subcategoryId
-    // The subcategories sit under the grid; a pick must bring them on screen
-    // rather than leave the user wondering where the second level went.
-    if (categoryId !== null) {
-      void nextTick(() => {
-        subcategoryPanelRef.value?.scrollIntoView?.({ block: 'nearest' })
-      })
+    if (openCategoryId.value !== category.id) newSubcategoryName.value = ''
+    openCategoryId.value = category.id
+    revealPanel()
+  }
+
+  function pickBestMatch(): void {
+    const best = bestMatch.value
+    if (!best) return
+    if (best.subcategoryId) {
+      file(best.categoryId, best.subcategoryId)
+      return
     }
+    const category = categories.value.find(c => c.id === best.categoryId)
+    if (!category) return
+    pickCategory(category)
+    // The keyboard goes on with the second level.
+    void nextTick(() => panel()?.querySelector('button')?.focus())
   }
 
-  function selectSubcategory(subcategoryId: string | null) {
-    selectedSubcategoryId.value = subcategoryId
-  }
-
-  function confirmSelection() {
-    emit('select', selectedCategoryId.value, selectedSubcategoryId.value)
-  }
-
-  function handleClose() {
-    emit('close')
+  function file(categoryId: string | null, subcategoryId: string | null): void {
+    if (Date.now() - steppedAt < DOUBLE_TAP_MS) return
+    if (categoryId) rememberFiling({ categoryId, subcategoryId })
+    emit('select', categoryId, subcategoryId)
   }
 
   const CARD_BASE =
-    'flex w-full items-center gap-2 rounded-xl p-3 text-left transition-colors'
+    'flex min-h-[52px] w-full items-center gap-2 rounded-xl p-2.5 text-left transition-colors'
   const CARD_IDLE =
     'bg-gray-50 hover:bg-gray-100 dark:bg-slate-800 dark:hover:bg-slate-700'
   const CARD_SELECTED =
     'bg-primary-50 ring-2 ring-primary-500 dark:bg-primary-500/10 dark:ring-primary-400'
+  const BADGE =
+    'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-semibold'
   const BADGE_IDLE =
     'bg-gray-200 text-gray-500 dark:bg-slate-700 dark:text-gray-400'
   const CHIP_BASE =
-    'inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-colors sm:min-h-0'
+    'inline-flex min-h-[40px] max-w-full items-center gap-1.5 rounded-full px-3 py-1.5 text-left text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 sm:min-h-0'
   const CHIP_IDLE =
     'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-slate-800 dark:text-gray-300 dark:hover:bg-slate-700'
+  const CHIP_ON_PANEL =
+    'bg-white text-gray-700 ring-1 ring-gray-200 hover:bg-gray-100 dark:bg-slate-800 dark:text-gray-300 dark:ring-slate-700 dark:hover:bg-slate-700'
   const CHIP_SELECTED =
-    'bg-primary-100 text-primary-700 ring-2 ring-primary-500 ring-offset-1 dark:bg-primary-500/20 dark:text-primary-300 dark:ring-primary-400 dark:ring-offset-slate-900'
+    'bg-primary-100 text-primary-700 ring-2 ring-primary-500 dark:bg-primary-500/20 dark:text-primary-300 dark:ring-primary-400'
+
+  const title = computed(() => {
+    if (props.run) return 'Classer à la suite'
+    return props.currentCategoryId
+      ? 'Modifier la catégorie'
+      : 'Choisir une catégorie'
+  })
 </script>
 
 <template>
   <BaseModal
     :open="isOpen"
-    title="Modifier la catégorie"
-    :subtitle="transactionType === 'EXPENSE' ? 'Dépense' : 'Revenu'"
+    :title="title"
+    :subtitle="run ? `Opération ${run.position} sur ${run.total}` : undefined"
     max-width="lg"
     tall
-    @close="handleClose"
+    @close="emit('close')"
   >
     <template #subheader>
-      <BaseField
-        v-model="searchQuery"
-        type="search"
-        size="sm"
-        label="Rechercher une catégorie ou une sous-catégorie"
-        label-hidden
-        placeholder="Rechercher une catégorie ou une sous-catégorie…"
-        data-testid="category-search"
-      />
+      <div
+        v-if="operation"
+        class="mb-3 rounded-lg bg-gray-50 px-3 py-2 dark:bg-slate-800"
+        aria-live="polite"
+        data-testid="filing-operation"
+      >
+        <div class="flex items-baseline justify-between gap-3">
+          <p
+            class="line-clamp-2 min-w-0 text-sm font-medium break-words text-gray-900 dark:text-gray-100"
+          >
+            {{ operation.description }}
+          </p>
+          <p
+            class="shrink-0 text-sm font-semibold tabular-nums text-gray-900 dark:text-gray-100"
+          >
+            {{ formatCurrency(operation.amount) }}
+          </p>
+        </div>
+        <p class="truncate text-xs text-gray-600 dark:text-gray-400">
+          {{ formatDate(operation.date) }} · {{ operation.account }}
+          <template v-if="operation.note"> · {{ operation.note }}</template>
+        </p>
+      </div>
+      <div ref="searchField">
+        <BaseField
+          v-model="searchQuery"
+          type="search"
+          size="sm"
+          label="Rechercher une catégorie ou une sous-catégorie"
+          label-hidden
+          placeholder="Rechercher une catégorie…"
+          autocomplete="off"
+          enterkeyhint="done"
+          data-testid="category-search"
+          :data-autofocus="hasKeyboard ? '' : undefined"
+          @keydown.enter.prevent="pickBestMatch"
+        />
+      </div>
     </template>
 
-    <InlineAlert v-if="error" class="mb-4">{{ error }}</InlineAlert>
+    <div ref="content">
+      <InlineAlert v-if="error" class="mb-4">{{ error }}</InlineAlert>
 
-    <div
-      v-if="isLoading"
-      class="flex flex-col items-center justify-center py-12 text-sm text-gray-500 dark:text-gray-400"
-    >
-      <IconSpinner class="h-8 w-8 text-primary-500" />
-      <p class="mt-3">Chargement…</p>
-    </div>
-
-    <template v-else>
-      <!-- Categories -->
-      <div class="mb-2 flex items-center justify-between">
-        <SectionLabel>Catégorie</SectionLabel>
-        <span class="text-xs text-gray-500 dark:text-gray-400">
-          {{ catalogCategories.length }} option{{
-            catalogCategories.length > 1 ? 's' : ''
-          }}
-        </span>
+      <div
+        v-if="isLoading"
+        class="flex flex-col items-center justify-center py-12 text-sm text-gray-500 dark:text-gray-400"
+      >
+        <IconSpinner class="h-8 w-8 text-primary-500" />
+        <p class="mt-3">Chargement…</p>
       </div>
 
-      <div class="grid grid-cols-1 gap-2 py-1 sm:grid-cols-2">
-        <!-- No category -->
-        <button
-          type="button"
-          :class="[
-            CARD_BASE,
-            selectedCategoryId === null ? CARD_SELECTED : CARD_IDLE,
-          ]"
-          :aria-pressed="selectedCategoryId === null"
-          @click="selectCategory(null)"
-        >
-          <span
-            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
-            :class="
-              selectedCategoryId === null
-                ? 'bg-primary-100 text-primary-700 dark:bg-primary-500/20 dark:text-primary-400'
-                : BADGE_IDLE
-            "
-          >
-            <IconXCircle class="h-4 w-4" />
-          </span>
-          <span
-            class="truncate text-sm font-medium"
-            :class="
-              selectedCategoryId === null
-                ? 'text-primary-700 dark:text-primary-300'
-                : 'text-gray-600 dark:text-gray-400'
-            "
-          >
-            À classer
-          </span>
-        </button>
-
-        <!-- Catalogue: the card is a button; the search hits are their own buttons beside it -->
-        <div
-          v-for="cat in catalogCategories"
-          :key="cat.id"
-          class="flex flex-col gap-1 rounded-xl"
-          :class="selectedCategoryId === cat.id ? CARD_SELECTED : CARD_IDLE"
-        >
-          <button
-            type="button"
-            :class="CARD_BASE"
-            :aria-pressed="selectedCategoryId === cat.id"
-            :data-testid="`pick-category-${cat.id}`"
-            @click="selectCategory(cat.id)"
-          >
-            <span
-              class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-semibold"
-              :class="[
-                cat.icon ? 'text-lg' : 'text-sm',
-                selectedCategoryId === cat.id
-                  ? transactionType === 'EXPENSE'
-                    ? 'bg-red-100 text-red-600 dark:bg-red-500/20 dark:text-red-400'
-                    : 'bg-primary-100 text-primary-700 dark:bg-primary-500/20 dark:text-primary-400'
-                  : BADGE_IDLE,
-              ]"
-            >
-              {{ cat.icon || cat.name.charAt(0).toUpperCase() }}
-            </span>
-            <span
-              class="truncate text-sm font-medium"
-              :class="
-                selectedCategoryId === cat.id
-                  ? 'text-gray-900 dark:text-white'
-                  : 'text-gray-700 dark:text-gray-300'
-              "
-              :title="cat.name"
-            >
-              {{ cat.name }}
-            </span>
-          </button>
-          <!-- The subcategories the search found, one click each -->
+      <template v-else>
+        <!-- The last filings, one tap each -->
+        <div v-if="!term && recentChoices.length > 0" class="mb-4">
+          <SectionLabel class="mb-2">Derniers choix</SectionLabel>
           <div
-            v-if="matchingSubcategories(cat).length > 0"
-            class="flex flex-wrap gap-1 px-3 pb-3"
-            data-testid="search-hits"
+            class="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap"
+            data-testid="recent-filings"
           >
             <button
-              v-for="sub in matchingSubcategories(cat)"
-              :key="sub.id"
+              v-for="recent in recentChoices"
+              :key="`${recent.categoryId}-${recent.subcategoryId}`"
               type="button"
-              class="rounded-full bg-white px-2 py-1 text-[11px] text-gray-700 ring-1 ring-gray-200 hover:bg-primary-50 dark:bg-slate-900 dark:text-gray-300 dark:ring-slate-700 dark:hover:bg-primary-900/20"
-              @click="selectCategory(cat.id, sub.id)"
+              :class="[CHIP_BASE, CHIP_IDLE]"
+              :title="recent.path"
+              :aria-label="recent.path"
+              @click="file(recent.categoryId, recent.subcategoryId)"
             >
-              › {{ sub.name }}
+              <span v-if="recent.icon" aria-hidden="true">{{
+                recent.icon
+              }}</span>
+              <span
+                class="line-clamp-2 min-w-0 leading-tight sm:line-clamp-1"
+                >{{ recent.label }}</span
+              >
             </button>
           </div>
         </div>
 
-        <!-- Transfers: neither side, both sides -->
-        <SectionLabel
-          v-if="transferCategories.length > 0"
-          class="col-span-1 mt-2 sm:col-span-2"
-        >
-          Transferts
-        </SectionLabel>
-        <button
-          v-for="cat in transferCategories"
-          :key="cat.id"
-          type="button"
-          :class="[
-            CARD_BASE,
-            selectedCategoryId === cat.id ? CARD_SELECTED : CARD_IDLE,
-          ]"
-          :aria-pressed="selectedCategoryId === cat.id"
-          :data-testid="`pick-category-${cat.id}`"
-          @click="selectCategory(cat.id)"
-        >
-          <span
-            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-semibold"
-            :class="[
-              cat.icon ? 'text-lg' : 'text-sm',
-              selectedCategoryId === cat.id
-                ? 'bg-white text-gray-700 dark:bg-slate-700 dark:text-gray-200'
-                : BADGE_IDLE,
-            ]"
-          >
-            {{ cat.icon || cat.name.charAt(0).toUpperCase() }}
-          </span>
-          <span
-            class="truncate text-sm font-medium"
-            :class="
-              selectedCategoryId === cat.id
-                ? 'text-gray-900 dark:text-white'
-                : 'text-gray-700 dark:text-gray-300'
-            "
-            :title="cat.name"
-          >
-            {{ cat.name }}
-          </span>
-        </button>
+        <section v-for="section in sections" :key="section.key" class="mb-4">
+          <SectionLabel class="mb-2">{{ section.label }}</SectionLabel>
 
-        <!-- Legacy, greyed -->
-        <div
-          v-for="cat in legacyCategories"
-          :key="cat.id"
-          class="relative flex items-center gap-2 rounded-xl border border-dashed border-amber-200 p-3 text-left opacity-70 dark:border-amber-900/50"
-          :class="
-            selectedCategoryId === cat.id
-              ? 'bg-amber-50 dark:bg-amber-900/20'
-              : 'bg-gray-50 dark:bg-slate-800'
-          "
-          title="Catégorie d'avant le catalogue : à migrer depuis les réglages"
-          data-testid="legacy-category"
-        >
-          <span
-            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gray-200 text-sm font-semibold text-gray-500 dark:bg-slate-700 dark:text-gray-400"
+          <!-- Dense: the panel takes the whole row under its category, and
+               the next category fills the hole it would leave beside it. -->
+          <div
+            class="grid grid-flow-dense gap-2 sm:grid-cols-2"
+            :class="term ? 'grid-cols-1' : 'grid-cols-2'"
           >
-            {{ cat.icon || cat.name.charAt(0).toUpperCase() }}
-          </span>
-          <span class="min-w-0">
-            <span
-              class="block truncate text-sm font-medium text-gray-600 dark:text-gray-400"
-            >
-              {{ cat.name }}
-            </span>
-            <span class="block text-[10px] text-amber-700 dark:text-amber-400">
-              À migrer
-            </span>
-          </span>
-        </div>
+            <template v-for="cat in section.items" :key="cat.id">
+              <!-- From before the catalogue: legible, not a pick -->
+              <div
+                v-if="section.key === 'legacy'"
+                class="flex items-center gap-2 rounded-xl border border-dashed border-amber-200 p-2.5 text-left opacity-70 dark:border-amber-900/50"
+                :class="
+                  openCategoryId === cat.id
+                    ? 'bg-amber-50 dark:bg-amber-900/20'
+                    : 'bg-gray-50 dark:bg-slate-800'
+                "
+                title="Catégorie d'avant le catalogue : à migrer depuis les réglages"
+                data-testid="legacy-category"
+              >
+                <span :class="[BADGE, BADGE_IDLE, 'text-sm']">
+                  {{ cat.icon || cat.name.charAt(0).toUpperCase() }}
+                </span>
+                <span class="min-w-0">
+                  <span
+                    class="block truncate text-sm font-medium text-gray-600 dark:text-gray-400"
+                  >
+                    {{ cat.name }}
+                  </span>
+                  <span
+                    class="block text-[10px] text-amber-700 dark:text-amber-400"
+                  >
+                    À migrer
+                  </span>
+                </span>
+              </div>
+
+              <!-- The card is a button; the search hits are their own
+                   buttons under it. -->
+              <div
+                v-else
+                class="flex flex-col rounded-xl"
+                :class="
+                  openCategoryId === cat.id || isBest(cat.id, null)
+                    ? CARD_SELECTED
+                    : CARD_IDLE
+                "
+              >
+                <button
+                  type="button"
+                  :class="CARD_BASE"
+                  :aria-expanded="openCategoryId === cat.id"
+                  :data-testid="`pick-category-${cat.id}`"
+                  @click="pickCategory(cat)"
+                >
+                  <span
+                    :class="[
+                      BADGE,
+                      cat.icon ? 'text-lg' : 'text-sm',
+                      openCategoryId === cat.id
+                        ? 'bg-primary-100 text-primary-700 dark:bg-primary-500/20 dark:text-primary-400'
+                        : BADGE_IDLE,
+                    ]"
+                  >
+                    {{ cat.icon || cat.name.charAt(0).toUpperCase() }}
+                  </span>
+                  <span
+                    class="line-clamp-2 min-w-0 text-sm leading-tight font-medium text-gray-700 dark:text-gray-300"
+                    :title="cat.name"
+                  >
+                    {{ cat.name }}
+                  </span>
+                  <span
+                    v-if="isBest(cat.id, null)"
+                    class="ml-auto shrink-0 text-xs text-primary-700 pointer-coarse:hidden dark:text-primary-400"
+                    >Entrée ↵</span
+                  >
+                </button>
+                <!-- The subcategories the search found, one click each -->
+                <div
+                  v-if="matchingSubcategories(cat).length > 0"
+                  class="flex flex-wrap gap-1.5 px-2.5 pb-2.5"
+                  data-testid="search-hits"
+                >
+                  <button
+                    v-for="sub in matchingSubcategories(cat)"
+                    :key="sub.id"
+                    type="button"
+                    :class="[
+                      CHIP_BASE,
+                      isBest(cat.id, sub.id) ? CHIP_SELECTED : CHIP_ON_PANEL,
+                    ]"
+                    @click="file(cat.id, sub.id)"
+                  >
+                    › {{ sub.name }}
+                    <span
+                      v-if="isBest(cat.id, sub.id)"
+                      class="shrink-0 text-xs font-normal pointer-coarse:hidden"
+                      >Entrée ↵</span
+                    >
+                  </button>
+                </div>
+              </div>
+
+              <!-- The second level, right under its category -->
+              <div
+                v-if="openCategoryId === cat.id"
+                class="col-span-full rounded-xl border border-primary-200 bg-primary-50/50 p-3 dark:border-primary-500/30 dark:bg-primary-500/5"
+                data-testid="subcategory-panel"
+              >
+                <SectionLabel class="mb-2">
+                  Choisissez une sous-catégorie
+                </SectionLabel>
+                <div class="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    :class="[
+                      CHIP_BASE,
+                      isCurrent(cat.id, null) ? CHIP_SELECTED : CHIP_ON_PANEL,
+                    ]"
+                    :aria-pressed="isCurrent(cat.id, null)"
+                    data-testid="pick-category-alone"
+                    @click="file(cat.id, null)"
+                  >
+                    Catégorie seule
+                  </button>
+                  <button
+                    v-for="sub in subcategoriesOf(cat.id)"
+                    :key="sub.id"
+                    type="button"
+                    :class="[
+                      CHIP_BASE,
+                      isCurrent(cat.id, sub.id) ? CHIP_SELECTED : CHIP_ON_PANEL,
+                    ]"
+                    :aria-pressed="isCurrent(cat.id, sub.id)"
+                    :data-testid="`pick-subcategory-${sub.id}`"
+                    @click="file(cat.id, sub.id)"
+                  >
+                    <span v-if="sub.icon">{{ sub.icon }}</span>
+                    {{ sub.name }}
+                    <!-- On a phone each badge pushed its chip onto a line of
+                         its own: the names alone fit two or three a line. -->
+                    <CategoryAttributeBadges
+                      v-if="transactionType === 'EXPENSE'"
+                      class="max-sm:hidden"
+                      :nature="sub.nature"
+                      :rhythm="sub.rhythm"
+                    />
+                  </button>
+                </div>
+
+                <div
+                  v-if="canAddSubcategory(cat)"
+                  class="mt-3 flex items-start gap-2"
+                >
+                  <div class="min-w-0 flex-1">
+                    <BaseField
+                      v-model="newSubcategoryName"
+                      type="text"
+                      size="sm"
+                      label="Nouvelle sous-catégorie"
+                      label-hidden
+                      placeholder="Nouvelle sous-catégorie…"
+                      data-testid="new-subcategory-name"
+                      @keyup.enter="createSubcategory(cat)"
+                    />
+                  </div>
+                  <BaseButton
+                    size="sm"
+                    variant="secondary"
+                    class="min-h-[38px]"
+                    :disabled="!newSubcategoryName.trim()"
+                    :loading="isCreatingSubcategory"
+                    data-testid="create-subcategory"
+                    @click="createSubcategory(cat)"
+                  >
+                    Créer et classer
+                  </BaseButton>
+                </div>
+                <p
+                  v-else-if="isLegacyCategory(cat)"
+                  class="mt-3 text-xs text-amber-700 dark:text-amber-400"
+                >
+                  Catégorie d'avant le catalogue : choisissez une catégorie du
+                  catalogue, ou migrez celle-ci depuis les réglages.
+                </p>
+              </div>
+            </template>
+          </div>
+        </section>
 
         <p
           v-if="nothingMatches"
-          class="col-span-full py-6 text-center text-sm text-gray-500 dark:text-gray-400"
+          class="py-6 text-center text-sm text-gray-500 dark:text-gray-400"
         >
           Rien ne correspond à « {{ searchQuery }} »
         </p>
-      </div>
 
-      <!-- Subcategories -->
-      <div
-        ref="subcategoryPanelRef"
-        class="mt-4 border-t border-gray-100 pt-4 dark:border-slate-800"
-      >
-        <template v-if="selectedCategory">
-          <div class="mb-2 flex items-center gap-2">
-            <SectionLabel>Sous-catégorie</SectionLabel>
-            <span
-              class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium"
-              :class="
-                transactionType === 'EXPENSE'
-                  ? 'bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-400'
-                  : 'bg-primary-50 text-primary-700 dark:bg-primary-500/10 dark:text-primary-400'
-              "
-            >
-              <span v-if="selectedCategory.icon" class="mr-0.5">{{
-                selectedCategory.icon
-              }}</span>
-              {{ selectedCategory.name }}
-            </span>
-          </div>
-
-          <div class="flex flex-wrap gap-1.5">
-            <button
-              type="button"
-              :class="[
-                CHIP_BASE,
-                selectedSubcategoryId === null ? CHIP_SELECTED : CHIP_IDLE,
-              ]"
-              :aria-pressed="selectedSubcategoryId === null"
-              @click="selectSubcategory(null)"
-            >
-              Catégorie seule
-            </button>
-            <button
-              v-for="sub in selectedSubcategories"
-              :key="sub.id"
-              type="button"
-              :class="[
-                CHIP_BASE,
-                selectedSubcategoryId === sub.id ? CHIP_SELECTED : CHIP_IDLE,
-              ]"
-              :aria-pressed="selectedSubcategoryId === sub.id"
-              :data-testid="`pick-subcategory-${sub.id}`"
-              @click="selectSubcategory(sub.id)"
-            >
-              <span v-if="sub.icon" class="mr-0.5">{{ sub.icon }}</span>
-              {{ sub.name }}
-              <CategoryAttributeBadges
-                v-if="transactionType === 'EXPENSE'"
-                :nature="sub.nature"
-                :rhythm="sub.rhythm"
-              />
-            </button>
-          </div>
-
-          <div v-if="canAddSubcategory" class="mt-3 flex items-start gap-2">
-            <div class="min-w-0 flex-1">
-              <BaseField
-                v-model="newSubcategoryName"
-                type="text"
-                size="sm"
-                label="Nouvelle sous-catégorie"
-                label-hidden
-                placeholder="Nouvelle sous-catégorie…"
-                data-testid="new-subcategory-name"
-                @keyup.enter="createSubcategory"
-              />
-            </div>
-            <BaseButton
-              size="sm"
-              class="min-h-[38px]"
-              :disabled="!newSubcategoryName.trim()"
-              :loading="isCreatingSubcategory"
-              data-testid="create-subcategory"
-              @click="createSubcategory"
-            >
-              Créer
-            </BaseButton>
-          </div>
-          <p
-            v-else-if="isLegacyCategory(selectedCategory)"
-            class="mt-3 text-xs text-amber-700 dark:text-amber-400"
-          >
-            Catégorie d'avant le catalogue : choisissez une catégorie du
-            catalogue, ou migrez celle-ci depuis les réglages.
-          </p>
-        </template>
-        <p
-          v-else
-          class="py-4 text-center text-sm text-gray-500 dark:text-gray-400"
+        <!-- Taking the filing off, when there is one -->
+        <button
+          v-if="currentCategoryId !== null && !term"
+          type="button"
+          :class="[CARD_BASE, CARD_IDLE]"
+          data-testid="unfile"
+          @click="file(null, null)"
         >
-          Sélectionnez une catégorie pour voir les sous-catégories
-        </p>
+          <span :class="[BADGE, BADGE_IDLE]">
+            <IconXCircle class="h-4 w-4" />
+          </span>
+          <span class="text-sm font-medium text-gray-600 dark:text-gray-400">
+            À classer
+          </span>
+        </button>
+      </template>
+    </div>
+
+    <template v-if="run" #footer>
+      <div class="flex w-full gap-2">
+        <BaseButton
+          variant="secondary"
+          class="flex-1"
+          :disabled="run.position === 1"
+          data-testid="filing-previous"
+          @click="emit('previous')"
+        >
+          Précédente
+        </BaseButton>
+        <BaseButton
+          variant="secondary"
+          class="flex-1"
+          data-testid="filing-skip"
+          @click="emit('skip')"
+        >
+          {{ currentCategoryId === null ? 'Passer' : 'Suivante' }}
+        </BaseButton>
       </div>
-    </template>
-
-    <template #footer-start>
-      <p class="truncate text-gray-500 dark:text-gray-400">
-        <template v-if="selectedCategory">
-          <span v-if="selectedCategory.icon" class="mr-0.5">{{
-            selectedCategory.icon
-          }}</span>
-          {{ selectedCategory.name }}
-          <template v-if="selectedSubcategoryId">
-            <span class="mx-1">/</span>
-            {{ selectedSubcategoryName }}
-          </template>
-        </template>
-        <template v-else>À classer</template>
-      </p>
-    </template>
-
-    <template #footer>
-      <BaseButton variant="secondary" @click="handleClose">Annuler</BaseButton>
-      <BaseButton
-        :disabled="!hasChanges"
-        data-testid="confirm-filing"
-        @click="confirmSelection"
-      >
-        Confirmer
-      </BaseButton>
     </template>
   </BaseModal>
 </template>

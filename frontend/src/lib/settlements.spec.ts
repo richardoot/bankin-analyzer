@@ -6,11 +6,12 @@ import {
   prorataAllocate,
   rankDebtGroups,
   scoreIncomeTransaction,
+  settlementNotice,
   sureMatch,
   toAllocationLine,
   type AllocationLine,
 } from './settlements'
-import type { ReimbursementDto, TransactionDto } from './api'
+import type { ReimbursementDto, SettlementDto, TransactionDto } from './api'
 
 const line = (overrides: Partial<AllocationLine> = {}): AllocationLine => ({
   reimbursementId: 'r-1',
@@ -653,5 +654,32 @@ describe('sureMatch', () => {
     expect(
       sureMatch([], income({ description: 'VIR THOMAS', amount: 52.5 }))
     ).toBeNull()
+  })
+})
+
+describe('settlementNotice', () => {
+  const debts = [
+    { personId: 'p-1', amountRemaining: 30 },
+    { personId: 'p-1', amountRemaining: 20 },
+    { personId: 'p-2', amountRemaining: 99 },
+  ] as ReimbursementDto[]
+  const settled = (amountUsed: number, credited: number) =>
+    ({
+      personId: 'p-1',
+      personName: 'Alice',
+      amountUsed,
+      reimbursements: [{ amountSettled: credited }],
+    }) as SettlementDto
+
+  it('says what the person still owes, and nobody else', () => {
+    expect(settlementNotice(settled(30, 30), debts)).toMatch(
+      /^Règlement de Alice enregistré \(30,00\s€\)\. Reste dû\s: 20,00\s€\.$/
+    )
+  })
+
+  it('counts a shortfall let go as settled', () => {
+    expect(settlementNotice(settled(45, 50), debts)).toContain(
+      'Alice ne vous doit plus rien.'
+    )
   })
 })

@@ -167,3 +167,11 @@ Avant cette date, toutes les lectures d'étiquettes (analyse d'une étiquette, d
 ## Jeu de démonstration (2026-10-20)
 
 `backend/prisma/seed.mjs` (`./scripts/docker-start.sh --demo`, compte `demo@bankin.local`) couvre désormais tout le chantier : trois familles (Voyages 4 000 € par an, Compétitions 600 € par an, Fêtes sans enveloppe), des éditions passées, une en cours et une à venir dont l'acompte est payé cette année (lectures événement et trésorerie), deux éditions d'une même course pour la comparaison, une ligne portée par la course et son déplacement (comptée une fois), un revenu de remboursement étiqueté avec son événement (masqué par le netting), un thème « Cadeaux » non exceptionnel, des épisodes sans date avec et sans enveloppe. Les achats durables (voiture, lave-linge) sont lissés et plus étiquetés. Les remboursements sont écrits sur le registre des paiements, comme l'application le fait.
+
+## Parcours « mesurer un événement » (2026-12-31)
+
+- **Une étiquette se crée et se modifie dans la même fenêtre** (`TagFormModal`), depuis la page Étiquettes comme depuis l'analyse. « Nouvelle édition » l'ouvre pré-remplie, par-dessus la liste. La création mène à la page de l'étiquette, où l'on rattache.
+- **Des dates incomplètes ou inversées bloquent l'enregistrement** et disent pourquoi. Elles étaient abandonnées en silence.
+- **Rattacher se fait depuis l'événement** (`TagAttachModal`) : les dépenses de sa fenêtre élargie de deux jours, comme `get_tag_candidates`, puis une recherche à toutes dates. Sur un événement encore vide, les dépenses datées pendant l'événement sont cochées d'avance, sauf charge fixe, achat lissé et ligne déjà étiquetée. Rien ne s'écrit avant « Rattacher ».
+- **La page de l'étiquette répond d'abord « combien ? »** : le dépensé seul en grand, le surcoût à côté avec sa phrase, l'enveloppe dessous, puis l'édition précédente (même nom, année différente) et la moyenne de la famille.
+- **« Trésorerie » se lit « Année du paiement »** à l'écran ; le calcul ne change pas.

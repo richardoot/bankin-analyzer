@@ -8,15 +8,17 @@ import { useModalA11y } from './useModalA11y'
  * way a real modal hands its `isOpen` prop and `close` emit to the
  * composable.
  */
-function makeHarness(open: Ref<boolean>, onClose: () => void) {
+function makeHarness(
+  open: Ref<boolean>,
+  onClose: () => void,
+  content = () => [h('button', 'ok')]
+) {
   return defineComponent({
     setup() {
       const panel = ref<HTMLElement | null>(null)
       useModalA11y({ isOpen: () => open.value, onClose, panel })
       return () =>
-        open.value
-          ? h('div', { ref: panel }, [h('button', 'ok')])
-          : h('div', 'closed')
+        open.value ? h('div', { ref: panel }, content()) : h('div', 'closed')
     },
   })
 }
@@ -85,6 +87,22 @@ describe('useModalA11y', () => {
     open.value = false
     await wrapper.vm.$nextTick()
     expect(document.body.style.overflow).not.toBe('hidden')
+    wrapper.unmount()
+  })
+
+  it('starts the keyboard on the control marked for it', async () => {
+    const wrapper = mount(
+      makeHarness(
+        ref(true),
+        () => {},
+        () => [h('button', 'Fermer'), h('input', { 'data-autofocus': '' })]
+      ),
+      { attachTo: document.body }
+    )
+    await wrapper.vm.$nextTick()
+    await wrapper.vm.$nextTick()
+
+    expect(document.activeElement).toBe(wrapper.get('input').element)
     wrapper.unmount()
   })
 

@@ -238,8 +238,13 @@ export function useDashboardData() {
   // The real reading leaves out a category only slices reach.
   const expenseCategoriesDetailed = computed(() => {
     const categories = summaryData.value?.expensesByCategory ?? []
+    // The server orders by the real amounts: read « Vie courante », a
+    // category an event swelled would sit above a heavier one.
     return isEverydayMode.value
-      ? categories
+      ? [...categories].sort(
+          (a, b) =>
+            (b.everydayAmount ?? b.amount) - (a.everydayAmount ?? a.amount)
+        )
       : categories.filter(c => !isAmortizationCarrier(c))
   })
   const incomeCategoriesDetailed = computed(

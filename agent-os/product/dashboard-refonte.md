@@ -171,3 +171,10 @@ Deux remarques de Richard sur la page livrée (24b1523), appliquées sur `main` 
 
 - **« À faire » en dernière section**, après « Où part l'argent », comme sur la page Budget : la page se lit d'abord, les corvées viennent après. La « maquette A » et le lot 3 la plaçaient entre « Ce qui change » et « Où part l'argent ».
 - **Les montants des quatre tuiles de « Ce mois-ci » prennent la teinte de leur nature** : bleu pour une dépense (Dépenses / Vie courante, À venir), vert pour les Revenus, violet pour le Reste à vivre (une épargne : revenus − dépenses). Un reste dépassé garde l'ambre. La règle « les chiffres en encre de texte » des « Décisions prises » ne vaut plus pour les tuiles des bandes ; elle tient partout ailleurs (design-system § 5.5, exception du 2026-10-25, `NATURE_FIGURE_CLASSES`). Même traitement sur les trois bandes du budget.
+
+## Retouches du 2026-12-31 (parcours « Comprendre son mois »)
+
+- **Le total du mois lu** ouvre « Ce qui change », sur le tableau de bord et sur la page Tendances : « Vie courante en novembre · 3 390 € · +40 % · d'habitude 2 423 € ». Une tendance dit sur quoi, jamais si le mois a coûté plus. Même médiane, même fenêtre et même seuil de ±5 % (`lib/monthTotal.ts`), sans changement de l'API.
+- **Le retour** depuis les transactions retrouve la position et ce qui était déplié (`useReturnPlace`, blocs `data-place`), une seule fois : la page s'ouvre toujours repliée, rechargement compris. Sur Tendances, le mois et l'onglet sont dans l'adresse.
+- **Les tuiles « Vie courante » et « Revenus »** ouvrent leurs transactions du mois.
+- **La colonne Tendance** de la liste des catégories attend `lg` : à 820 px elle réduisait les noms à quatre lettres.

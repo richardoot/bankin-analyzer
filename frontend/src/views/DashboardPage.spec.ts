@@ -308,6 +308,18 @@ describe('DashboardPage', () => {
     expect(wrapper.find('[data-testid="month-band"]').exists()).toBe(true)
   })
 
+  it('offers no « Lecture » while there is nothing to read', async () => {
+    vi.mocked(api.getDashboardSummary).mockResolvedValue(mockEmptySummary)
+
+    const wrapper = mount(DashboardPage, { global: { plugins: [router] } })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="dashboard-onboarding"]').exists()).toBe(
+      true
+    )
+    expect(wrapper.find('[data-testid="reading-menu"]').exists()).toBe(false)
+  })
+
   it('tells an empty period apart from an empty account', async () => {
     filtersState.timePeriod = '3m'
     accountsState.accounts = [{ id: 'acc-1' }]
@@ -982,7 +994,7 @@ describe('DashboardPage', () => {
       await flushPromises()
 
       expect(wrapper.get('[data-testid="todo-item-to-file"]').text()).toContain(
-        '3 lignes à classer'
+        '3 dépenses de décembre à classer'
       )
       // The compact card leaves them to « À faire ».
       expect(wrapper.find('[data-testid="trends-to-file"]').exists()).toBe(

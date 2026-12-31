@@ -483,6 +483,11 @@
               <div class="text-sm text-gray-500 dark:text-gray-400">
                 {{ formatDate(entry.transaction.date) }} &middot;
                 {{ entry.transaction.account }}
+                <!-- Drawn on already: the figure is no longer the transfer's. -->
+                <template v-if="entry.available < entry.transaction.amount">
+                  &middot; reste sur
+                  {{ formatCurrency(entry.transaction.amount) }}
+                </template>
               </div>
               <div class="mt-1 flex flex-wrap gap-1">
                 <span
@@ -544,6 +549,11 @@
               <div class="text-sm text-gray-500 dark:text-gray-400">
                 {{ formatDate(entry.transaction.date) }} &middot;
                 {{ entry.transaction.account }}
+                <!-- Drawn on already: the figure is no longer the transfer's. -->
+                <template v-if="entry.available < entry.transaction.amount">
+                  &middot; reste sur
+                  {{ formatCurrency(entry.transaction.amount) }}
+                </template>
               </div>
             </div>
             <div

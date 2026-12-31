@@ -35,6 +35,31 @@ describe('BudgetEditBar', () => {
     )
   })
 
+  it('counts the savings decided among the changes', () => {
+    const label = (props: Partial<Props>) =>
+      mountBar(props).get('[data-testid="budget-dirty-count"]').text()
+    expect(label({ dirtyCount: 0, savingsChanged: true })).toBe(
+      'Épargne décidée modifiée'
+    )
+    expect(label({ incomeChanged: true, savingsChanged: true })).toBe(
+      '2 enveloppes modifiées, revenus de référence et épargne décidée'
+    )
+  })
+
+  it('holds the save on a field that cannot be read, and leads to it', async () => {
+    const w = mountBar({ invalidCount: 1 })
+    const save = w.get('[data-testid="budget-save-button"]')
+    expect((save.element as HTMLButtonElement).disabled).toBe(true)
+    const link = w.get('[data-testid="budget-edit-invalid"]')
+    expect(link.text()).toBe('Un montant illisible à corriger')
+    await link.trigger('click')
+    expect(w.emitted('show-invalid')).toHaveLength(1)
+
+    await w.setProps({ invalidCount: 0 })
+    expect((save.element as HTMLButtonElement).disabled).toBe(false)
+    expect(w.find('[data-testid="budget-edit-invalid"]').exists()).toBe(false)
+  })
+
   it('tones the change in the state tints, never red', async () => {
     const w = mountBar()
     const delta = () => w.get('[data-testid="budget-draft-delta"]')

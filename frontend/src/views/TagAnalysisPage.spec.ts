@@ -1,8 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { reactive } from 'vue'
 import { mount, flushPromises, RouterLinkStub } from '@vue/test-utils'
 import TagAnalysisPage from './TagAnalysisPage.vue'
 import { api } from '@/lib/api'
-import type { TagAnalysisDto, TransactionDto } from '@/lib/api'
+import type {
+  TagAnalysisDto,
+  TagFamilyAnalysisDto,
+  TagFamilyAnalysisTagDto,
+  TransactionDto,
+} from '@/lib/api'
 import { nth } from '@/test/nth'
 
 vi.mock('vue3-apexcharts/core', () => ({
@@ -14,9 +20,10 @@ vi.mock('vue3-apexcharts/core', () => ({
 }))
 
 const routerPush = vi.hoisted(() => vi.fn())
+const route = reactive({ params: { id: 'tag-1' } })
 vi.mock('vue-router', async importOriginal => ({
   ...(await importOriginal<typeof import('vue-router')>()),
-  useRoute: () => ({ params: { id: 'tag-1' } }),
+  useRoute: () => route,
   useRouter: () => ({ push: routerPush }),
 }))
 
@@ -35,6 +42,10 @@ vi.mock('@/lib/api', () => ({
     getTagAnalysis: vi.fn(),
     getTransactions: vi.fn(),
     detachTagFromTransaction: vi.fn(),
+    attachTagToTransactions: vi.fn(),
+    getTagFamilyAnalysis: vi.fn(),
+    getTagFamilies: vi.fn(),
+    updateTag: vi.fn(),
   },
 }))
 
@@ -131,6 +142,18 @@ function mockAnalysis(analysis: TagAnalysisDto): void {
   })
 }
 
+const noRows = {
+  data: [],
+  meta: {
+    total: 0,
+    page: 1,
+    limit: 100,
+    totalPages: 0,
+    hasNextPage: false,
+    hasPreviousPage: false,
+  },
+}
+
 async function mountPage() {
   const wrapper = mount(TagAnalysisPage, {
     global: { stubs: { RouterLink: RouterLinkStub } },
@@ -200,6 +223,101 @@ describe('TagAnalysisPage', () => {
     expect(wrapper.text()).toContain('Surcoût réel')
   })
 
+  it('answers what the event cost first, with its own dates', async () => {
+    mockAnalysis(analysisWithBaseline)
+    const wrapper = await mountPage()
+
+    const cost = norm(wrapper.get('[data-testid="tag-cost"]').text())
+    expect(cost).toMatch(/^Coût de l'événement ?1 259,00 €/)
+    expect(cost).toContain('5 opérations · 251,80 € par jour sur 5 jours')
+    expect(cost).toContain('Revenus rattachés 50,00 €')
+    // The event's window, not the days its rows were paid.
+    expect(norm(wrapper.get('[data-testid="tag-event-dates"]').text())).toBe(
+      '10 déc. 2025 – 14 déc. 2025'
+    )
+  })
+
+  it('says of an event under way that its cost still moves', async () => {
+    mockAnalysis({
+      ...analysisWithBaseline,
+      tag: { ...baseTag, eventEndDate: '2999-01-01' },
+    })
+    expect((await mountPage()).text()).toContain('Coût à ce jour')
+  })
+
+  it('offers the next step, not four zeros, while nothing is attached', async () => {
+    mockAnalysis({
+      ...analysisWithBaseline,
+      transactionCount: 0,
+      totalExpenses: 0,
+    })
+    vi.mocked(api.getTransactions).mockResolvedValue(noRows)
+    const wrapper = await mountPage()
+
+    expect(wrapper.find('[data-testid="tag-cost"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="tag-empty"]').text()).toContain(
+      'Rattacher des opérations'
+    )
+  })
+
+  it('compares the event with its previous edition and its family', async () => {
+    const edition = (id: string, name: string, start: string, spent: number) =>
+      ({ id, name, eventStartDate: start, spent }) as TagFamilyAnalysisTagDto
+    vi.mocked(api.getTagFamilyAnalysis).mockResolvedValue({
+      family: { id: 'fam-1', name: 'Voyages' },
+      tags: [
+        edition('tag-1', 'Vacances Italie 2025', '2025-12-10', 1259),
+        edition('old', 'Vacances Italie 2023', '2023-12-10', 900),
+        edition('last', 'Vacances Italie 2024', '2024-12-10', 1000),
+        edition('other', 'Ski 2025', '2025-02-10', 300),
+      ],
+      comparison: { editionCount: 4, averageSpent: 864.75 },
+    } as TagFamilyAnalysisDto)
+    mockAnalysis({
+      ...analysisWithBaseline,
+      tag: {
+        ...baseTag,
+        name: 'Vacances Italie 2025',
+        family: { id: 'fam-1', name: 'Voyages', color: null },
+      },
+    })
+    const wrapper = await mountPage()
+
+    const text = norm(wrapper.get('[data-testid="tag-comparison"]').text())
+    expect(text).toContain('Vacances Italie 2024')
+    expect(text).toContain('Celle-ci a coûté 259,00 € de plus')
+    expect(text).toContain('de la famille Voyages coûte 864,75 €')
+  })
+
+  it('reads the other event when the route changes tag', async () => {
+    mockAnalysis(analysisWithBaseline)
+    await mountPage()
+    route.params.id = 'tag-2'
+    await flushPromises()
+    expect(api.getTagAnalysis).toHaveBeenLastCalledWith('tag-2')
+    route.params.id = 'tag-1'
+  })
+
+  it('opens the form to add the missing dates', async () => {
+    mockAnalysis({
+      ...analysisWithBaseline,
+      tag: { ...baseTag, eventStartDate: null, eventEndDate: null },
+      baseline: null,
+      totalSurplus: null,
+    })
+    vi.mocked(api.getTagFamilies).mockResolvedValue([])
+    const wrapper = mount(TagAnalysisPage, {
+      global: { stubs: { RouterLink: RouterLinkStub, Teleport: true } },
+    })
+    await flushPromises()
+
+    await wrapper.get('[data-testid="tag-add-dates"]').trigger('click')
+
+    expect(wrapper.find('[data-testid="edit-tag-event-start"]').exists()).toBe(
+      true
+    )
+  })
+
   describe('real surplus', () => {
     it('shows the surplus, the reference spend and the reference window', async () => {
       mockAnalysis(analysisWithBaseline)
@@ -211,7 +329,7 @@ describe('TagAnalysisPage', () => {
       // Spent vs what an ordinary 5-day stretch would have cost (0 + 25,83).
       expect(text).toContain('1 259,00 €')
       expect(text).toContain('25,83 €')
-      expect(text).toContain('5 jour(s)')
+      expect(text).toContain('5 jours')
       // Reference window, formatted in French.
       expect(text).toContain('01/06/2025')
       expect(text).toContain('09/12/2025')
@@ -305,7 +423,7 @@ describe('TagAnalysisPage', () => {
       const text = norm((await mountPage()).text())
 
       expect(text).not.toContain('Surcoût réel')
-      expect(text).toContain("Renseignez une période d'absence")
+      expect(text).toContain("Indiquez les dates de l'événement")
     })
 
     it('drops the baseline columns entirely', async () => {
@@ -334,7 +452,10 @@ describe('TagAnalysisPage', () => {
       vi.mocked(api.detachTagFromTransaction).mockResolvedValue(undefined)
 
       const wrapper = await mountPage()
-      expect(wrapper.text()).toContain("Billets d'avion Rome")
+      expect(
+        wrapper.findAll('button[aria-label^="Retirer l\'étiquette"]')
+      ).toHaveLength(1)
+      vi.mocked(api.getTransactions).mockResolvedValue(noRows)
 
       await wrapper
         .get('button[aria-label^="Retirer l\'étiquette"]')
@@ -344,8 +465,34 @@ describe('TagAnalysisPage', () => {
       expect(api.detachTagFromTransaction).toHaveBeenCalledWith('tag-1', 'tx-1')
       // The analysis is refetched so totals and charts stay in sync.
       expect(api.getTagAnalysis).toHaveBeenCalledTimes(2)
-      expect(wrapper.text()).not.toContain("Billets d'avion Rome")
-      expect(mockToast.success).toHaveBeenCalled()
+      expect(
+        wrapper.findAll('button[aria-label^="Retirer l\'étiquette"]')
+      ).toHaveLength(0)
+    })
+
+    it('puts the row back when the removal was a mistake', async () => {
+      mockAnalysis(analysisWithBaseline)
+      vi.mocked(api.detachTagFromTransaction).mockResolvedValue(undefined)
+      vi.mocked(api.attachTagToTransactions).mockResolvedValue({ attached: 1 })
+      const wrapper = await mountPage()
+      await wrapper
+        .get('button[aria-label^="Retirer l\'étiquette"]')
+        .trigger('click')
+      await flushPromises()
+      expect(wrapper.get('[data-testid="tag-detached"]').text()).toContain(
+        "« Billets d'avion Rome » ne compte plus dans"
+      )
+
+      await wrapper.get('[data-testid="tag-detached-undo"]').trigger('click')
+      await flushPromises()
+
+      expect(api.attachTagToTransactions).toHaveBeenCalledWith('tag-1', [
+        'tx-1',
+      ])
+      expect(wrapper.find('[data-testid="tag-detached"]').exists()).toBe(false)
+      expect(
+        wrapper.findAll('button[aria-label^="Retirer l\'étiquette"]')
+      ).toHaveLength(1)
     })
 
     it('keeps the row when the call fails', async () => {
@@ -387,8 +534,6 @@ describe('TagAnalysisPage — project envelope', () => {
     expect(text).toContain('241,00 €')
     expect(text).toContain('Reste')
     expect(text).toContain('1 500,00 €')
-    // The surplus is shown alongside, but is not what the bar measures.
-    expect(text).toContain('1 233,17 €')
   })
 
   it('flags an overrun rather than capping the bar', async () => {
@@ -417,7 +562,7 @@ describe('TagAnalysisPage — project envelope', () => {
     const text = norm((await mountPage()).text())
 
     expect(text).toContain('Surcoût réel')
-    expect(text).not.toContain("Renseignez une période d'absence")
+    expect(text).not.toContain("Indiquez les dates de l'événement")
   })
 
   describe('links to the Transactions page', () => {

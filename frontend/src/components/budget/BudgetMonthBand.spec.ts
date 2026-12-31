@@ -269,7 +269,7 @@ describe('BudgetMonthBand', () => {
     ).toBe('615 € par mois prévus')
     expect(
       text(wrapper.get('[data-testid="budget-savings-basis"]').text())
-    ).toBe('sur les revenus de référence saisis (2 465 €)')
+    ).toBe('sur les revenus de référence du plan (2 465 €)')
   })
 
   it('points to the edit mode with neither a closed month nor a reference income', async () => {

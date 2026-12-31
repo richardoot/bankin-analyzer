@@ -93,9 +93,11 @@ const router = createRouter({
   ],
 })
 
-function mountModal() {
+type Plans = InstanceType<typeof NewBudgetPlanModal>['$props']['plans']
+
+function mountModal(plans?: Plans) {
   return mount(NewBudgetPlanModal, {
-    props: { open: true },
+    props: { open: true, plans },
     attachTo: document.body,
     global: { plugins: [router] },
   })
@@ -1177,7 +1179,7 @@ describe('NewBudgetPlanModal', () => {
       wrapper.unmount()
     })
 
-    it('omits the equation entirely when no target was set', async () => {
+    it('keeps the income it showed as the reference when no target was set', async () => {
       vi.mocked(api.createBudgetPlan).mockResolvedValue(samplePlan)
       const wrapper = await openEnvelopes()
 
@@ -1189,10 +1191,148 @@ describe('NewBudgetPlanModal', () => {
 
       const payload = vi.mocked(api.createBudgetPlan).mock.calls[0]![0]
       expect(payload.savingsTarget).toBeUndefined()
-      expect(payload.referenceIncome).toBeUndefined()
+      expect(payload.referenceIncome).toBe(2000)
 
       wrapper.unmount()
     })
+  })
+
+  describe('the period, among the budgets that exist', () => {
+    const autumn = {
+      id: 'plan-autumn',
+      name: 'Automne',
+      startDate: '2026-04-01',
+      endDate: '2026-07-31',
+    }
+    const field = (id: string) =>
+      document.body.querySelector(`[data-testid="${id}"]`) as HTMLInputElement
+    async function setMonth(id: string, value: string) {
+      field(id).value = value
+      field(id).dispatchEvent(new Event('input'))
+      field(id).dispatchEvent(new Event('change'))
+      await flushPromises()
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date('2026-05-13T12:00:00Z'))
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('offers the running month first when no budget covers it', async () => {
+      mountModal([])
+      await flushPromises()
+      expect(field('new-plan-start-month').value).toBe('2026-05')
+      expect(document.body.textContent).toContain('Ce mois-ci')
+    })
+
+    it('starts after the budgets that hold the next month', async () => {
+      mountModal([autumn])
+      await flushPromises()
+      expect(field('new-plan-start-month').value).toBe('2026-08')
+      expect(document.body.textContent).toContain('à la suite de « Automne »')
+      expect(document.body.textContent).not.toContain('Ce mois-ci')
+    })
+
+    it('says a clash on the period, before any envelope is typed', async () => {
+      mountModal([autumn])
+      await flushPromises()
+      await setMonth('new-plan-start-month', '2026-07')
+      expect(field('modal-error').textContent).toContain(
+        '« Automne » couvre déjà une partie de ces mois'
+      )
+      await clickNext()
+      expect(field('new-plan-start-month')).not.toBeNull()
+      expect(api.getBudgetStatistics).not.toHaveBeenCalled()
+
+      await setMonth('new-plan-start-month', '2026-08')
+      expect(field('modal-error')).toBeNull()
+    })
+  })
+
+  describe('what was typed', () => {
+    const amount = () =>
+      document.body.querySelector(
+        '[aria-label="Enveloppe Alimentation"]'
+      ) as HTMLInputElement
+    async function type(value: string) {
+      amount().value = value
+      amount().dispatchEvent(new Event('input'))
+      await flushPromises()
+    }
+    const create = () =>
+      document.body.querySelector(
+        '[data-testid="create-plan-button"]'
+      ) as HTMLButtonElement
+
+    it('survives a walk back to the period, and says what would replace it', async () => {
+      const wrapper = mountModal()
+      await flushPromises()
+      await clickNext()
+      expect(
+        document.body.querySelector('[data-testid="typed-amounts-note"]')
+      ).toBeNull()
+      await clickNext()
+      await type('312,5')
+      await clickPrev()
+      expect(
+        document.body.querySelector('[data-testid="typed-amounts-note"]')
+      ).not.toBeNull()
+      await clickPrev()
+      await clickNext()
+      await clickNext()
+      expect(amount().value).toBe('312,5')
+      expect(wrapper.emitted('dirty-change')?.at(-1)).toEqual([true])
+    })
+
+    it('creates nothing on an amount that cannot be read', async () => {
+      mountModal()
+      await flushPromises()
+      await clickNext()
+      await clickNext()
+      await type('abc')
+      expect(create().disabled).toBe(true)
+      await type('300')
+      expect(create().disabled).toBe(false)
+    })
+  })
+
+  it('takes over the latest budget when copying, without a second choice', async () => {
+    const summary = {
+      monthCount: 1,
+      totalAmount: 0,
+      entryCount: 0,
+      createdAt: '2026-01-01T00:00:00Z',
+    }
+    vi.mocked(api.getBudgetPlans).mockResolvedValue([
+      {
+        ...summary,
+        id: 'plan-old',
+        name: 'Ancien',
+        startDate: '2026-01-01',
+        endDate: '2026-01-31',
+      },
+      {
+        ...summary,
+        id: 'plan-latest',
+        name: 'Dernier',
+        startDate: '2026-02-01',
+        endDate: '2026-02-28',
+      },
+    ])
+    vi.mocked(api.getBudgetPlan).mockResolvedValue(samplePlan)
+    mountModal()
+    await flushPromises()
+    await clickNext()
+    ;(
+      document.body.querySelector(
+        '[data-testid="init-source-copy"]'
+      ) as HTMLButtonElement
+    ).click()
+    await flushPromises()
+    expect(api.getBudgetPlan).toHaveBeenCalledExactlyOnceWith('plan-latest')
   })
 
   it('links each envelope row to its rows over the reference months, in a new tab', async () => {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { computed, ref, useId } from 'vue'
+  import { computed, useId } from 'vue'
   import { RouterLink } from 'vue-router'
   import BaseCard from '@/components/ui/BaseCard.vue'
   import IconArrowRight from '@/components/icons/IconArrowRight.vue'
@@ -18,7 +18,7 @@
   }>()
 
   const listId = useId()
-  const expanded = ref(false)
+  const expanded = defineModel<boolean>('expanded', { default: false })
 
   const hiddenCount = computed(() =>
     Math.max(0, props.items.length - TODO_SHOWN)

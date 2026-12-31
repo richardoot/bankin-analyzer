@@ -17,7 +17,7 @@ import type { TodoItem } from '@/lib/todo'
 const TOLERANCE = 0.005
 
 /** The page's own route: the actions it reads off the query on mount. */
-export const BUDGET_EDIT_ROUTE: RouteLocationRaw = {
+export const BUDGET_EDIT_ROUTE = {
   path: '/budget',
   query: { edit: '1' },
 }
@@ -235,7 +235,8 @@ export function budgetTodoItems(input: BudgetTodoInput): TodoItem[] {
       item(
         `no-envelope-${c.categoryId}`,
         `${c.categoryName} sans enveloppe · ${euros(c.monthlyAverage)} par mois`,
-        BUDGET_EDIT_ROUTE,
+        // Edit mode, on the row whose envelope is missing.
+        { ...BUDGET_EDIT_ROUTE, hash: `#${budgetRowAnchor(c.categoryId)}` },
         c.monthlyAverage
       )
     )

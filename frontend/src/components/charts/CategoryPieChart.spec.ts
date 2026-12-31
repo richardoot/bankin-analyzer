@@ -49,6 +49,16 @@ describe('CategoryPieChart', () => {
     )
   })
 
+  it('lands a redraw in place, without the morph from the corner', () => {
+    const wrapper = mount(CategoryPieChart, {
+      props: { data: { labels: ['A', 'B'], values: [2, 1] }, title: 'Test' },
+    })
+    expect(
+      wrapper.findComponent({ name: 'VueApexCharts' }).props('options').chart
+        .animations.dynamicAnimation
+    ).toEqual({ enabled: false })
+  })
+
   it('should display empty message when no data', () => {
     const wrapper = mount(CategoryPieChart, {
       props: {

@@ -9,9 +9,10 @@ import type {
   TagFamilyOfYearDto,
 } from '@/lib/api'
 
+const routerPush = vi.hoisted(() => vi.fn())
 vi.mock('vue-router', () => ({
   useRouter: () => ({
-    push: vi.fn(),
+    push: routerPush,
     resolve: (to: unknown) => ({ href: JSON.stringify(to) }),
   }),
   RouterLink: {
@@ -249,7 +250,7 @@ describe('TagsPage', () => {
     // A used tag still links to its rows.
     expect(
       wrapper.get('[data-testid="tag-transactions-link-id-Cadeaux"]').text()
-    ).toContain('3 transaction(s)')
+    ).toContain('3 transactions')
     expect(wrapper.find('[data-testid="tag-empty-id-Cadeaux"]').exists()).toBe(
       false
     )
@@ -351,6 +352,7 @@ describe('TagsPage', () => {
         )
       const wrapper = await mountPage([tag({ name: 'Cadeaux' })])
 
+      await wrapper.get('[data-testid="new-tag"]').trigger('click')
       await wrapper
         .get('[data-testid="new-tag-name"]')
         .setValue('Lisbonne 2027')
@@ -368,7 +370,7 @@ describe('TagsPage', () => {
         expect.objectContaining({ name: 'Voyages' })
       )
 
-      await wrapper.get('[data-testid="create-tag"]').trigger('submit')
+      await wrapper.get('[data-testid="create-tag"]').trigger('click')
       await flushPromises()
       expect(createTag).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -484,6 +486,7 @@ describe('TagsPage', () => {
       const wrapper = await mountPage([funded, bare])
 
       // Creation: an exceptional tag is asked no envelope any more.
+      await wrapper.get('[data-testid="new-tag"]').trigger('click')
       await wrapper.get('[data-testid="new-tag-exceptional"]').setValue(true)
       expect(wrapper.find('[data-testid="new-tag-budget"]').exists()).toBe(
         false
@@ -574,6 +577,95 @@ describe('TagsPage', () => {
     })
   })
 
+  describe('creating a tag', () => {
+    async function openForm(tags: TagDto[] = TAGS) {
+      const wrapper = await mountPage(tags)
+      await wrapper.get('[data-testid="new-tag"]').trigger('click')
+      await wrapper.get('[data-testid="new-tag-name"]').setValue('Lisbonne')
+      await wrapper.get('[data-testid="new-tag-exceptional"]').setValue(true)
+      return wrapper
+    }
+
+    it('leads to the new tag’s page, where its operations are attached', async () => {
+      const created = event('Lisbonne', '2026-12-05', '2026-12-09', 'past')
+      const createTag = vi.spyOn(api, 'createTag').mockResolvedValue(created)
+      const wrapper = await openForm()
+
+      await wrapper
+        .get('[data-testid="new-tag-event-start"]')
+        .setValue('2026-12-05')
+      await wrapper
+        .get('[data-testid="new-tag-event-end"]')
+        .setValue('2026-12-09')
+      await wrapper.get('[data-testid="create-tag"]').trigger('click')
+      await flushPromises()
+
+      expect(createTag).toHaveBeenCalledWith(
+        expect.objectContaining({
+          eventStartDate: '2026-12-05',
+          eventEndDate: '2026-12-09',
+        })
+      )
+      expect(routerPush).toHaveBeenCalledWith({
+        name: 'tag-analysis',
+        params: { id: created.id },
+      })
+    })
+
+    it('refuses half a window or a reversed one, and says why', async () => {
+      const wrapper = await openForm()
+      const disabled = () =>
+        wrapper.get<HTMLButtonElement>('[data-testid="create-tag"]').element
+          .disabled
+      const error = () =>
+        wrapper.find('[data-testid="new-tag-period-error"]').exists()
+          ? wrapper.get('[data-testid="new-tag-period-error"]').text()
+          : null
+
+      await wrapper
+        .get('[data-testid="new-tag-event-start"]')
+        .setValue('2026-12-09')
+      expect(error()).toBe('Indiquez les deux dates, ou aucune.')
+      expect(disabled()).toBe(true)
+
+      await wrapper
+        .get('[data-testid="new-tag-event-end"]')
+        .setValue('2026-12-05')
+      expect(error()).toBe('La fin précède le début.')
+      expect(disabled()).toBe(true)
+
+      await wrapper
+        .get('[data-testid="new-tag-event-end"]')
+        .setValue('2026-12-12')
+      expect(error()).toBeNull()
+      expect(disabled()).toBe(false)
+    })
+
+    it('offers the creation from an empty page', async () => {
+      const wrapper = await mountPage([])
+      await wrapper.get('[data-testid="new-tag-empty"]').trigger('click')
+      expect(wrapper.find('[data-testid="new-tag-name"]').exists()).toBe(true)
+    })
+  })
+
+  it('says how many operations lose a tag before deleting it', async () => {
+    const wrapper = await mountPage()
+    await wrapper.get('button[aria-label="Supprimer Cadeaux"]').trigger('click')
+    expect(wrapper.get('[role="dialog"]').text()).toContain(
+      'Ses 3 opérations sont conservées, sans cette étiquette.'
+    )
+  })
+
+  it('sends an empty tag to where its operations are attached', async () => {
+    const wrapper = await mountPage()
+    expect(wrapper.get('[data-testid="analyse-tag-Pro"]').text()).toBe(
+      'Rattacher des opérations'
+    )
+    expect(wrapper.get('[data-testid="analyse-tag-Cadeaux"]').text()).toBe(
+      'Voir le coût'
+    )
+  })
+
   describe('new edition', () => {
     const races = family('fam-r', 'Compétitions', { color: '#ef4444' })
     const pastRace = inFamily(
@@ -641,7 +733,7 @@ describe('TagsPage', () => {
         false
       )
 
-      await wrapper.get('[data-testid="create-tag"]').trigger('submit')
+      await wrapper.get('[data-testid="create-tag"]').trigger('click')
       await flushPromises()
       expect(createTag).toHaveBeenCalledWith({
         name: 'HYROX Paris 2026',
@@ -702,8 +794,8 @@ describe('TagsPage', () => {
       expect(card.text()).toContain("Épisodes de l'année 2026")
       expect(card.text()).toContain('5 % du réel')
       expect(card.text()).toContain("30 % de l'exceptionnel de l'année")
-      // First on the page: before the creation form and the sections.
-      const form = wrapper.get('[data-testid="new-tag-name"]').element
+      // First on the page: before the sections.
+      const form = wrapper.get('[data-testid="tags-section-events"]').element
       expect(
         card.element.compareDocumentPosition(form) &
           Node.DOCUMENT_POSITION_FOLLOWING

@@ -12,6 +12,9 @@
   import BaseButton from '@/components/ui/BaseButton.vue'
   import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
   import BaseField from '@/components/ui/BaseField.vue'
+  import InlineAlert from '@/components/ui/InlineAlert.vue'
+  import CopyableValue from '@/components/settings/CopyableValue.vue'
+  import { bankSyncError } from '@/lib/bankSyncMessages'
 
   const emit = defineEmits<{ changed: [] }>()
 
@@ -23,7 +26,10 @@
   const removing = ref(false)
   /** The private key is never given back: removing it is asked first. */
   const confirmingRemove = ref(false)
-  const tutorialOpen = ref(false)
+  /** What the save was refused for: beside the form, until the next try. */
+  const saveError = ref<string | null>(null)
+  /** Open while there is something to create, a reminder once it is done. */
+  const tutorialOpen = ref(true)
 
   const toast = useToast()
 
@@ -39,6 +45,7 @@
     try {
       const status = await api.getEnableBankingCredential()
       applicationId.value = status.applicationId
+      tutorialOpen.value = status.applicationId === null
     } catch (err) {
       toast.error(
         err instanceof Error
@@ -60,14 +67,16 @@
   async function save(): Promise<void> {
     if (!applicationIdInput.value || !file.value) return
     saving.value = true
+    saveError.value = null
     try {
       const result = await api.saveEnableBankingCredential(
-        applicationIdInput.value,
+        applicationIdInput.value.trim(),
         file.value
       )
       applicationId.value = result.applicationId
       applicationIdInput.value = ''
       file.value = null
+      tutorialOpen.value = false
       toast.success('Application Enable Banking enregistrée')
       if (result.active === false) {
         // Enregistrée mais pas encore active : Enable Banking refusera tout
@@ -81,9 +90,7 @@
       }
       emit('changed')
     } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : 'Enregistrement impossible'
-      )
+      saveError.value = bankSyncError(err, 'Enregistrement impossible')
     } finally {
       saving.value = false
     }
@@ -94,6 +101,7 @@
     try {
       await api.removeEnableBankingCredential()
       applicationId.value = null
+      tutorialOpen.value = true
       confirmingRemove.value = false
       toast.success('Application Enable Banking supprimée')
       emit('changed')
@@ -114,8 +122,11 @@
       Votre application Enable Banking
     </h3>
     <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-      La synchronisation bancaire se fait au nom de votre propre application,
-      pas de celle d'un tiers.
+      {{
+        applicationId
+          ? "C'est en son nom que vos banques sont lues."
+          : 'Suivez les étapes chez Enable Banking, puis rapportez ici un identifiant et un fichier : les deux champs vous attendent en bas.'
+      }}
     </p>
 
     <p v-if="loading" class="mt-4 text-sm text-gray-500 dark:text-gray-400">
@@ -141,45 +152,6 @@
         >
           Supprimer
         </BaseButton>
-      </div>
-
-      <div v-else class="mt-4 grid gap-3 sm:grid-cols-2">
-        <div>
-          <BaseField
-            v-model="applicationIdInput"
-            label="Identifiant d'application (App ID)"
-            size="sm"
-            type="text"
-            data-testid="application-id-input"
-            placeholder="ex. 3fae2b1c-…"
-          />
-        </div>
-        <div>
-          <label
-            for="eb-key-file"
-            class="text-sm font-medium text-gray-700 dark:text-gray-300"
-          >
-            Clé privée (fichier .pem)
-          </label>
-          <input
-            id="eb-key-file"
-            type="file"
-            accept=".pem"
-            data-testid="private-key-file-input"
-            class="mt-1 w-full text-sm text-gray-700 file:mr-3 file:rounded-lg file:border-0 file:bg-gray-100 file:px-3 file:py-2 file:text-sm file:font-medium dark:text-gray-300 dark:file:bg-slate-800"
-            @change="onFileChange"
-          />
-        </div>
-        <div class="sm:col-span-2">
-          <BaseButton
-            data-testid="save-credential-button"
-            :disabled="!applicationIdInput || !file"
-            :loading="saving"
-            @click="save"
-          >
-            {{ saving ? 'Enregistrement…' : 'Enregistrer' }}
-          </BaseButton>
-        </div>
       </div>
 
       <details
@@ -208,7 +180,7 @@
             — un compte est créé automatiquement à la première connexion.
           </li>
           <li>
-            Dans le Control Panel, ouvrez l'onglet
+            Dans leur espace de gestion (« Control Panel »), ouvrez l'onglet
             <strong>« API applications »</strong> et créez une application.
           </li>
           <li>
@@ -230,25 +202,22 @@
           <li>
             Indiquez cette URL de redirection — c'est celle par laquelle votre
             banque vous renverra ici une fois l'autorisation donnée :
-            <code
-              class="mt-1 block break-all rounded bg-gray-100 px-2 py-1 font-mono text-xs dark:bg-slate-900"
-              >{{ redirectUrl }}</code
-            >
+            <CopyableValue :value="redirectUrl" label="l'URL de redirection" />
           </li>
           <li>
             Le mode Production demande aussi une «&nbsp;Privacy URL&nbsp;» et
             une «&nbsp;Terms URL&nbsp;» : indiquez les pages publiques de cette
             application, telles quelles :
-            <code
-              class="mt-1 block break-all rounded bg-gray-100 px-2 py-1 font-mono text-xs dark:bg-slate-900"
+            <CopyableValue
+              :value="privacyUrl"
+              label="la Privacy URL"
               data-testid="privacy-url"
-              >{{ privacyUrl }}</code
-            >
-            <code
-              class="mt-1 block break-all rounded bg-gray-100 px-2 py-1 font-mono text-xs dark:bg-slate-900"
+            />
+            <CopyableValue
+              :value="termsUrl"
+              label="la Terms URL"
               data-testid="terms-url"
-              >{{ termsUrl }}</code
-            >
+            />
           </li>
           <li>
             Une fois l'application créée, notez son
@@ -267,17 +236,59 @@
             liste des banques ici.
           </li>
           <li>
-            Renseignez les deux champs ci-dessus et cliquez sur « Enregistrer ».
-            La clé est vérifiée avant d'être conservée : si elle est refusée,
+            Renseignez les deux champs ci-dessous et cliquez sur « Enregistrer
+            ». La clé est vérifiée avant d'être conservée : si elle est refusée,
             revérifiez le fichier téléchargé.
           </li>
         </ol>
-        <p class="mt-3 text-gray-600 dark:text-gray-400">
-          Si l'application est enregistrée ici avant d'avoir été activée, un
-          message vous le signalera — refaites alors l'étape d'activation dans
-          le Control Panel.
-        </p>
       </details>
+
+      <div v-if="!applicationId" class="mt-4 grid gap-3 sm:grid-cols-2">
+        <div>
+          <BaseField
+            v-model="applicationIdInput"
+            label="Identifiant d'application (App ID)"
+            size="sm"
+            type="text"
+            data-testid="application-id-input"
+            placeholder="ex. 3fae2b1c-…"
+          />
+        </div>
+        <div>
+          <label
+            for="eb-key-file"
+            class="text-sm font-medium text-gray-700 dark:text-gray-300"
+          >
+            Clé privée (fichier .pem)
+          </label>
+          <input
+            id="eb-key-file"
+            type="file"
+            accept=".pem"
+            data-testid="private-key-file-input"
+            class="mt-1 w-full text-sm text-gray-700 file:mr-3 file:rounded-lg file:border-0 file:bg-gray-100 file:px-3 file:py-2 file:text-sm file:font-medium dark:text-gray-300 dark:file:bg-slate-800"
+            @change="onFileChange"
+          />
+        </div>
+        <InlineAlert
+          v-if="saveError"
+          class="sm:col-span-2"
+          title="Application non enregistrée"
+          data-testid="credential-save-error"
+        >
+          {{ saveError }}
+        </InlineAlert>
+        <div class="sm:col-span-2">
+          <BaseButton
+            data-testid="save-credential-button"
+            :disabled="!applicationIdInput || !file"
+            :loading="saving"
+            @click="save"
+          >
+            {{ saving ? 'Enregistrement…' : 'Enregistrer' }}
+          </BaseButton>
+        </div>
+      </div>
     </template>
 
     <ConfirmDialog

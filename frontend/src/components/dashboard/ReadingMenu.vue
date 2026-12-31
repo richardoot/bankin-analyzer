@@ -90,8 +90,11 @@
           reimbursementsState.value,
         ]
       : [reimbursementsState.value]
-    return `Lecture : ${parts.join(' · ')}`
+    return parts.join(' · ')
   })
+
+  const capitalized = (text: string): string =>
+    text.charAt(0).toUpperCase() + text.slice(1)
 
   const isPhone = useMediaQuery('(max-width: 639.98px)')
 
@@ -180,7 +183,11 @@
       <span
         :class="iconOnly ? 'sr-only' : 'min-w-0 truncate'"
         data-testid="reading-menu-label"
-        >{{ stateLabel }}</span
+        ><!-- A phone has no room for both the word and the state: the state
+              shows, the word stays in the button's name. --><span
+          :class="isPhone ? 'sr-only' : ''"
+          >Lecture : </span
+        >{{ isPhone && !compact ? capitalized(stateLabel) : stateLabel }}</span
       >
       <IconChevronDown
         v-if="!iconOnly"

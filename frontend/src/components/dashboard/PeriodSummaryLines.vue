@@ -52,7 +52,7 @@
   )
 
   /** Whether the events are unfolded: folded on load, remembered nowhere. */
-  const eventsOpen = ref(false)
+  const eventsOpen = defineModel<boolean>('eventsOpen', { default: false })
   const eventsToggle = ref<HTMLButtonElement | null>(null)
 
   /** Échap folds the panel and gives the focus back to its button. */
@@ -241,7 +241,7 @@
         ref="eventsToggle"
         type="button"
         data-testid="events-toggle"
-        class="rounded text-xs font-medium text-primary-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-primary-400"
+        class="relative rounded text-xs font-medium text-primary-700 pointer-coarse:before:absolute pointer-coarse:before:-inset-x-1 pointer-coarse:before:-inset-y-3 pointer-coarse:before:content-[''] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-primary-400"
         :aria-expanded="eventsOpen"
         aria-controls="events-panel-region"
         @click="eventsOpen = !eventsOpen"
@@ -282,7 +282,7 @@
       </p>
       <RouterLink
         to="/tags"
-        class="text-xs font-medium text-primary-700 hover:underline dark:text-primary-400"
+        class="relative rounded text-xs font-medium text-primary-700 pointer-coarse:before:absolute pointer-coarse:before:-inset-x-1 pointer-coarse:before:-inset-y-3 pointer-coarse:before:content-[''] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-primary-400"
         data-testid="episodes-link"
       >
         Les familles →

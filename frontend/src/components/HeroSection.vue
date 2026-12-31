@@ -1,6 +1,5 @@
 <script setup lang="ts">
   import BaseButton from '@/components/ui/BaseButton.vue'
-  import IconBolt from '@/components/icons/IconBolt.vue'
   /**
    * The public pitch. Only visitors ever see it — the router sends a
    * signed-in user to their dashboard — so the copy speaks to someone who
@@ -8,6 +7,10 @@
    *
    * Bank synchronisation leads: it is what changed since the page was first
    * written, and the CSV import is now the fallback, not the product.
+   *
+   * The button says what the next screen is: an account to create, not yet
+   * a bank to connect. Someone who has one already signs in from here —
+   * on a phone the navbar keeps that link inside its menu.
    */
   const highlights = [
     {
@@ -20,14 +23,14 @@
     },
     {
       value: 'Aucun mot de passe',
-      label: 'Connexion bancaire sécurisée (DSP2)',
+      label: 'Vos codes bancaires restent chez votre banque (DSP2)',
     },
   ]
 </script>
 
 <template>
   <section
-    class="bg-gradient-to-b from-white to-gray-50 dark:from-slate-900 dark:to-slate-800 py-20 sm:py-32 transition-colors"
+    class="bg-gradient-to-b from-white to-gray-50 dark:from-slate-900 dark:to-slate-800 py-10 sm:py-24 transition-colors"
   >
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
       <div class="text-center">
@@ -50,7 +53,7 @@
                 d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
               />
             </svg>
-            Nouveau : synchronisation bancaire automatique
+            Synchronisation bancaire automatique
           </span>
         </div>
 
@@ -70,25 +73,21 @@
         <p
           class="mx-auto mt-6 max-w-2xl text-lg text-gray-600 dark:text-gray-400 sm:text-xl"
         >
-          Deux façons d’alimenter vos comptes : un export CSV Bankin, importé en
-          quatre écrans, ou votre banque connectée via Enable Banking — une
-          configuration guidée en quelques minutes, puis chaque nuit vos
-          transactions arrivent classées d’après vos habitudes et vos soldes
-          sont mis à jour. Il ne reste qu’à suivre votre budget, vos étiquettes
-          et vos remboursements partagés.
+          Connectez votre banque ou importez un export CSV Bankin : vos dépenses
+          se lisent par mois et par catégorie, avec votre budget et ce que vos
+          proches vous doivent.
         </p>
 
         <!-- CTA Buttons -->
         <div
-          class="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row"
+          class="mt-8 flex flex-col items-center justify-center gap-4 sm:flex-row"
         >
           <BaseButton
             to="/login?signup=true"
             data-testid="hero-primary-cta"
             class="px-6 py-3 shadow-lg shadow-primary-500/30 dark:shadow-primary-600/20"
           >
-            <IconBolt class="h-5 w-5" />
-            Connecter ma banque
+            Créer mon compte
           </BaseButton>
           <a
             href="#fonctionnalites"
@@ -113,15 +112,24 @@
           </a>
         </div>
 
-        <p class="mt-4 text-sm text-gray-500 dark:text-gray-500">
-          Pas de banque compatible ? L’import CSV Bankin reste disponible.
+        <p class="mt-4 text-sm text-gray-600 dark:text-gray-400">
+          Déjà un compte ?
+          <RouterLink
+            to="/login"
+            data-testid="hero-sign-in"
+            class="inline-flex min-h-[44px] items-center font-medium text-primary-700 hover:underline sm:min-h-0 dark:text-primary-400"
+          >
+            Se connecter
+          </RouterLink>
         </p>
 
         <!-- Highlights -->
-        <div class="mt-16 grid grid-cols-1 gap-8 sm:grid-cols-3">
+        <div
+          class="mt-10 grid grid-cols-1 gap-6 sm:mt-16 sm:gap-8 sm:grid-cols-3"
+        >
           <div v-for="item in highlights" :key="item.value">
             <p
-              class="text-3xl font-bold text-primary-700 dark:text-primary-400"
+              class="text-2xl font-bold text-primary-700 lg:text-3xl dark:text-primary-400"
             >
               {{ item.value }}
             </p>

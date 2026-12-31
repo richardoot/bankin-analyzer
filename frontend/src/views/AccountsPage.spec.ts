@@ -3,7 +3,12 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { createRouter, createWebHistory } from 'vue-router'
 import AccountsPage from './AccountsPage.vue'
 import { api } from '@/lib/api'
-import type { AccountDto, BankConnectionDto } from '@/lib/api'
+import type {
+  AccountDto,
+  BankConnectionDto,
+  BankSyncRunDto,
+  DiscoveredAccountDto,
+} from '@/lib/api'
 
 vi.mock('@/lib/api', () => ({
   api: {
@@ -12,6 +17,8 @@ vi.mock('@/lib/api', () => ({
     getLatestImportDate: vi.fn(),
     getAccounts: vi.fn(),
     getBanks: vi.fn(),
+    getBankSyncRuns: vi.fn(),
+    getTransactions: vi.fn(),
     syncBankConnection: vi.fn(),
     startBankAuthorization: vi.fn(),
   },
@@ -41,6 +48,22 @@ const account = (id: string, name: string): AccountDto => ({
   updatedAt: '2026-01-01T00:00:00.000Z',
 })
 
+/** A bank account matched and read: what makes a connection syncable. */
+const read: DiscoveredAccountDto = {
+  linkId: 'l-read',
+  externalAccountId: 'ext-read',
+  accountName: 'CC',
+  product: null,
+  cashAccountType: 'CACC',
+  iban: null,
+  accountId: 'a-read',
+  accountLabel: 'Compte lu',
+  isIngested: true,
+  balance: null,
+  suggestion: null,
+  warning: null,
+}
+
 const connection = (
   overrides: Partial<BankConnectionDto> & { id: string }
 ): BankConnectionDto => ({
@@ -54,7 +77,7 @@ const connection = (
   action: 'fetch',
   reason: '',
   daysUntilConsentExpires: 120,
-  accounts: [],
+  accounts: [read],
   ...overrides,
 })
 
@@ -85,6 +108,7 @@ describe('AccountsPage', () => {
     vi.mocked(api.getAccounts).mockResolvedValue([])
     vi.mocked(api.getBankConnections).mockResolvedValue([])
     vi.mocked(api.getBanks).mockResolvedValue([])
+    vi.mocked(api.getBankSyncRuns).mockResolvedValue([])
   })
 
   it('groups linked accounts under their bank, the rest under CSV/manuels', async () => {
@@ -200,7 +224,7 @@ describe('AccountsPage', () => {
 
     expect(api.syncBankConnection).toHaveBeenCalledWith('c1')
     expect(wrapper.get('[data-testid="sync-outcome"]').text()).toContain(
-      '3 nouvelle(s)'
+      '3 nouvelles transactions, 2 déjà connues'
     )
   })
 
@@ -265,7 +289,7 @@ describe('AccountsPage', () => {
     const wrapper = await mountPage()
 
     expect(wrapper.get('[data-testid="skip-reason"]').text()).toContain(
-      '3 fetches already made today'
+      "Déjà 3 lectures aujourd'hui"
     )
     expect(wrapper.get('[data-testid="reconnect-button"]').text()).toContain(
       'Reconnecter'
@@ -387,6 +411,98 @@ describe('AccountsPage', () => {
     expect(withBank.find('[data-testid="no-bank-connected"]').exists()).toBe(
       false
     )
+  })
+
+  it('leads from what the last sync brought to the rows left to file', async () => {
+    vi.mocked(api.getBankConnections).mockResolvedValue([
+      connection({ id: 'c1' }),
+    ])
+    const run = (id: string, inserted: number): BankSyncRunDto => ({
+      id,
+      aspspName: 'Boursorama',
+      fetchedAt: '2026-09-19T04:30:00.000Z',
+      inserted,
+      claimed: 0,
+      undoneAt: null,
+      trigger: 'auto',
+    })
+    vi.mocked(api.getBankSyncRuns).mockResolvedValue([
+      run('run-2', 7),
+      run('run-1', 90),
+    ])
+    vi.mocked(api.getTransactions).mockResolvedValue({
+      data: [],
+      meta: {
+        total: 4,
+        page: 1,
+        limit: 1,
+        totalPages: 4,
+        hasNextPage: true,
+        hasPreviousPage: false,
+      },
+    })
+
+    const wrapper = await mountPage()
+
+    expect(api.getTransactions).toHaveBeenCalledTimes(1)
+    expect(api.getTransactions).toHaveBeenCalledWith({
+      syncRunId: 'run-2',
+      categoryId: 'none',
+      limit: 1,
+    })
+    expect(wrapper.get('[data-testid="sync-outcome"]').text()).toContain(
+      '7 nouvelles transactions'
+    )
+    const link = wrapper.get('[data-testid="sync-outcome-link"]')
+    expect(link.text()).toContain('4 à classer')
+    expect(link.attributes('href')).toContain('category=none')
+    expect(link.attributes('href')).toContain('run-2')
+  })
+
+  it('stands without the last sync when it cannot be read', async () => {
+    vi.mocked(api.getBankConnections).mockResolvedValue([
+      connection({ id: 'c1' }),
+    ])
+    vi.mocked(api.getBankSyncRuns).mockRejectedValue(new Error('nope'))
+
+    const wrapper = await mountPage()
+
+    expect(wrapper.find('[data-testid="connection-c1"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="sync-outcome"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="accounts-load-error"]').exists()).toBe(
+      false
+    )
+  })
+
+  it('sends a bank nothing is read from to its accounts, not to a refused sync', async () => {
+    vi.mocked(api.getBankConnections).mockResolvedValue([
+      connection({ id: 'c1', accounts: [] }),
+    ])
+
+    const wrapper = await mountPage()
+
+    expect(wrapper.find('[data-testid="sync-one-button"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="sync-all-button"]').exists()).toBe(false)
+    expect(
+      wrapper.get('[data-testid="choose-accounts-button"]').attributes('href')
+    ).toBe('/settings/accounts')
+  })
+
+  it('calls a bank read a moment ago up to date, not waiting', async () => {
+    vi.mocked(api.getBankConnections).mockResolvedValue([
+      connection({
+        id: 'c1',
+        action: 'skip',
+        reason: 'fetched less than 8h ago',
+      }),
+    ])
+
+    const wrapper = await mountPage()
+    const card = wrapper.get('[data-testid="connection-c1"]').text()
+
+    expect(card).toContain('À jour')
+    expect(card).not.toContain('En attente')
+    expect(card).not.toContain('fetched')
   })
 
   it('starts one reconnection at a time', async () => {

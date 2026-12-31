@@ -13,7 +13,7 @@ describe('HeroSection', () => {
     const wrapper = mountHero()
 
     expect(wrapper.find('h1').text()).toContain('synchronisés')
-    expect(wrapper.text()).toContain('synchronisation bancaire')
+    expect(wrapper.text()).toContain('Synchronisation bancaire')
   })
 
   it('offers sign-up as the one primary action — the page is for visitors only', () => {
@@ -23,7 +23,15 @@ describe('HeroSection', () => {
       '[data-testid="hero-primary-cta"]'
     )
     expect(cta.props('to')).toBe('/login?signup=true')
-    expect(cta.text()).toContain('Connecter ma banque')
+    // Says the next screen: an account to create, not yet a bank.
+    expect(cta.text()).toContain('Créer mon compte')
+  })
+
+  it('lets someone who already has an account sign in from the page itself', () => {
+    const link = mountHero().findComponent<typeof RouterLinkStub>(
+      '[data-testid="hero-sign-in"]'
+    )
+    expect(link.props('to')).toBe('/login')
   })
 
   it('points the secondary action at the features section', () => {

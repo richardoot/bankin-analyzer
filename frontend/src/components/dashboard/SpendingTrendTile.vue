@@ -20,6 +20,7 @@
   import { formatMonth } from '@/lib/formatters'
   import TransactionsLink from '@/components/ui/TransactionsLink.vue'
   import SparklineChart from '@/components/budget/SparklineChart.vue'
+  import IconChevronDown from '@/components/icons/IconChevronDown.vue'
   import CategoryIcon from '@/components/CategoryIcon.vue'
 
   /**
@@ -27,7 +28,8 @@
    * large, the habit beside it, the seven months drawn, the gap's badge and
    * the month's transactions.
    *
-   * On a phone it folds into one row (icon, name and figure, badge). The
+   * On a phone it folds into one row (icon, name and badge, figure), the
+   * whole of it a target. The
    * server's full sentence and the second links (the reference, a shift's
    * two subcategories, the recurrences screen) sit behind « Détails », a
    * disclosure button that unfolds them inside the tile: a plain button and
@@ -76,8 +78,9 @@
     :aria-labelledby="`trend-title-${key}`"
     :aria-describedby="sentenceId"
     :data-testid="`trend-${insight.kind}`"
+    :data-place="`trend-${key}`"
   >
-    <div class="flex items-center gap-3">
+    <div class="relative flex items-center gap-3">
       <span
         class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-base dark:bg-slate-800"
         aria-hidden="true"
@@ -91,13 +94,26 @@
         <template v-else>{{ fallbackIcon(insight) }}</template>
       </span>
       <div class="min-w-0 flex-1">
-        <h4
-          :id="`trend-title-${key}`"
-          class="truncate text-sm font-semibold text-gray-900 dark:text-gray-100"
-          data-testid="trend-title"
-        >
-          {{ tile.title }}
-        </h4>
+        <div class="flex items-center justify-between gap-2">
+          <h4
+            :id="`trend-title-${key}`"
+            class="min-w-0 truncate text-sm font-semibold text-gray-900 dark:text-gray-100"
+            data-testid="trend-title"
+          >
+            {{ tile.title }}
+          </h4>
+          <span
+            class="inline-flex shrink-0 items-center gap-0.5 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap tabular-nums sm:hidden"
+            :class="BADGE_CLASSES[hue]"
+            :aria-label="badgeLabel(insight)"
+            data-testid="trend-badge-compact"
+          >
+            <span v-if="arrowOf(insight)" aria-hidden="true">{{
+              arrowOf(insight)
+            }}</span>
+            {{ badgeText(insight) }}
+          </span>
+        </div>
         <p
           class="hidden truncate text-xs text-gray-500 sm:block dark:text-gray-400"
           data-testid="trend-subtitle"
@@ -112,20 +128,11 @@
           {{ tile.compact }}
         </p>
       </div>
-      <span
-        class="inline-flex shrink-0 items-center gap-0.5 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap tabular-nums sm:hidden"
-        :class="BADGE_CLASSES[hue]"
-        :aria-label="badgeLabel(insight)"
-        data-testid="trend-badge-compact"
-      >
-        <span v-if="arrowOf(insight)" aria-hidden="true">{{
-          arrowOf(insight)
-        }}</span>
-        {{ badgeText(insight) }}
-      </span>
+      <!-- On a phone the whole row unfolds the tile: the button's target is
+           stretched over it, the chevron only says so. -->
       <button
         type="button"
-        class="-mr-1 flex h-8 w-8 shrink-0 items-center justify-center self-start rounded-md text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 pointer-coarse:h-11 pointer-coarse:w-11 sm:self-auto dark:hover:bg-slate-800 dark:hover:text-gray-200"
+        class="-mr-1 flex h-8 w-6 shrink-0 items-center justify-center rounded-md text-gray-500 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 max-sm:before:absolute max-sm:before:-inset-2 max-sm:before:content-[''] sm:w-8 sm:hover:bg-gray-100 sm:hover:text-gray-700 sm:pointer-coarse:h-11 sm:pointer-coarse:w-11 dark:text-gray-400 dark:sm:hover:bg-slate-800 dark:sm:hover:text-gray-200"
         :aria-expanded="open"
         :aria-controls="detailsId"
         :aria-label="`Détails : ${insight.unit.name}`"
@@ -133,7 +140,10 @@
         data-testid="trend-details-toggle"
         @click="open = !open"
       >
-        <span aria-hidden="true" class="text-lg leading-none">…</span>
+        <IconChevronDown
+          class="h-4 w-4 transition-transform"
+          :class="open ? 'rotate-180' : ''"
+        />
       </button>
     </div>
 

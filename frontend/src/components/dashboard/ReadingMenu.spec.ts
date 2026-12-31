@@ -216,6 +216,10 @@ describe('ReadingMenu', () => {
       expect(
         plain.get('[data-testid="reading-menu-label"]').classes()
       ).not.toContain('sr-only')
+      // The state fits the phone's line; the word is for a reader alone.
+      const label = plain.get('[data-testid="reading-menu-label"]')
+      expect(label.get('.sr-only').text()).toBe('Lecture :')
+      expect(label.text()).toContain('Vie courante · remboursements déduits')
     })
   })
 })

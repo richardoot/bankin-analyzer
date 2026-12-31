@@ -1,9 +1,10 @@
 import { computed, ref, type Ref } from 'vue'
 import type { BudgetPlanDto } from '@/lib/api'
+import { parseDecimal } from '@/lib/formatters'
 
 /**
- * The draft of the Budget page's edit mode: the envelopes and the
- * reference income being typed, against what the server holds. Until
+ * The draft of the Budget page's edit mode: the envelopes, the reference
+ * income and the savings decided being typed, against what the server holds. Until
  * « Enregistrer » nothing leaves the browser: `saved*` is what « Annuler »
  * restores and what « modifiée » is measured against.
  *
@@ -18,10 +19,15 @@ export function useBudgetDraft(plan: Ref<BudgetPlanDto | null>) {
   /** The reference income being edited in « Planification ». */
   const referenceIncomeInput = ref<number | null>(null)
 
+  /** The monthly savings decided, edited in « Planification » too. */
+  const savingsTargetInput = ref<number | null>(null)
+
   /** The reference income the server holds, the « before » of its field. */
   const savedReferenceIncome = computed(
     () => plan.value?.referenceIncome ?? null
   )
+
+  const savedSavingsTarget = computed(() => plan.value?.savingsTarget ?? null)
 
   function getBudgetForCategory(categoryId: string): number {
     return budgetInputs.value.get(categoryId) ?? 0
@@ -52,8 +58,15 @@ export function useBudgetDraft(plan: Ref<BudgetPlanDto | null>) {
     () => referenceIncomeInput.value !== savedReferenceIncome.value
   )
 
+  const savingsTargetDirty = computed(
+    () => savingsTargetInput.value !== savedSavingsTarget.value
+  )
+
   const hasUnsavedChanges = computed(
-    () => dirtyCategoryIds.value.length > 0 || referenceIncomeDirty.value
+    () =>
+      dirtyCategoryIds.value.length > 0 ||
+      referenceIncomeDirty.value ||
+      savingsTargetDirty.value
   )
 
   function sumOf(budgets: Map<string, number>): number {
@@ -70,6 +83,7 @@ export function useBudgetDraft(plan: Ref<BudgetPlanDto | null>) {
   function restore(): void {
     budgetInputs.value = new Map(savedBudgets.value)
     referenceIncomeInput.value = savedReferenceIncome.value
+    savingsTargetInput.value = savedSavingsTarget.value
   }
 
   /** Take the entries of a freshly loaded plan as the new saved reference. */
@@ -79,6 +93,7 @@ export function useBudgetDraft(plan: Ref<BudgetPlanDto | null>) {
     )
     budgetInputs.value = new Map(savedBudgets.value)
     referenceIncomeInput.value = loaded?.referenceIncome ?? null
+    savingsTargetInput.value = loaded?.savingsTarget ?? null
   }
 
   /** What « Enregistrer » sends: the envelopes above zero. */
@@ -90,8 +105,11 @@ export function useBudgetDraft(plan: Ref<BudgetPlanDto | null>) {
 
   /** A typed value; anything unreadable is no envelope. */
   function updateBudgetInput(categoryId: string, value: string): void {
-    const num = parseFloat(value)
-    budgetInputs.value.set(categoryId, Number.isFinite(num) ? num : 0)
+    const num = parseDecimal(value)
+    budgetInputs.value.set(
+      categoryId,
+      Number.isFinite(num) && num > 0 ? num : 0
+    )
   }
 
   /** A reference figure taken as the envelope, in whole euros. */
@@ -124,6 +142,8 @@ export function useBudgetDraft(plan: Ref<BudgetPlanDto | null>) {
     isCategoryDirty,
     dirtyCategoryIds,
     referenceIncomeDirty,
+    savingsTargetInput,
+    savingsTargetDirty,
     hasUnsavedChanges,
     savedPlanTotal,
     draftPlanTotal,

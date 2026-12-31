@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { usePdfExport } from './usePdfExport'
 
 // Mock jsPDF
@@ -9,6 +9,7 @@ const mockSetTextColor = vi.fn()
 const mockLine = vi.fn()
 const mockAddPage = vi.fn()
 const mockSave = vi.fn()
+const mockOutput = vi.fn(() => new Blob(['pdf']))
 
 vi.mock('jspdf', () => {
   return {
@@ -23,6 +24,7 @@ vi.mock('jspdf', () => {
         line: mockLine,
         addPage: mockAddPage,
         save: mockSave,
+        output: mockOutput,
       }
     }),
   }
@@ -63,7 +65,7 @@ describe('usePdfExport', () => {
         {
           personId: 'person-1',
           personName: 'Jean Dupont',
-          total: 150.5,
+          totalRemaining: 150.5,
           byCategory: [],
         },
       ]
@@ -93,18 +95,18 @@ describe('usePdfExport', () => {
         {
           personId: 'person-1',
           personName: 'Jean Dupont',
-          total: 100,
+          totalRemaining: 100,
           byCategory: [
             {
               categoryId: 'cat-1',
               categoryName: 'Alimentation',
-              amount: 60,
+              amountRemaining: 60,
               reimbursements: [],
             },
             {
               categoryId: 'cat-2',
               categoryName: 'Transport',
-              amount: 40,
+              amountRemaining: 40,
               reimbursements: [],
             },
           ],
@@ -144,16 +146,17 @@ describe('usePdfExport', () => {
         {
           personId: 'person-1',
           personName: 'Jean Dupont',
-          total: 50,
+          totalRemaining: 50,
           byCategory: [
             {
               categoryId: 'cat-1',
               categoryName: 'Alimentation',
-              amount: 50,
+              amountRemaining: 50,
               reimbursements: [
                 {
                   id: 'reimb-1',
                   transactionId: 'tx-1',
+                  amount: 50,
                   amountRemaining: 50,
                   note: null,
                   transaction: {
@@ -188,16 +191,17 @@ describe('usePdfExport', () => {
         {
           personId: 'person-1',
           personName: 'Jean Dupont',
-          total: 50,
+          totalRemaining: 50,
           byCategory: [
             {
               categoryId: 'cat-1',
               categoryName: 'Alimentation',
-              amount: 50,
+              amountRemaining: 50,
               reimbursements: [
                 {
                   id: 'reimb-1',
                   transactionId: 'tx-1',
+                  amount: 50,
                   amountRemaining: 50,
                   note: null,
                   transaction: {
@@ -230,16 +234,17 @@ describe('usePdfExport', () => {
         {
           personId: 'person-1',
           personName: 'Jean Dupont',
-          total: 50,
+          totalRemaining: 50,
           byCategory: [
             {
               categoryId: 'cat-1',
               categoryName: 'Alimentation',
-              amount: 50,
+              amountRemaining: 50,
               reimbursements: [
                 {
                   id: 'reimb-1',
                   transactionId: 'tx-1',
+                  amount: 50,
                   amountRemaining: 50,
                   note: 'Repas equipe',
                   transaction: {
@@ -259,7 +264,7 @@ describe('usePdfExport', () => {
 
       expect(mockSetFont).toHaveBeenCalledWith('helvetica', 'italic')
       expect(mockText).toHaveBeenCalledWith(
-        '        Note: Repas equipe',
+        '        Note : Repas equipe',
         35,
         expect.any(Number)
       )
@@ -275,16 +280,17 @@ describe('usePdfExport', () => {
         {
           personId: 'person-1',
           personName: 'Jean Dupont',
-          total: 50,
+          totalRemaining: 50,
           byCategory: [
             {
               categoryId: 'cat-1',
               categoryName: 'Alimentation',
-              amount: 50,
+              amountRemaining: 50,
               reimbursements: [
                 {
                   id: 'reimb-1',
                   transactionId: 'tx-1',
+                  amount: 50,
                   amountRemaining: 50,
                   note: longNote,
                   transaction: {
@@ -304,7 +310,7 @@ describe('usePdfExport', () => {
 
       // Note should be truncated to 70 chars + "..."
       expect(mockText).toHaveBeenCalledWith(
-        expect.stringMatching(/^\s+Note: .{70}\.\.\.$/),
+        expect.stringMatching(/^\s+Note : .{70}\.\.\.$/),
         35,
         expect.any(Number)
       )
@@ -317,7 +323,7 @@ describe('usePdfExport', () => {
         {
           personId: 'person-1',
           personName: 'Jean Dupont',
-          total: 250.75,
+          totalRemaining: 250.75,
           byCategory: [],
         },
       ]
@@ -358,13 +364,13 @@ describe('usePdfExport', () => {
         {
           personId: 'person-1',
           personName: 'Jean Dupont',
-          total: 100,
+          totalRemaining: 100,
           byCategory: [],
         },
         {
           personId: 'person-2',
           personName: 'Marie Martin',
-          total: 200,
+          totalRemaining: 200,
           byCategory: [],
         },
       ]
@@ -396,16 +402,17 @@ describe('usePdfExport', () => {
         {
           personId: 'person-1',
           personName: 'Jean Dupont',
-          total: 50,
+          totalRemaining: 50,
           byCategory: [
             {
               categoryId: 'cat-1',
               categoryName: 'Alimentation',
-              amount: 50,
+              amountRemaining: 50,
               reimbursements: [
                 {
                   id: 'reimb-1',
                   transactionId: 'tx-1',
+                  amount: 50,
                   amountRemaining: 50,
                   note: null,
                   transaction: {
@@ -437,7 +444,7 @@ describe('usePdfExport', () => {
         {
           personId: 'person-1',
           personName: 'Test',
-          total: 1234.56,
+          totalRemaining: 1234.56,
           byCategory: [],
         },
       ]
@@ -460,16 +467,17 @@ describe('usePdfExport', () => {
         {
           personId: 'person-1',
           personName: 'Jean Dupont',
-          total: 50,
+          totalRemaining: 50,
           byCategory: [
             {
               categoryId: 'cat-1',
               categoryName: 'Alimentation',
-              amount: 50,
+              amountRemaining: 50,
               reimbursements: [
                 {
                   id: 'reimb-1',
                   transactionId: 'tx-1',
+                  amount: 50,
                   amountRemaining: 50,
                   note: null,
                   // No transaction object
@@ -488,6 +496,105 @@ describe('usePdfExport', () => {
         30,
         expect.any(Number)
       )
+    })
+  })
+
+  const printed = () => mockText.mock.calls.map(call => String(call[0]))
+
+  /** 1 536 € owed, 200 € of it already settled. */
+  const sophie = {
+    personId: 'p1',
+    personName: 'Sophie Léa',
+    totalRemaining: 1336,
+    byCategory: [
+      {
+        categoryName: 'Logement',
+        amountRemaining: 1336,
+        reimbursements: [
+          {
+            id: 'r1',
+            transactionId: 't1',
+            amount: 1536,
+            amountRemaining: 1336,
+            note: 'Merci 🙏',
+            transaction: {
+              id: 't1',
+              date: '2026-12-10T10:00:00.000Z',
+              description: 'Gîte',
+              amount: -1840,
+            },
+          },
+        ],
+      },
+    ],
+  }
+
+  it('writes only what the PDF font can print', () => {
+    usePdfExport().exportReimbursementsToPdf([sophie], 1336)
+
+    expect(printed()).toContain('1 336,00 €')
+    for (const text of printed()) {
+      expect(text).toMatch(/^[\u0020-\u007e\u00a1-\u00ff€]*$/)
+    }
+  })
+
+  it('says what was asked when a debt is settled in part', () => {
+    usePdfExport().exportReimbursementsToPdf([sophie], 1336)
+
+    expect(printed().map(t => t.trim())).toContain(
+      'Reste sur 1 536,00 €, déjà réglé : 200,00 €'
+    )
+  })
+
+  describe('sendPersonPdf', () => {
+    const share = vi.fn()
+
+    function onPhone(canShare: boolean) {
+      vi.stubGlobal('matchMedia', () => ({ matches: true }))
+      Object.assign(navigator, { share, canShare: () => canShare })
+    }
+
+    afterEach(() => {
+      vi.unstubAllGlobals()
+      Object.assign(navigator, { share: undefined, canShare: undefined })
+      share.mockReset()
+    })
+
+    it("saves one person's file on a desk, under their name", async () => {
+      await expect(usePdfExport().sendPersonPdf(sophie)).resolves.toBe('saved')
+
+      expect(mockSave).toHaveBeenCalledWith('remboursements-sophie-lea.pdf')
+      expect(printed()).toContain('Remboursements · Sophie Léa')
+      expect(printed()).toContain('Reste à rembourser')
+    })
+
+    it('opens the share sheet with the file on a phone', async () => {
+      onPhone(true)
+      share.mockResolvedValue(undefined)
+
+      await expect(usePdfExport().sendPersonPdf(sophie)).resolves.toBe('shared')
+
+      const { files } = share.mock.calls.at(-1)?.[0] as { files: File[] }
+      expect(files.map(f => f.name)).toEqual(['remboursements-sophie-lea.pdf'])
+      expect(mockSave).not.toHaveBeenCalled()
+    })
+
+    it('does nothing more when the sheet is closed', async () => {
+      onPhone(true)
+      share.mockRejectedValue(new DOMException('closed', 'AbortError'))
+
+      await expect(usePdfExport().sendPersonPdf(sophie)).resolves.toBe(
+        'cancelled'
+      )
+      expect(mockSave).not.toHaveBeenCalled()
+    })
+
+    it('falls back to the file when sharing is refused', async () => {
+      onPhone(true)
+      share.mockRejectedValue(new DOMException('no', 'NotAllowedError'))
+
+      await expect(usePdfExport().sendPersonPdf(sophie)).resolves.toBe('saved')
+      expect(mockSave).toHaveBeenCalled()
     })
   })
 })

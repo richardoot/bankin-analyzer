@@ -184,3 +184,15 @@ Ce que ça change aux « Décisions prises » :
 ## Remarques du 2026-10-25 après livraison
 
 - **Les montants des tuiles des trois bandes prennent la teinte de leur nature** (décision de Richard, partagée avec le tableau de bord) : bleu pour une dépense (Enveloppe, Dépensé, Reste à dépenser, Budget total), vert pour un revenu (le champ Revenus de référence), violet pour une épargne (Épargne, Épargne réalisée, Épargne prévue). Un manque garde l'ambre ; Enveloppes, Projets, Marge vs historique restent à l'encre. `bandTiles.ts` : `figureClass(nature, manque)` ; source unique `NATURE_FIGURE_CLASSES` dans `stateTints.ts` ; design-system § 5.5.
+
+## Parcours P6, retouches du 2026-12-31
+
+Le parcours « Tenir un budget » relu de bout en bout ; la composition de la page ne change pas.
+
+- **Toutes les enveloppes du plan ont leur ligne**, dépensées ou non, plan à venir compris ; en édition, toutes les catégories de dépense, pour ouvrir une enveloppe qui manque.
+- **Un montant se saisit à la française** (`AmountField`) : « 12,5 », « 1 200 ». Un montant illisible ne change rien, se dit sous le champ et bloque l'enregistrement.
+- **L'épargne décidée se modifie en édition**, dans la tuile « Épargne prévue ». L'assistant enregistre les revenus de référence même sans épargne décidée.
+- **Rien ne se perd sans question** : « Annuler » avec un brouillon, et quitter la page avec l'assistant entamé.
+- **Le plan affiché (s'il n'est pas celui du jour) et le mois lu sont dans l'URL** (`?plan=`, `?month=`) ; le retour depuis les transactions retrouve le mois, la ligne et les lignes dépliées.
+- **L'assistant connaît les budgets existants** : « Ce mois-ci » quand il est libre, sinon à la suite du dernier ; un chevauchement se dit à l'étape 1.
+- **Sans budget en cours**, l'écran mène au bilan du dernier ou au prochain déjà créé.

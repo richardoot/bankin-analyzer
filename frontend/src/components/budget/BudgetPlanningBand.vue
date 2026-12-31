@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { computed } from 'vue'
+  import { computed, ref } from 'vue'
   import {
     NATURE_FIGURE_CLASSES,
     STATE_BADGE_CLASSES,
@@ -25,6 +25,12 @@
     TILE_TITLE,
     figureClass,
   } from '@/components/budget/bandTiles'
+  import AmountField from '@/components/budget/AmountField.vue'
+  import {
+    AMOUNT_ERROR,
+    AMOUNT_ERROR_FIELD,
+    AMOUNT_ERROR_TEXT,
+  } from '@/components/budget/amountInput'
   import BaseCard from '@/components/ui/BaseCard.vue'
   import { savingsIncomeBase } from '@/lib/budgetMonth'
 
@@ -33,7 +39,8 @@
    * lot 4): the band that takes the place of « Ce mois-ci » while the
    * envelopes are being edited — the page then asks what the plan foresees
    * a month, not how the month holds. Four tiles: the reference income
-   * (a field here, the one place to set it after the wizard), the draft's
+   * (a field here, the one place to set it after the wizard, as the
+   * savings decided are), the draft's
    * total against the saved one, the savings it plans against the savings
    * decided, and its margin against the comparison's history.
    *
@@ -62,8 +69,10 @@
      * reference income (Richard, 2026-10-24).
      */
     completeMonthsIncome: number[]
-    /** The monthly savings decided at creation, null when none. */
+    /** The draft's monthly savings decided, null when none. */
     savingsTarget: number | null
+    /** The savings decided the server holds. */
+    savedSavingsTarget: number | null
     /** The comparison's monthly spending; null while none is chosen. */
     comparisonExpenseAvg: number | null
     /** « janv. → juin 2026 »: the comparison's months. */
@@ -72,6 +81,9 @@
 
   const emit = defineEmits<{
     'update:referenceIncome': [value: number | null]
+    'update:savingsTarget': [value: number | null]
+    /** One of the two fields holds something that is not an amount. */
+    invalid: [field: 'income' | 'savings', invalid: boolean]
     /** No comparison yet: the page brings « Comparer avec » to hand. */
     'choose-comparison': []
   }>()
@@ -89,20 +101,16 @@
     }
     return props.referenceIncome === null
       ? 'non renseignés'
-      : 'saisi à la création'
+      : 'retenus à la création'
   })
 
-  function onIncomeInput(event: Event): void {
-    const raw = (event.target as HTMLInputElement).value
-    const value = parseFloat(raw)
-    // An empty field clears the reference, as the API's null does.
-    emit(
-      'update:referenceIncome',
-      !Number.isFinite(value) || value < 0
-        ? null
-        : Math.round(value * 100) / 100
-    )
-  }
+  // What is typed cannot be read: said under the field, the save held. An
+  // empty field clears the figure, as the API's null does.
+  const incomeInvalid = ref(false)
+  const savingsInvalid = ref(false)
+  const savingsChanged = computed(
+    () => props.savingsTarget !== props.savedSavingsTarget
+  )
 
   // ── Budget total ────────────────────────────────────────────────────────
   const totalTile = computed(() => {
@@ -159,7 +167,7 @@
     const basis =
       base.source === 'actual'
         ? `sur les revenus moyens de ${base.months} mois clos (${euros(base.amount)}), pas les revenus de référence`
-        : 'sur les revenus de référence saisis'
+        : 'sur les revenus de référence du plan'
     return { value: planned, negative, badge, detail, basis }
   })
 
@@ -214,29 +222,28 @@
           Revenus de référence
         </label>
         <div class="relative">
-          <input
+          <AmountField
             id="budget-reference-income"
-            type="number"
-            min="0"
-            step="1"
-            inputmode="decimal"
-            :value="referenceIncome ?? ''"
-            placeholder="—"
+            v-model:invalid="incomeInvalid"
+            :model-value="referenceIncome"
             aria-describedby="budget-reference-income-detail"
             data-testid="budget-reference-income-input"
-            class="w-full min-h-[40px] rounded-md border py-1 pl-2 pr-14 text-[22px] leading-tight font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-primary-500 sm:text-2xl"
+            class="w-full min-h-[40px] rounded-md border py-1 pl-2 pr-6 text-[22px] sm:pr-14 leading-tight font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-primary-500 sm:text-2xl"
             :class="[
               NATURE_FIGURE_CLASSES.income,
-              incomeChanged
-                ? 'border-primary-500 bg-primary-50 dark:border-primary-500 dark:bg-primary-900/20'
-                : 'border-gray-300 bg-white dark:border-slate-600 dark:bg-slate-900',
+              incomeInvalid
+                ? AMOUNT_ERROR_FIELD
+                : incomeChanged
+                  ? 'border-primary-500 bg-primary-50 dark:border-primary-500 dark:bg-primary-900/20'
+                  : 'border-gray-300 bg-white dark:border-slate-600 dark:bg-slate-900',
             ]"
-            @input="onIncomeInput"
+            @update:model-value="emit('update:referenceIncome', $event)"
+            @update:invalid="emit('invalid', 'income', $event)"
           />
           <span
             class="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-xs text-gray-500 dark:text-gray-400"
             aria-hidden="true"
-            >€ / mois</span
+            >€<span class="hidden sm:inline"> / mois</span></span
           >
         </div>
         <p
@@ -244,7 +251,10 @@
           :class="DETAIL"
           data-testid="budget-detail-reference-income"
         >
-          {{ incomeDetail }}
+          <span v-if="incomeInvalid" role="alert" :class="AMOUNT_ERROR_TEXT">{{
+            AMOUNT_ERROR
+          }}</span>
+          <template v-else>{{ incomeDetail }}</template>
         </p>
       </article>
 
@@ -303,6 +313,50 @@
             Revenus de référence à renseigner
           </p>
         </template>
+        <!-- The savings decided: set here too, not at creation only. -->
+        <div class="mt-auto pt-1">
+          <label
+            class="block text-xs font-medium text-gray-700 dark:text-gray-300"
+            for="budget-savings-target"
+          >
+            Épargne décidée
+          </label>
+          <div class="relative mt-1">
+            <AmountField
+              id="budget-savings-target"
+              v-model:invalid="savingsInvalid"
+              :model-value="savingsTarget"
+              :aria-describedby="
+                savingsInvalid ? 'budget-savings-target-error' : undefined
+              "
+              data-testid="budget-savings-target-input"
+              class="min-h-[40px] w-full rounded-md border py-1 pr-6 pl-2 text-sm font-medium text-gray-900 tabular-nums focus:ring-2 focus:ring-primary-500 focus:outline-none sm:min-h-0 sm:pr-14 dark:text-gray-100"
+              :class="
+                savingsInvalid
+                  ? AMOUNT_ERROR_FIELD
+                  : savingsChanged
+                    ? 'border-primary-500 bg-primary-50 dark:border-primary-500 dark:bg-primary-900/20'
+                    : 'border-gray-300 bg-white dark:border-slate-600 dark:bg-slate-900'
+              "
+              @update:model-value="emit('update:savingsTarget', $event)"
+              @update:invalid="emit('invalid', 'savings', $event)"
+            />
+            <span
+              class="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-xs text-gray-500 dark:text-gray-400"
+              aria-hidden="true"
+              >€<span class="hidden sm:inline"> / mois</span></span
+            >
+          </div>
+          <p
+            v-if="savingsInvalid"
+            id="budget-savings-target-error"
+            role="alert"
+            class="text-xs"
+            :class="AMOUNT_ERROR_TEXT"
+          >
+            {{ AMOUNT_ERROR }}
+          </p>
+        </div>
       </article>
 
       <!-- The draft against the comparison's history. -->

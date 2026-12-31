@@ -71,6 +71,9 @@
     edit: []
   }>()
 
+  /** A phone: a shorter title and subtitle, one line each. */
+  const isPhone = useMediaQuery('(max-width: 639.98px)')
+
   /** « 1er », « 23 ». */
   const dayLabel = (day: number): string => (day === 1 ? '1er' : String(day))
 
@@ -89,18 +92,20 @@
           year: false,
           capitalize: false,
         })
+        if (isPhone.value) {
+          const short = formatMonth(r.month, { year: false, capitalize: false })
+          return `Ce mois-ci · au ${dayLabel(r.asOfDay)} ${short}`
+        }
         return `Ce mois-ci · ${name}, au ${dayLabel(r.asOfDay)}`
       }
       return formatMonth(r.month, { style: 'long', year: false })
     }
-    return 'Ce mois-ci'
+    return 'Ce que le plan prévoit'
   })
 
   /** « 1er novembre »: the plan's first day, without its year. */
   const planStartLabel = computed(() =>
-    formatDate(props.planStart, 'long')
-      .replace(/^1 /, '1er ')
-      .replace(/\s\d{4}$/, '')
+    formatDate(props.planStart, 'long').replace(/\s\d{4}$/, '')
   )
 
   const subtitle = computed(() => {
@@ -108,7 +113,10 @@
     if (r.kind === 'future')
       return `Le plan commence le ${planStartLabel.value}`
     if (r.kind === 'average') return 'Par mois, sur les mois clos du plan'
-    if (r.isRunning) return 'L’enveloppe est ramenée au jour du mois'
+    if (r.isRunning)
+      return isPhone.value
+        ? 'Enveloppe ramenée au jour du mois'
+        : 'L’enveloppe est ramenée au jour du mois'
     return 'L’enveloppe du mois est le budget total du plan'
   })
 
@@ -197,7 +205,7 @@
     const basis =
       base?.source === 'actual'
         ? `sur les revenus moyens de ${base.months} mois clos (${euros(base.amount)})`
-        : `sur les revenus de référence saisis (${euros(base?.amount ?? 0)})`
+        : `sur les revenus de référence du plan (${euros(base?.amount ?? 0)})`
     return {
       value: r.savingsPlanned,
       negative: r.savingsPlanned < 0,
@@ -236,7 +244,6 @@
   )
 
   /** Below `sm` the tiles stand two by two: the sparkline narrows with them. */
-  const isPhone = useMediaQuery('(max-width: 639.98px)')
   const sparkWidth = computed(() => (isPhone.value ? 100 : 120))
 </script>
 

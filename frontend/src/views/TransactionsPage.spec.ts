@@ -20,6 +20,7 @@ vi.mock('@/lib/api', () => ({
     updateTransaction: vi.fn(),
     bulkUpdateTransactions: vi.fn(),
     getSettlement: vi.fn(),
+    deleteSettlement: vi.fn(),
     getTags: vi.fn(),
     getTagFamilies: vi.fn(),
     attachTagToTransactions: vi.fn(),
@@ -162,12 +163,29 @@ describe('TransactionsPage — optimistic updates', () => {
     vi.mocked(api.getTags).mockResolvedValue([])
   }
 
-  const mountPage = async () => {
-    setupDefaultMocks()
+  const mountPage = () => mountWith()
+
+  const mountWith = async (
+    txList?: TransactionDto[],
+    {
+      query = {},
+      total,
+    }: { query?: Record<string, string>; total?: number } = {}
+  ) => {
+    setupDefaultMocks(txList)
+    if (total !== undefined)
+      vi.mocked(api.getTransactions).mockResolvedValue({
+        data: txList ?? [makeTx()],
+        meta: {
+          ...defaultPaginationMeta,
+          total,
+          totalPages: Math.ceil(total / 20),
+        },
+      })
     // The page mirrors its filters into the URL and lets a URL override
     // localStorage; the shared test router must not leak one test's query
     // into the next mount.
-    await router.replace({ query: {} })
+    await router.replace({ query })
     const wrapper = mount(TransactionsPage, {
       global: {
         plugins: [router],
@@ -258,6 +276,44 @@ describe('TransactionsPage — optimistic updates', () => {
       expect(
         wrapper.find('[data-testid="mark-recurring-confirm"]').exists()
       ).toBe(false)
+    })
+
+    it('names the series as it was chosen, even once its key has moved', async () => {
+      vi.mocked(api.getRecurrences).mockResolvedValue({
+        recurrences: [
+          {
+            merchantKey: 'assurance habitation',
+            amountBucket: 25,
+            name: 'Assurance Habitation',
+            amount: 12.25,
+            period: 'MONTHLY',
+            status: 'ACTIVE',
+            categoryId: null,
+          },
+        ],
+      } as unknown as Awaited<ReturnType<typeof api.getRecurrences>>)
+      // The attached line's price became the series' own.
+      vi.mocked(api.linkTransactionToRecurrence).mockResolvedValue({
+        recurrences: [],
+      } as unknown as Awaited<
+        ReturnType<typeof api.linkTransactionToRecurrence>
+      >)
+      const wrapper = await mountPage()
+
+      await wrapper.find('[data-testid="mark-recurring"]').trigger('click')
+      await flushPromises()
+      await wrapper.find('[data-testid="mode-link"]').trigger('click')
+      await wrapper
+        .find('[data-testid="target-25:assurance habitation"]')
+        .setValue(true)
+      await wrapper
+        .find('[data-testid="mark-recurring-confirm"]')
+        .trigger('click')
+      await flushPromises()
+
+      expect(mockToast.success).toHaveBeenCalledWith(
+        'Rattaché à « Assurance Habitation »'
+      )
     })
   })
 
@@ -424,6 +480,19 @@ describe('TransactionsPage — optimistic updates', () => {
       expect(wrapper.text()).toContain('Cafe')
     })
 
+    it('offers both ways in to someone who has no transaction yet', async () => {
+      vi.mocked(api.getTransactions).mockResolvedValueOnce({
+        data: [],
+        meta: { ...defaultPaginationMeta, total: 0 },
+      })
+      const wrapper = await mountPage()
+
+      const bank = wrapper.find('[data-testid="empty-state-connect-bank"]')
+      const csv = wrapper.find('[data-testid="empty-state-import-csv"]')
+      expect(bank.attributes('href')).toBe('/settings/accounts')
+      expect(csv.attributes('href')).toBe('/import')
+    })
+
     it('keeps the last list under the error and retries on demand', async () => {
       const wrapper = await mountPage()
 
@@ -563,92 +632,290 @@ describe('TransactionsPage — optimistic updates', () => {
   })
 
   describe('saveNote', () => {
-    it('should close editor and show new note immediately before API responds', async () => {
-      let resolveApi!: (value: TransactionDto) => void
-      vi.mocked(api.updateTransaction).mockReturnValue(
-        new Promise(r => {
-          resolveApi = r
-        })
+    const editNote = async (wrapper: VueWrapper, text: string) => {
+      await wrapper
+        .get('[data-testid="row-grid"] button[title="Ajouter une note"]')
+        .trigger('click')
+      const field = wrapper.get(
+        '[data-testid="row-grid"] input[aria-label="Note de la transaction"]'
       )
+      await field.setValue(text)
+      await field.trigger('keyup', { key: 'Enter' })
+    }
 
+    it('closes the editor and shows the note before the API responds', async () => {
+      vi.mocked(api.updateTransaction).mockReturnValue(new Promise(() => {}))
       const wrapper = await mountPage()
 
-      // Find and click the edit note button (pencil icon)
-      const editButtons = wrapper.findAll('button[title="Modifier la note"]')
-      if (editButtons.length === 0) return // skip if not rendered (mobile/desktop layout)
+      await editNote(wrapper, 'Ma nouvelle note')
 
-      await nth(editButtons, 0).trigger('click')
-      await flushPromises()
-
-      // Find the note input and type a new value
-      const noteInput = wrapper.find('input[type="text"][placeholder]')
-      if (!noteInput.exists()) return
-
-      await noteInput.setValue('Ma nouvelle note')
-
-      // Find and click the save button
-      const saveBtn = wrapper.find('button[title="Sauvegarder"]')
-      if (!saveBtn.exists()) return
-
-      await saveBtn.trigger('click')
-
-      // API should have been called
       expect(api.updateTransaction).toHaveBeenCalledWith('tx-1', {
         note: 'Ma nouvelle note',
       })
-
-      // Resolve API
-      resolveApi(makeTx({ note: 'Ma nouvelle note' }))
-      await flushPromises()
+      expect(
+        wrapper.find('input[aria-label="Note de la transaction"]').exists()
+      ).toBe(false)
+      expect(wrapper.get('[data-testid="row-grid"]').text()).toContain(
+        'Ma nouvelle note'
+      )
     })
 
-    it('should rollback note and show error toast on API failure', async () => {
+    it('puts the old note back and says so when the API fails', async () => {
       vi.mocked(api.updateTransaction).mockRejectedValue(
         new Error('Server error')
       )
-
       const wrapper = await mountPage()
 
-      const editButtons = wrapper.findAll('button[title="Modifier la note"]')
-      if (editButtons.length === 0) return
-
-      await nth(editButtons, 0).trigger('click')
-      await flushPromises()
-
-      const noteInput = wrapper.find('input[type="text"][placeholder]')
-      if (!noteInput.exists()) return
-
-      await noteInput.setValue('Bad note')
-
-      const saveBtn = wrapper.find('button[title="Sauvegarder"]')
-      if (!saveBtn.exists()) return
-
-      await saveBtn.trigger('click')
+      await editNote(wrapper, 'Bad note')
       await flushPromises()
 
       expect(mockToast.error).toHaveBeenCalledWith(
         'Échec de la mise à jour de la note'
       )
+      expect(wrapper.text()).not.toContain('Bad note')
     })
 
-    it('should not call API when note value has not changed', async () => {
+    it('does not call the API when the note has not changed', async () => {
       const wrapper = await mountPage()
-
-      const editButtons = wrapper.findAll('button[title="Modifier la note"]')
-      if (editButtons.length === 0) return
-
-      await nth(editButtons, 0).trigger('click')
+      await editNote(wrapper, '')
       await flushPromises()
-
-      // Don't modify the input, just save (empty note → same as original null)
-      const saveBtn = wrapper.find('button[title="Sauvegarder"]')
-      if (!saveBtn.exists()) return
-
-      await saveBtn.trigger('click')
-      await flushPromises()
-
       expect(api.updateTransaction).not.toHaveBeenCalled()
     })
+
+    it('sends an emptied note, so that it really goes away', async () => {
+      setupDefaultMocks()
+      vi.mocked(api.updateTransaction).mockResolvedValue(makeTx({ note: '' }))
+      const wrapper = await mountWith([makeTx({ note: 'à effacer' })])
+
+      await wrapper
+        .get('[data-testid="row-grid"] button[title="à effacer"]')
+        .trigger('click')
+      const field = wrapper.get(
+        '[data-testid="row-grid"] input[aria-label="Note de la transaction"]'
+      )
+      await field.setValue('')
+      await field.trigger('keyup', { key: 'Enter' })
+      await flushPromises()
+
+      expect(api.updateTransaction).toHaveBeenCalledWith('tx-1', { note: '' })
+      expect(wrapper.text()).not.toContain('à effacer')
+    })
+  })
+
+  /** What the last confirmation offers to take back. */
+  const lastAction = () => {
+    const action = mockToast.success.mock.lastCall?.[1] as
+      { label: string; run: () => void } | undefined
+    if (!action) throw new Error('the last confirmation offers nothing')
+    return action
+  }
+
+  describe('filing a transaction', () => {
+    const dialog = (wrapper: VueWrapper) =>
+      wrapper.getComponent({ name: 'CategorySubcategoryModal' })
+    const unfiled = (id: string) =>
+      makeTx({ id, description: id, categoryId: null, categoryName: undefined })
+    const answerAsAsked = () =>
+      vi.mocked(api.updateTransaction).mockImplementation(async (id, data) => ({
+        ...unfiled(id),
+        ...data,
+        categoryName: data.categoryId ? 'Alimentation' : undefined,
+      }))
+
+    it('says where it went and takes it back on demand', async () => {
+      const wrapper = await mountWith([unfiled('a')])
+      answerAsAsked()
+      await wrapper.get('[data-testid="row-card"]').trigger('click')
+      expect(dialog(wrapper).props('operation')).toMatchObject({ id: 'a' })
+
+      dialog(wrapper).vm.$emit('select', 'cat-1', 'sub-1')
+      await flushPromises()
+
+      expect(dialog(wrapper).props('isOpen')).toBe(false)
+      expect(mockToast.success).toHaveBeenCalledWith(
+        '« a » classée dans Alimentation › Courses',
+        expect.objectContaining({ label: 'Annuler' })
+      )
+
+      lastAction().run()
+      await flushPromises()
+      expect(api.updateTransaction).toHaveBeenLastCalledWith('a', {
+        categoryId: null,
+        subcategoryId: null,
+      })
+      expect(wrapper.get('[data-testid="row-grid"]').text()).toContain(
+        'Sans catégorie'
+      )
+    })
+
+    it('puts the line back and offers nothing to undo when the server refuses', async () => {
+      const wrapper = await mountWith([unfiled('a')])
+      vi.mocked(api.updateTransaction).mockRejectedValue(new Error('non'))
+      await wrapper.get('[data-testid="row-card"]').trigger('click')
+      dialog(wrapper).vm.$emit('select', 'cat-1', null)
+      await flushPromises()
+
+      expect(mockToast.success).not.toHaveBeenCalled()
+      expect(mockToast.error).toHaveBeenCalledWith(
+        "« a » n'a pas pu être classée"
+      )
+      expect(wrapper.get('[data-testid="row-grid"]').text()).toContain(
+        'Sans catégorie'
+      )
+    })
+
+    it('files the unfiled lines of the page one after the other', async () => {
+      const wrapper = await mountWith([
+        unfiled('a'),
+        makeTx({ id: 'filed' }),
+        unfiled('b'),
+        unfiled('c'),
+      ])
+      answerAsAsked()
+      const strip = () => wrapper.get('[data-testid="filing-run-strip"]')
+      expect(strip().text()).toContain('3 opérations sans catégorie')
+
+      await wrapper.get('[data-testid="filing-run-start"]').trigger('click')
+      expect(dialog(wrapper).props('run')).toEqual({ position: 1, total: 3 })
+
+      dialog(wrapper).vm.$emit('select', 'cat-1', null)
+      await flushPromises()
+      // Open still, on the next unfiled one; no toast over the dialog.
+      expect(dialog(wrapper).props('isOpen')).toBe(true)
+      expect(dialog(wrapper).props('operation')).toMatchObject({ id: 'b' })
+      expect(mockToast.success).not.toHaveBeenCalled()
+
+      // Back on the first: it shows how it was just filed.
+      dialog(wrapper).vm.$emit('previous')
+      await flushPromises()
+      expect(dialog(wrapper).props('operation')).toMatchObject({
+        id: 'a',
+        categoryId: 'cat-1',
+      })
+      dialog(wrapper).vm.$emit('skip')
+      dialog(wrapper).vm.$emit('skip')
+      await flushPromises()
+      expect(dialog(wrapper).props('operation')).toMatchObject({ id: 'c' })
+      dialog(wrapper).vm.$emit('select', 'cat-1', null)
+      await flushPromises()
+
+      expect(dialog(wrapper).props('isOpen')).toBe(false)
+      expect(mockToast.success).toHaveBeenCalledWith('2 opérations classées')
+      expect(strip().text()).toContain('1 opération sans catégorie')
+    })
+
+    it('offers no run for a single unfiled line', async () => {
+      const wrapper = await mountWith([unfiled('a'), makeTx({ id: 'b' })])
+      expect(wrapper.find('[data-testid="filing-run-strip"]').exists()).toBe(
+        false
+      )
+    })
+  })
+
+  describe('a line edited out of the filter', () => {
+    const page = (ids: string[]) => ids.map(id => makeTx({ id }))
+    const pointFirst = async (wrapper: VueWrapper) => {
+      vi.mocked(api.updateTransaction).mockResolvedValue(
+        makeTx({ id: 'a', isPointed: true })
+      )
+      await wrapper
+        .get('[data-testid="row-grid"] button[title="Pointer"]')
+        .trigger('click')
+      await flushPromises()
+    }
+
+    it('stays in place, leaves the count, and goes on demand', async () => {
+      const wrapper = await mountWith(page(['a', 'b']), {
+        query: { notPointed: '1' },
+        total: 2,
+      })
+      await pointFirst(wrapper)
+
+      expect(wrapper.findAll('[data-testid="row-grid"]')).toHaveLength(2)
+      expect(
+        wrapper.get('[data-testid="transactions-filter-area"]').text()
+      ).toContain('1 résultat')
+      expect(
+        wrapper.get('[data-testid="transactions-departed"]').text()
+      ).toContain('1 ligne traitée ne correspond plus aux filtres')
+
+      vi.mocked(api.getTransactions).mockClear()
+      await wrapper
+        .get('[data-testid="transactions-departed-drop"]')
+        .trigger('click')
+      await flushPromises()
+      expect(api.getTransactions).toHaveBeenCalledOnce()
+      expect(
+        wrapper.find('[data-testid="transactions-departed"]').exists()
+      ).toBe(false)
+    })
+
+    it('says nothing when no filter reads what changed', async () => {
+      const wrapper = await mountWith(page(['a', 'b']))
+      await pointFirst(wrapper)
+      expect(
+        wrapper.find('[data-testid="transactions-departed"]').exists()
+      ).toBe(false)
+    })
+
+    it('reloads the page before turning it, so no line is skipped', async () => {
+      const wrapper = await mountWith(page(['a', 'b']), {
+        query: { notPointed: '1' },
+        total: 60,
+      })
+      await pointFirst(wrapper)
+      vi.mocked(api.getTransactions).mockClear()
+
+      const next = () =>
+        wrapper.get('[data-testid="pagination-next"]').trigger('click')
+      await next()
+      await flushPromises()
+      expect(api.getTransactions).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 1 })
+      )
+      expect(mockToast.info).toHaveBeenCalledOnce()
+
+      await next()
+      await flushPromises()
+      expect(api.getTransactions).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 2 })
+      )
+    })
+
+    it('comes back to the last page when the one asked for is gone', async () => {
+      setupDefaultMocks()
+      vi.mocked(api.getTransactions).mockImplementation(async params => ({
+        data: params?.page === 3 ? [] : page(['a']),
+        meta: { ...defaultPaginationMeta, total: 40, totalPages: 2 },
+      }))
+      await router.replace({ query: { notPointed: '1', page: '3' } })
+      const wrapper = mount(TransactionsPage, {
+        global: { plugins: [router], stubs: { Teleport: true } },
+      })
+      await flushPromises()
+
+      expect(wrapper.get('[data-testid="pagination-compact"]').text()).toBe(
+        '2 / 2'
+      )
+      expect(wrapper.findAll('[data-testid="row-grid"]')).toHaveLength(1)
+    })
+  })
+
+  it('keeps the tags of a line the server answers without', async () => {
+    vi.mocked(api.updateTransaction).mockResolvedValue(
+      makeTx({ isPointed: true })
+    )
+    const wrapper = await mountWith([
+      makeTx({
+        tags: [{ id: 'tag-1', name: 'Lisbonne', color: null, icon: null }],
+      }),
+    ])
+
+    await wrapper.get('button[title="Pointer"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('button[title="Dépointer"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="row-tags"]').text()).toContain('Lisbonne')
   })
 
   describe('settlement links on income transactions', () => {
@@ -1000,6 +1267,15 @@ describe('TransactionsPage — optimistic updates', () => {
 
       await wrapper.get('[data-testid="bulk-pointed"]').trigger('click')
       await flushPromises()
+      // Lines nobody has on screen: asked before, never after.
+      expect(api.bulkUpdateTransactions).not.toHaveBeenCalled()
+      expect(wrapper.text()).toContain(
+        'Pointer les 412 transactions du filtre ?'
+      )
+      await wrapper
+        .get('[data-testid="confirm-dialog-confirm"]')
+        .trigger('click')
+      await flushPromises()
 
       const [selection] =
         vi.mocked(api.bulkUpdateTransactions).mock.calls[0] ?? []
@@ -1016,7 +1292,62 @@ describe('TransactionsPage — optimistic updates', () => {
       await wrapper.get('[data-testid="bulk-pointed"]').trigger('click')
       await flushPromises()
 
-      expect(mockToast.success).toHaveBeenCalledWith('3 transactions pointées')
+      expect(mockToast.success).toHaveBeenCalledWith(
+        '3 transactions pointées',
+        expect.objectContaining({ label: 'Annuler' })
+      )
+
+      lastAction().run()
+      await flushPromises()
+      expect(api.bulkUpdateTransactions).toHaveBeenLastCalledWith(
+        { ids: ['tx-0', 'tx-1', 'tx-2'] },
+        { isPointed: false }
+      )
+    })
+
+    it('puts a page moved by mistake back where each line was', async () => {
+      const wrapper = await mountWith([
+        makeTx({ id: 'a', subcategoryId: 'sub-1' }),
+        makeTx({ id: 'b', subcategoryId: 'sub-1' }),
+        makeTx({ id: 'c', categoryId: null }),
+        makeTx({ id: 'd', categoryId: 'cat-2' }),
+      ])
+      vi.mocked(api.bulkUpdateTransactions).mockResolvedValue({ updated: 4 })
+      vi.mocked(api.updateTransaction).mockResolvedValue(makeTx())
+      await selectWholePage(wrapper)
+      wrapper
+        .getComponent({ name: 'BulkCategoryModal' })
+        .vm.$emit('apply', 'cat-2', null)
+      await flushPromises()
+      vi.mocked(api.bulkUpdateTransactions).mockClear()
+
+      lastAction().run()
+      await flushPromises()
+
+      // One request for the two that shared a filing, one for the unfiled;
+      // the line that was already there has nothing to undo.
+      expect(vi.mocked(api.bulkUpdateTransactions).mock.calls).toEqual([
+        [{ ids: ['a', 'b'] }, { categoryId: 'cat-1', subcategoryId: 'sub-1' }],
+      ])
+      expect(vi.mocked(api.updateTransaction).mock.calls).toEqual([
+        ['c', { categoryId: null, subcategoryId: null }],
+      ])
+    })
+
+    it('reloads and explains in French when the filter moved under the selection', async () => {
+      vi.mocked(api.bulkUpdateTransactions).mockRejectedValue(
+        new Error('Selection changed: 3 transactions were shown, 2 match now.')
+      )
+      const wrapper = await mountWithPage(3, 3)
+      await selectWholePage(wrapper)
+      vi.mocked(api.getTransactions).mockClear()
+      await wrapper.get('[data-testid="bulk-pointed"]').trigger('click')
+      await flushPromises()
+
+      expect(api.getTransactions).toHaveBeenCalledOnce()
+      expect(mockToast.error).toHaveBeenCalledWith(
+        expect.stringContaining('La liste a changé')
+      )
     })
 
     it('says so when a bulk pointing fails', async () => {
@@ -1398,6 +1729,91 @@ describe('TransactionsPage — optimistic updates', () => {
       return wrapper
     }
 
+    it('leads to the settlement instead of dropping a debt partly repaid', async () => {
+      const wrapper = await mountWithDebt()
+      vi.mocked(api.getReimbursements).mockResolvedValue([
+        {
+          ...debt,
+          amountReceived: 1,
+          amountRemaining: 1,
+          status: 'PARTIAL',
+          settlementIds: ['s-1'],
+        },
+      ])
+      await (
+        wrapper.vm as unknown as { fetchReimbursements: () => Promise<void> }
+      ).fetchReimbursements()
+      await flushPromises()
+      const settlement = {
+        id: 's-1',
+        personId: 'p-1',
+        personName: 'Thomas',
+        incomeTransactionId: 'tx-in',
+        incomeTransactionDescription: 'VIR Thomas',
+        incomeTransactionDate: '2026-01-20',
+        incomeTransactionAmount: 1,
+        amountUsed: 1,
+        note: null,
+        createdAt: '2026-01-20T00:00:00.000Z',
+        reimbursements: [],
+      }
+      vi.mocked(api.getSettlement).mockResolvedValue(settlement)
+      vi.mocked(api.deleteSettlement).mockResolvedValue(undefined)
+
+      await nth(
+        wrapper.findAll(
+          'button[aria-label="Supprimer le remboursement de Thomas"]'
+        ),
+        0
+      ).trigger('click')
+      expect(wrapper.text()).toContain('Un règlement est déjà enregistré')
+      expect(wrapper.text()).not.toContain('Supprimer ce remboursement ?')
+      await wrapper
+        .get('[data-testid="reimbursement-view-settlement"]')
+        .trigger('click')
+      await flushPromises()
+
+      // Its detail is where it is cancelled, from this page too.
+      const detail = wrapper.findComponent({ name: 'SettlementDetailModal' })
+      expect(detail.props('settlement')).toEqual(settlement)
+      detail.vm.$emit('delete')
+      await flushPromises()
+      await nth(
+        wrapper.findAll('button').filter(b => b.text() === 'Oui, annuler'),
+        0
+      ).trigger('click')
+      await flushPromises()
+      expect(api.deleteSettlement).toHaveBeenCalledWith('s-1')
+      expect(detail.props('isOpen')).toBe(false)
+    })
+
+    it('names the expense on a debt settled right after it was assigned', async () => {
+      const wrapper = await mountWithDebt()
+      const { transaction: _expense, ...answer } = debt
+      const row = nth(wrapper.findAllComponents({ name: 'TransactionRow' }), 0)
+      const tx = row.props('transaction')
+      row.vm.$emit('open-reimbursement')
+      await flushPromises()
+      wrapper
+        .findComponent({ name: 'TransactionReimbursementModal' })
+        .vm.$emit(
+          'created',
+          { ...answer, id: 'r-new', transactionId: tx.id },
+          false
+        )
+      await flushPromises()
+
+      await nth(
+        wrapper.findAll('[data-testid="reimbursement-settle-r-new"]'),
+        0
+      ).trigger('click')
+      expect(
+        wrapper
+          .findComponent({ name: 'SingleSettlementModal' })
+          .props('reimbursement').transaction
+      ).toMatchObject({ id: tx.id, description: tx.description, date: tx.date })
+    })
+
     it('opens the single settlement with the debt from the ledger', async () => {
       const wrapper = await mountWithDebt()
       const modal = wrapper.findComponent({ name: 'SingleSettlementModal' })
@@ -1438,7 +1854,8 @@ describe('TransactionsPage — optimistic updates', () => {
       await flushPromises()
 
       expect(mockToast.success).toHaveBeenCalledWith(
-        'Règlement de Thomas enregistré (2.00 €)'
+        expect.stringContaining('Règlement de Thomas enregistré (2.00 €)'),
+        expect.objectContaining({ label: 'Annuler' })
       )
       expect(api.getReimbursements).toHaveBeenCalledOnce()
       expect(api.getTransactions).toHaveBeenCalledOnce()
@@ -1627,7 +2044,8 @@ describe('TransactionsPage — optimistic updates', () => {
       await flushPromises()
 
       expect(mockToast.success).toHaveBeenCalledWith(
-        'Règlement de Thomas enregistré (52.50 €)'
+        expect.stringContaining('Règlement de Thomas enregistré (52.50 €)'),
+        expect.objectContaining({ label: 'Annuler' })
       )
       expect(api.getReimbursements).toHaveBeenCalledOnce()
       expect(api.getTransactions).toHaveBeenCalledOnce()

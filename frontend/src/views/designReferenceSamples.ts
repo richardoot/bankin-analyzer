@@ -123,7 +123,7 @@ export const MONTH_SAMPLES: Record<
 export const TODO_SAMPLE: TodoItem[] = [
   {
     key: 'to-file',
-    text: '7 lignes à classer',
+    text: '7 dépenses de septembre à classer',
     to: '/transactions',
     testId: 'todo-item-to-file',
   },

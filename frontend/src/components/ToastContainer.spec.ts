@@ -39,6 +39,20 @@ describe('ToastContainer', () => {
     expect(wrapper.findAll('[data-testid="toast"]')).toHaveLength(0)
   })
 
+  it('runs the action of a toast once, and closes it', async () => {
+    const wrapper = mount(ToastContainer)
+    const run = vi.fn()
+    useToast().success('Classée', { label: 'Annuler', run })
+    await wrapper.vm.$nextTick()
+
+    const action = wrapper.get('[data-testid="toast-action"]')
+    expect(action.text()).toBe('Annuler')
+    await action.trigger('click')
+
+    expect(run).toHaveBeenCalledOnce()
+    expect(useToast().toasts.value).toHaveLength(0)
+  })
+
   it('holds a toast while the pointer is on it', async () => {
     const wrapper = mount(ToastContainer)
     useToast().success('Lisez-moi')

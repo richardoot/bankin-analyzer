@@ -394,6 +394,20 @@ migration (`stopBefore`) pour tester la reprise des données.
   `recurrence.ledgers.spec.ts` contre une référence relue. Tout changement
   de règle montre son effet exact sur deux historiques réels.
 
+### Lire et trancher plus vite (2026-12-31)
+
+- **En tête** : le total par mois et par an, le prochain prélèvement attendu, ce qui
+  est apparu ou s'est arrêté depuis six mois, et un bouton vers les charges à
+  confirmer. Tout est lu dans la liste que l'API rend déjà (`lib/recurrences.ts`).
+- **Une ligne** porte son coût annuel, sa prochaine date et son nombre de paiements ;
+  ses actions sont écrites dans un menu « … » (« Ce n'est pas un abonnement »).
+- **L'onglet et le tri sont dans l'adresse** ; Retour revient à la ligne quittée.
+- **Mots** : « Ne plus suivre » remplace « Oublier » ; « Écarter » et « Rétablir »
+  restent, le message dit où la charge est revenue.
+- **Reste côté API** : une récurrence écartée n'a pour nom que sa clé de marchand ;
+  la rétablir efface son nom et ses paiements rattachés ; rattacher une ligne peut
+  renommer la série d'après cette ligne ; l'ancien tarif n'est pas dans la liste.
+
 ## Points ouverts
 
 - Les prélèvements dont le montant varie chaque mois (électricité au réel,

@@ -1,4 +1,5 @@
-import type { ReimbursementDto, TransactionDto } from './api'
+import type { ReimbursementDto, SettlementDto, TransactionDto } from './api'
+import { formatCurrency } from './formatters'
 
 /** Euro amounts are stored with 2 decimals; keep intermediate math off the float cliff. */
 export function round2(value: number): number {
@@ -360,4 +361,31 @@ export function sureMatch(
     amount: round2(lines.reduce((sum, line) => sum + line.amountDue, 0)),
     description: lines.map(line => line.description).join(', '),
   }
+}
+
+/**
+ * What is said once a settlement is saved, the same words from the three
+ * places one is made: who, how much, and what that person still owes.
+ *
+ * Read from the debts as they were *before* the settlement: each of its lines
+ * carries the credit it applied, forgiven shortfall included, so the balance
+ * is known without waiting for a reload.
+ */
+export function settlementNotice(
+  settlement: SettlementDto,
+  debtsBefore: ReimbursementDto[]
+): string {
+  const owed = debtsBefore
+    .filter(debt => debt.personId === settlement.personId)
+    .reduce((sum, debt) => sum + debt.amountRemaining, 0)
+  const credited = settlement.reimbursements.reduce(
+    (sum, line) => sum + line.amountSettled,
+    0
+  )
+  const left = round2(owed - credited)
+  const balance =
+    left > 0
+      ? `Reste dû\u00a0: ${formatCurrency(left)}.`
+      : `${settlement.personName} ne vous doit plus rien.`
+  return `Règlement de ${settlement.personName} enregistré (${formatCurrency(settlement.amountUsed)}). ${balance}`
 }

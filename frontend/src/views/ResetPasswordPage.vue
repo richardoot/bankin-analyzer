@@ -13,6 +13,7 @@
   import PageShell from '@/components/ui/PageShell.vue'
   import BaseCard from '@/components/ui/BaseCard.vue'
   import BaseField from '@/components/ui/BaseField.vue'
+  import BaseCheckbox from '@/components/ui/BaseCheckbox.vue'
   import BaseButton from '@/components/ui/BaseButton.vue'
   import InlineAlert from '@/components/ui/InlineAlert.vue'
 
@@ -24,9 +25,13 @@
 
   const password = ref('')
   const confirmPassword = ref('')
+  const showPassword = ref(false)
   const localError = ref<string | null>(null)
 
   const error = computed(() => localError.value || authStore.error)
+  const passwordType = computed(() =>
+    showPassword.value ? 'text' : 'password'
+  )
   const loading = computed(() => authStore.loading)
   const canChange = computed(() => authStore.isAuthenticated)
 
@@ -96,7 +101,7 @@
           <BaseField
             v-model="password"
             label="Nouveau mot de passe"
-            type="password"
+            :type="passwordType"
             required
             autocomplete="new-password"
             placeholder="••••••••"
@@ -107,11 +112,17 @@
           <BaseField
             v-model="confirmPassword"
             label="Confirmer le mot de passe"
-            type="password"
+            :type="passwordType"
             required
             autocomplete="new-password"
             placeholder="••••••••"
             data-testid="reset-password-confirm"
+          />
+
+          <BaseCheckbox
+            v-model="showPassword"
+            label="Afficher le mot de passe"
+            data-testid="reset-show-password"
           />
 
           <BaseButton

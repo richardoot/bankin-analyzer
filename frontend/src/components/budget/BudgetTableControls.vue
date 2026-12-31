@@ -51,7 +51,7 @@
       <div class="min-w-0">
         <h2
           id="budget-envelopes-title"
-          class="text-lg font-semibold text-gray-900 dark:text-gray-100"
+          class="scroll-mt-20 text-lg font-semibold text-gray-900 dark:text-gray-100"
         >
           Les enveloppes
         </h2>
@@ -59,7 +59,11 @@
           data-testid="budget-envelopes-subtitle"
           class="mt-0.5 text-xs text-gray-500 dark:text-gray-400"
         >
-          Toutes les catégories du plan, les plus lourdes en tête
+          {{
+            editing
+              ? 'Toutes vos catégories de dépense, avec ou sans enveloppe'
+              : 'Toutes les catégories du plan, les plus lourdes en tête'
+          }}
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2 sm:justify-end">
@@ -161,10 +165,8 @@
       <p
         class="col-span-2 text-xs text-gray-500 sm:basis-full dark:text-gray-400"
       >
-        Les moyennes et les ±5 % portent sur les catégories affichées ; « Vider
-        » met à zéro toutes les enveloppes du plan, y compris celles absentes du
-        tableau. Rien ne part avant « Enregistrer », et « Annuler » restaure
-        tout.
+        Ces actions portent sur toutes les enveloppes du plan. Rien ne part
+        avant « Enregistrer », et « Annuler » restaure tout.
       </p>
     </div>
   </div>

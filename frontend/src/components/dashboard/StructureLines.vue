@@ -8,12 +8,11 @@
    * one, the labels say both.
    *
    * Each label is a button that unfolds its segment in place, under its
-   * line (lot 5): one panel open per line, folded on load, the state kept
-   * nowhere. The arrow beside it opens the segment's expenses on the
+   * line (lot 5): one panel open per line, folded on load. The arrow beside it opens the segment's expenses on the
    * Transactions page. The rows predating the catalogue carry no
    * attribute: they stay out of both shares, and a note says how much.
    */
-  import { computed, nextTick, ref } from 'vue'
+  import { computed, nextTick } from 'vue'
   import { RouterLink } from 'vue-router'
   import type {
     SpendingStructureDto,
@@ -129,20 +128,24 @@
     })
   }
 
-  /** The segment unfolded under each line, if any: one at a time. */
-  const open = ref<Record<Line['key'], StructureSegment | null>>({
-    nature: null,
-    rhythm: null,
-  })
+  /**
+   * The segment unfolded under each line, if any: one at a time. The page
+   * may keep them, for the way back from a segment's transactions.
+   */
+  const open = defineModel<Record<Line['key'], StructureSegment | null>>(
+    'open',
+    { default: () => ({ nature: null, rhythm: null }) }
+  )
 
   function toggle(line: Line['key'], side: Side): void {
-    open.value[line] = open.value[line] === side.key ? null : side.key
+    const segment = open.value[line] === side.key ? null : side.key
+    open.value = { ...open.value, [line]: segment }
   }
 
   /** Échap folds the panel and gives the focus back to its label. */
   async function close(line: Line['key']): Promise<void> {
     const segment = open.value[line]
-    open.value[line] = null
+    open.value = { ...open.value, [line]: null }
     if (!segment) return
     await nextTick()
     document.getElementById(toggleId(segment))?.focus()

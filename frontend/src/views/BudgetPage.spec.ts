@@ -62,6 +62,7 @@ vi.mock('@/lib/api', () => ({
     deleteBudgetPlan: vi.fn(),
     getTags: vi.fn().mockResolvedValue([]),
     getTagBudgetSummary: vi.fn(),
+    getCategories: vi.fn(),
   },
 }))
 
@@ -121,6 +122,17 @@ async function readAll(wrapper: ReturnType<typeof mount>): Promise<void> {
 /** « Mois lu » on « Moyenne du plan »: the complete months, averaged. */
 async function readAverage(wrapper: ReturnType<typeof mount>): Promise<void> {
   await wrapper.get('[data-testid="budget-month-average"]').trigger('click')
+  await flushPromises()
+}
+
+/** « Annuler » over a draft asks first: « Abandonner ». */
+const cancelDialog = (wrapper: ReturnType<typeof mount>) =>
+  wrapper
+    .findAllComponents(ConfirmDialog)
+    .find(d => d.props('title') === 'Abandonner vos modifications ?')
+async function confirmCancel(wrapper: ReturnType<typeof mount>): Promise<void> {
+  expect(cancelDialog(wrapper)?.props('open')).toBe(true)
+  cancelDialog(wrapper)?.vm.$emit('confirm')
   await flushPromises()
 }
 
@@ -199,6 +211,8 @@ describe('BudgetPage', () => {
     vi.useRealTimers()
     vi.resetAllMocks()
     vi.mocked(api.getTags).mockResolvedValue([])
+    vi.mocked(api.getCategories).mockResolvedValue([])
+    window.history.replaceState(null, '')
     vi.mocked(api.getTagBudgetSummary).mockResolvedValue({
       items: [],
       families: [],
@@ -244,7 +258,71 @@ describe('BudgetPage', () => {
       expect(alert.attributes('role')).toBe('alert')
       expect(alert.text()).toContain('boom')
       expect(wrapper.findComponent({ name: 'InlineAlert' }).exists()).toBe(true)
+      // A failure says nothing of the budgets there are: no « Aucun budget ».
+      expect(wrapper.find('[data-testid="budget-empty-state"]').exists()).toBe(
+        false
+      )
+
+      vi.mocked(api.getCurrentBudgetPlan).mockResolvedValue(samplePlan)
+      vi.mocked(api.getBudgetStatistics).mockResolvedValue(sampleStatistics)
+      await wrapper.get('[data-testid="budget-error-retry"]').trigger('click')
+      await flushPromises()
+      expect(wrapper.find('[data-testid="budget-error"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="budget-table"]').exists()).toBe(true)
     })
+
+    it.each([
+      [
+        'the last one over',
+        [
+          ['old', '2020-01-01', '2020-01-31'],
+          ['last', '2020-02-01', '2020-02-29'],
+        ],
+        'last',
+        '« last » s’est terminé le 29 février 2020',
+        'Lire son bilan',
+      ],
+      [
+        'the next one made',
+        [
+          ['last', '2020-02-01', '2020-02-29'],
+          ['next', '2099-03-01', '2099-03-31'],
+        ],
+        'next',
+        '« next » commence le 1er mars 2099',
+        'Voir ce budget',
+      ],
+    ] as const)(
+      'without a budget today, leads to %s',
+      async (_, windows, id, sentence, action) => {
+        vi.mocked(api.getCurrentBudgetPlan).mockResolvedValue(null)
+        vi.mocked(api.getBudgetPlans).mockResolvedValue(
+          windows.map(([name, startDate, endDate]) => ({
+            id: name,
+            name,
+            startDate,
+            endDate,
+            monthCount: 1,
+            totalAmount: 0,
+            entryCount: 0,
+            createdAt: startDate,
+          }))
+        )
+        vi.mocked(api.getBudgetPlan).mockResolvedValue({ ...samplePlan, id })
+        vi.mocked(api.getBudgetStatistics).mockResolvedValue(sampleStatistics)
+        const wrapper = mount(BudgetPage)
+        await flushPromises()
+
+        const empty = wrapper.get('[data-testid="budget-empty-state"]')
+        expect(empty.text().replace(/\s+/g, ' ')).toContain(sentence)
+        const open = empty.get('[data-testid="empty-open-plan-button"]')
+        expect(open.text()).toBe(action)
+        await open.trigger('click')
+        await flushPromises()
+        expect(api.getBudgetPlan).toHaveBeenCalledWith(id)
+        expect(wrapper.find('[data-testid="budget-table"]').exists()).toBe(true)
+      }
+    )
 
     it('opens the wizard when the empty-state CTA is clicked', async () => {
       vi.mocked(api.getCurrentBudgetPlan).mockResolvedValue(null)
@@ -685,6 +763,10 @@ describe('BudgetPage', () => {
           .text()
           .replace(/\s+/g, ' ')
       ).toBe('Mois lu : le plan')
+      // The plan's dates hold on one line: no long months, the year once.
+      expect(wrapper.get('[data-testid="plan-range"]').text()).toMatch(
+        /^1er \S+ → \d+ \S+ 2026$/
+      )
       expect(wrapper.find('[data-testid="budget-month-read"]').exists()).toBe(
         false
       )
@@ -944,6 +1026,126 @@ describe('BudgetPage', () => {
       return wrapper
     }
 
+    it('gives every envelope of the plan its line, spent on or not, and every category one while editing', async () => {
+      vi.mocked(api.getCurrentBudgetPlan).mockResolvedValue({
+        ...samplePlan,
+        entries: [
+          ...samplePlan.entries,
+          {
+            id: 'e2',
+            categoryId: 'cat-gifts',
+            categoryName: 'Cadeaux',
+            categoryIcon: null,
+            amount: 40,
+          },
+        ],
+      })
+      vi.mocked(api.getCategories).mockResolvedValue([
+        { id: 'cat-pets', name: 'Animaux', type: 'EXPENSE', createdAt: '' },
+        { id: 'cat-gifts', name: 'Cadeaux', type: 'EXPENSE', createdAt: '' },
+        { id: 'cat-salary', name: 'Salaire', type: 'INCOME', createdAt: '' },
+      ])
+      vi.mocked(api.updateBudgetPlan).mockResolvedValue(samplePlan)
+      const wrapper = mount(BudgetPage)
+      await flushPromises()
+
+      const rows = () =>
+        wrapper.findAll('[data-testid^="budget-name-"]').map(row => row.text())
+      expect(rows()).toEqual(['Alimentation', 'Transport', 'Cadeaux'])
+
+      await wrapper.get('[data-testid="budget-edit-button"]').trigger('click')
+      expect(rows()).toEqual([
+        'Alimentation',
+        'Transport',
+        'Cadeaux',
+        'Animaux',
+      ])
+
+      await wrapper.get('[data-testid="budget-input-Animaux"]').setValue('30')
+      await wrapper.get('[data-testid="budget-save-button"]').trigger('click')
+      await flushPromises()
+      expect(
+        vi.mocked(api.updateBudgetPlan).mock.calls[0]?.[1].entries
+      ).toEqual([
+        { categoryId: 'cat-food', amount: 250 },
+        { categoryId: 'cat-gifts', amount: 40 },
+        { categoryId: 'cat-pets', amount: 30 },
+      ])
+    })
+
+    it('holds the save on an amount that cannot be read, and changes nothing', async () => {
+      const wrapper = await mountEditing()
+      const field = wrapper.get('[data-testid="budget-input-Alimentation"]')
+      await field.setValue('abc')
+      const save = () =>
+        wrapper.get<HTMLButtonElement>('[data-testid="budget-save-button"]')
+          .element.disabled
+      expect(save()).toBe(true)
+      expect(
+        wrapper.find('[data-testid="budget-invalid-Alimentation"]').exists()
+      ).toBe(true)
+      expect(
+        wrapper.get('[data-testid="budget-edit-invalid"]').text()
+      ).toContain('Un montant illisible')
+
+      await field.setValue('12,5')
+      expect(save()).toBe(false)
+      vi.mocked(api.updateBudgetPlan).mockResolvedValue(samplePlan)
+      await wrapper.get('[data-testid="budget-save-button"]').trigger('click')
+      await flushPromises()
+      expect(
+        vi.mocked(api.updateBudgetPlan).mock.calls[0]?.[1].entries
+      ).toEqual([{ categoryId: 'cat-food', amount: 12.5 }])
+    })
+
+    it('forgets an income that cannot be read once the draft is dropped', async () => {
+      const wrapper = await mountEditing()
+      await wrapper
+        .get('[data-testid="budget-reference-income-input"]')
+        .setValue('abc')
+      await wrapper.get('[data-testid="budget-cancel-button"]').trigger('click')
+      await confirmCancel(wrapper)
+
+      await wrapper.get('[data-testid="budget-edit-button"]').trigger('click')
+      await wrapper
+        .get('[data-testid="budget-input-Alimentation"]')
+        .setValue('30')
+      expect(wrapper.find('[data-testid="budget-edit-invalid"]').exists()).toBe(
+        false
+      )
+      expect(
+        wrapper.get<HTMLButtonElement>('[data-testid="budget-save-button"]')
+          .element.disabled
+      ).toBe(false)
+    })
+
+    it('saves the savings decided, set after the creation', async () => {
+      const wrapper = await mountEditing()
+      await wrapper
+        .get('[data-testid="budget-savings-target-input"]')
+        .setValue('400')
+      vi.mocked(api.updateBudgetPlan).mockResolvedValue(samplePlan)
+      await wrapper.get('[data-testid="budget-save-button"]').trigger('click')
+      await flushPromises()
+      expect(vi.mocked(api.updateBudgetPlan).mock.calls[0]?.[1]).toEqual(
+        expect.objectContaining({ savingsTarget: 400 })
+      )
+    })
+
+    it('keeps the draft when « Annuler » was a slip', async () => {
+      const wrapper = await mountEditing()
+      const field = () =>
+        wrapper.get<HTMLInputElement>(
+          '[data-testid="budget-input-Alimentation"]'
+        )
+      await field().setValue('300')
+      await wrapper.get('[data-testid="budget-cancel-button"]').trigger('click')
+      cancelDialog(wrapper)?.vm.$emit('cancel')
+      await flushPromises()
+      expect(cancelDialog(wrapper)?.props('open')).toBe(false)
+      expect(field().element.value).toBe('300')
+    })
+
     it('takes the tab bar’s place while the edit bar shows', async () => {
       resetMobileNavigation()
       const wrapper = await mountEditing()
@@ -991,6 +1193,7 @@ describe('BudgetPage', () => {
       await wrapper
         .find('[data-testid="budget-cancel-button"]')
         .trigger('click')
+      await confirmCancel(wrapper)
 
       expect(api.updateBudgetPlan).not.toHaveBeenCalled()
       expect(
@@ -1053,6 +1256,7 @@ describe('BudgetPage', () => {
       await wrapper
         .find('[data-testid="budget-cancel-button"]')
         .trigger('click')
+      await confirmCancel(wrapper)
       expect(
         wrapper.find('[data-testid="budget-value-Alimentation"]').text()
       ).toContain('250')
@@ -1185,6 +1389,19 @@ describe('BudgetPage', () => {
           ).toBe('300')
         }
       )
+
+      it('asks for the wizard’s draft too', async () => {
+        const wrapper = mount(BudgetPage)
+        await flushPromises()
+        wrapper
+          .getComponent({ name: 'NewBudgetPlanModal' })
+          .vm.$emit('dirty-change', true)
+        const answer = routeLeaveGuard?.()
+        await flushPromises()
+        expect(leaveDialog(wrapper)?.props('open')).toBe(true)
+        leaveDialog(wrapper)?.vm.$emit('cancel')
+        await expect(answer).resolves.toBe(false)
+      })
 
       it('drops the first navigation when a second one asks', async () => {
         const wrapper = await mountDirty()
@@ -1334,6 +1551,7 @@ describe('BudgetPage', () => {
       expect((save.element as HTMLButtonElement).disabled).toBe(false)
 
       await wrapper.get('[data-testid="budget-cancel-button"]').trigger('click')
+      await confirmCancel(wrapper)
       await wrapper.get('[data-testid="budget-edit-button"]').trigger('click')
       expect((income().element as HTMLInputElement).value).toBe('')
 
@@ -3592,6 +3810,7 @@ describe('BudgetPage', () => {
       expect(JSON.parse(transport.attributes('data-to') ?? '{}')).toEqual({
         path: '/budget',
         query: { edit: '1' },
+        hash: '#budget-row-cat-transport',
       })
       wrapper.unmount()
     })
@@ -3722,6 +3941,91 @@ describe('BudgetPage', () => {
       ).toBe(true)
       expect(routerReplace).toHaveBeenCalledWith({ query: {}, hash: '' })
       wrapper.unmount()
+    })
+
+    it('keeps the month read in the URL, and opens on it', async () => {
+      const wrapper = mount(BudgetPage)
+      await flushPromises()
+      await wrapper.get('[data-testid="budget-month-2026-06"]').trigger('click')
+      expect(routerReplace).toHaveBeenLastCalledWith({
+        query: { month: '2026-06' },
+        hash: '',
+      })
+      wrapper.unmount()
+
+      currentRoute.query = { month: '2026-06' }
+      const back = mount(BudgetPage)
+      await flushPromises()
+      expect(back.get('[data-testid="budget-month-title"]').text()).toBe('Juin')
+    })
+
+    it('opens the plan the URL names, and leaves it when « Budget » is pressed', async () => {
+      const past = {
+        ...samplePlan,
+        id: 'plan-past',
+        name: 'Hiver',
+        startDate: '2026-01-01',
+        endDate: '2026-01-31',
+      }
+      vi.mocked(api.getBudgetPlan).mockResolvedValue(past)
+      currentRoute.query = { plan: 'plan-past' }
+      const wrapper = mount(BudgetPage)
+      await flushPromises()
+      expect(api.getBudgetPlan).toHaveBeenCalledWith('plan-past')
+      expect(wrapper.text()).toContain('Hiver')
+
+      liveRoute.query = {}
+      await flushPromises()
+      expect(wrapper.text()).not.toContain('Hiver')
+    })
+
+    it('falls back to today’s plan when the one the URL names is gone', async () => {
+      vi.mocked(api.getBudgetPlan).mockRejectedValue(new Error('404'))
+      currentRoute.query = { plan: 'plan-gone' }
+      const wrapper = mount(BudgetPage)
+      await flushPromises()
+      expect(wrapper.find('[data-testid="budget-error"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="budget-table"]').exists()).toBe(true)
+    })
+
+    it('leads back to today’s plan from another one', async () => {
+      vi.mocked(api.getBudgetPlans).mockResolvedValue([
+        { ...planJunDec, entryCount: 1 },
+      ])
+      vi.mocked(api.getBudgetPlan).mockResolvedValueOnce({
+        ...samplePlan,
+        id: 'plan-past',
+      })
+      currentRoute.query = { plan: 'plan-past' }
+      const wrapper = mount(BudgetPage)
+      await flushPromises()
+      vi.mocked(api.getBudgetPlan).mockResolvedValue(planJunDec)
+      await wrapper.get('[data-testid="header-current-plan"]').trigger('click')
+      await flushPromises()
+      expect(api.getBudgetPlan).toHaveBeenLastCalledWith(planJunDec.id)
+      expect(wrapper.find('[data-testid="header-current-plan"]').exists()).toBe(
+        false
+      )
+    })
+
+    it('reopens the rows left open, back from their transactions', async () => {
+      window.history.replaceState(
+        {
+          budgetLeftAt: {
+            rowId: 'budget-row-cat-food',
+            top: 120,
+            expanded: ['cat-food'],
+          },
+        },
+        ''
+      )
+      const wrapper = mount(BudgetPage, { attachTo: document.body })
+      await flushPromises()
+      expect(
+        wrapper
+          .get('[data-testid="budget-row-Alimentation"] button')
+          .attributes('aria-expanded')
+      ).toBe('true')
     })
 
     it('leaves the URL alone when it carries no action', async () => {
