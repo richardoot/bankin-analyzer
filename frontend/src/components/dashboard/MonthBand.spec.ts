@@ -1,7 +1,9 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { ref } from 'vue'
 import { mount, enableAutoUnmount, RouterLinkStub } from '@vue/test-utils'
+import type { LocationQuery } from 'vue-router'
 import type { DashboardMonthDto } from '@/lib/api'
+import { parseTransactionsQuery } from '@/lib/transactionsLink'
 import MonthBand from './MonthBand.vue'
 
 const phone = vi.hoisted(() => ({ value: false }))
@@ -238,9 +240,14 @@ describe('MonthBand', () => {
         'Netflix',
         'et 1 autre',
       ])
-      expect(wrapper.getComponent(RouterLinkStub).props('to')).toBe(
-        '/recurrences'
-      )
+      expect(
+        wrapper
+          .findAllComponents(RouterLinkStub)
+          .find(
+            link => link.attributes('data-testid') === 'month-link-recurrences'
+          )
+          ?.props('to')
+      ).toBe('/recurrences')
     })
 
     it('says when nothing is left to come', () => {
@@ -254,6 +261,43 @@ describe('MonthBand', () => {
       expect(
         wrapper.find('[data-testid="month-upcoming-names"]').exists()
       ).toBe(false)
+    })
+  })
+
+  describe('the rows behind a figure', () => {
+    const queryOf = (wrapper: ReturnType<typeof mountBand>, id: string) => {
+      const link = wrapper
+        .findAllComponents(RouterLinkStub)
+        .find(stub => stub.attributes('data-testid') === id)
+      return parseTransactionsQuery(
+        (link?.props('to') as { query: LocationQuery }).query
+      )
+    }
+
+    it('opens the month’s expenses, the events left out as in the figure', () => {
+      expect(queryOf(mountBand(), 'month-link-spent')).toMatchObject({
+        type: 'EXPENSE',
+        from: '2026-10-01',
+        to: '2026-10-31',
+        exceptional: 'exclude',
+        gross: true,
+        label: 'Vie courante · octobre 2026',
+      })
+    })
+
+    it('counts the events when the figure does', () => {
+      const query = queryOf(mountBand({ reading: 'real' }), 'month-link-spent')
+      expect(query.exceptional).toBeUndefined()
+      expect(query.label).toBe('Dépenses · octobre 2026')
+    })
+
+    it('opens the month’s income', () => {
+      expect(queryOf(mountBand(), 'month-link-income')).toMatchObject({
+        type: 'INCOME',
+        from: '2026-10-01',
+        to: '2026-10-31',
+        label: 'Revenus · octobre 2026',
+      })
     })
   })
 

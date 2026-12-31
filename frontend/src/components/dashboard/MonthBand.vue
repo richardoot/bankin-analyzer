@@ -14,6 +14,8 @@
   import { formatCompactCurrency, formatMonth } from '@/lib/formatters'
   import BaseCard from '@/components/ui/BaseCard.vue'
   import SkeletonBlock from '@/components/ui/SkeletonBlock.vue'
+  import TransactionsLink from '@/components/ui/TransactionsLink.vue'
+  import { transactionsLink } from '@/lib/transactionsLink'
   import SparklineChart from '@/components/budget/SparklineChart.vue'
   import { useMediaQuery } from '@/composables/useMediaQuery'
 
@@ -71,6 +73,32 @@
       year: false,
     })
     return `Ce mois-ci · ${name}, au ${dayLabel(props.data.asOfDay)}`
+  })
+
+  /**
+   * The rows behind a figure: the month's, events left out when the figure
+   * leaves them out. Netted and shared here, the list is not: gross.
+   */
+  const links = computed(() => {
+    const d = props.data
+    if (!d) return null
+    const everyday = props.reading === 'everyday'
+    const name = formatMonth(d.month, { style: 'long', capitalize: false })
+    return {
+      spent: transactionsLink({
+        type: 'EXPENSE',
+        month: d.month,
+        exceptional: everyday ? 'exclude' : undefined,
+        gross: true,
+        label: `${everyday ? 'Vie courante' : 'Dépenses'} · ${name}`,
+      }),
+      income: transactionsLink({
+        type: 'INCOME',
+        month: d.month,
+        gross: true,
+        label: `Revenus · ${name}`,
+      }),
+    }
   })
 
   const NO_HABIT = "pas encore d'habitude"
@@ -179,6 +207,7 @@
   <BaseCard
     as="section"
     data-testid="month-band"
+    data-place="month-band"
     aria-labelledby="month-band-title"
   >
     <header class="mb-3 sm:mb-4">
@@ -236,9 +265,19 @@
         class="flex min-w-0 flex-col gap-1 rounded-lg sm:gap-1.5 border border-gray-200 p-3 sm:p-4 dark:border-slate-700"
         data-testid="month-tile-spent"
       >
-        <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">
-          {{ spentTile.label }}
-        </h3>
+        <div class="flex items-center justify-between gap-1">
+          <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">
+            {{ spentTile.label }}
+          </h3>
+          <TransactionsLink
+            v-if="links"
+            :to="links.spent"
+            :subject="`${spentTile.label}, ce mois-ci`"
+            icon-only
+            class="-my-1.5 -mr-1.5"
+            data-testid="month-link-spent"
+          />
+        </div>
         <p
           class="text-[22px] leading-tight font-semibold sm:text-2xl tabular-nums"
           :class="NATURE_FIGURE_CLASSES.expense"
@@ -248,7 +287,7 @@
         </p>
         <p class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs">
           <span
-            class="inline-flex max-w-full items-center rounded-md px-2 py-0.5 font-semibold tabular-nums sm:rounded-full sm:whitespace-nowrap"
+            class="inline-flex max-w-full items-center rounded-md px-2 py-0.5 font-semibold tabular-nums lg:rounded-full lg:whitespace-nowrap"
             :class="STATE_BADGE_CLASSES[spentTile.tone]"
             :data-tone="spentTile.tone"
             data-testid="month-badge-spent"
@@ -285,9 +324,19 @@
         class="flex min-w-0 flex-col gap-1 rounded-lg sm:gap-1.5 border border-gray-200 p-3 sm:p-4 dark:border-slate-700"
         data-testid="month-tile-income"
       >
-        <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">
-          Revenus
-        </h3>
+        <div class="flex items-center justify-between gap-1">
+          <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">
+            Revenus
+          </h3>
+          <TransactionsLink
+            v-if="links"
+            :to="links.income"
+            subject="Revenus, ce mois-ci"
+            icon-only
+            class="-my-1.5 -mr-1.5"
+            data-testid="month-link-income"
+          />
+        </div>
         <p
           class="text-[22px] leading-tight font-semibold sm:text-2xl tabular-nums"
           :class="NATURE_FIGURE_CLASSES.income"
@@ -297,7 +346,7 @@
         </p>
         <p class="text-xs">
           <span
-            class="inline-flex max-w-full items-center rounded-md px-2 py-0.5 font-semibold tabular-nums sm:rounded-full sm:whitespace-nowrap"
+            class="inline-flex max-w-full items-center rounded-md px-2 py-0.5 font-semibold tabular-nums lg:rounded-full lg:whitespace-nowrap"
             :class="STATE_BADGE_CLASSES.neutral"
             data-tone="neutral"
             data-testid="month-badge-income"
@@ -341,7 +390,7 @@
         </p>
         <p class="text-xs">
           <span
-            class="inline-flex max-w-full items-center rounded-md px-2 py-0.5 font-semibold tabular-nums sm:rounded-full sm:whitespace-nowrap"
+            class="inline-flex max-w-full items-center rounded-md px-2 py-0.5 font-semibold tabular-nums lg:rounded-full lg:whitespace-nowrap"
             :class="STATE_BADGE_CLASSES.neutral"
             data-tone="neutral"
             data-testid="month-badge-upcoming"
@@ -402,7 +451,7 @@
         </p>
         <p v-if="remainingTile.badge" class="text-xs">
           <span
-            class="inline-flex max-w-full items-center rounded-md px-2 py-0.5 font-semibold tabular-nums sm:rounded-full sm:whitespace-nowrap"
+            class="inline-flex max-w-full items-center rounded-md px-2 py-0.5 font-semibold tabular-nums lg:rounded-full lg:whitespace-nowrap"
             :class="
               remainingTile.overspent
                 ? STATE_BADGE_CLASSES.over
