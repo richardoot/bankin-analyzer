@@ -96,13 +96,15 @@ But : savoir ce qu'un voyage ou des travaux ont coûté. Fréquence : quelques f
 
 ## Parcours secondaires
 
-Rares ou d'administration ; recensés, hors de cette passe.
+Rares ou d'administration ; repris après les huit principaux.
 
 - S1 Tenir ses catégories (`/settings/categories`) : catégories fixes ; ouvrir une ligne →
   « Vos sous-catégories » → ajouter (nom, nature, rythme) ou supprimer (transactions
   reclassées dans « Autre ») ; générer les icônes manquantes. Renommer et supprimer une
   catégorie : seulement celles d'avant le catalogue.
-- S2 Migrer d'anciennes catégories vers le catalogue (`/settings/categories/migration`).
+- S2 Migrer d'anciennes catégories vers le catalogue (`/settings/categories/migration`) : bandeau →
+  une catégorie → une destination par ligne (proposée, choix gardés) → aperçu, sans retour possible →
+  bilan, puis la suivante.
 - S3 Régler l'application : thème, réglages généraux (`/settings/general`).
 - S4 Son profil : se déconnecter, supprimer son compte (`/profile`).
 - S5 Autoriser une application tierce à lire ses données (`/oauth/consent`).

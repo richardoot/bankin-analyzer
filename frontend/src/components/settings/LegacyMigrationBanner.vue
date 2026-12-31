@@ -47,14 +47,11 @@
   >
     <p>
       <strong>{{ count }}</strong>
-      catégorie{{ count > 1 ? 's' : '' }} à ranger dans le catalogue
-      <template v-if="transactionCount !== undefined">
-        ({{ transactionCount }} transaction{{
-          transactionCount > 1 ? 's' : ''
-        }})
-      </template>
-      : catégories d'avant le catalogue, ou sous-catégories laissées à côté des
-      siennes.
+      catégorie{{ count > 1 ? 's' : '' }} à ranger dans le catalogue{{
+        transactionCount !== undefined
+          ? ` (${transactionCount} transaction${transactionCount > 1 ? 's' : ''})`
+          : ''
+      }}. L'assistant propose une destination. Rien ne change sans votre accord.
     </p>
     <BaseButton to="/settings/categories/migration" class="shrink-0">
       Ouvrir l'assistant
