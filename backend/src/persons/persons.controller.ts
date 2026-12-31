@@ -34,7 +34,6 @@ export class PersonsController {
     return persons.map(person => ({
       id: person.id,
       name: person.name,
-      email: person.email,
       createdAt: person.createdAt,
       updatedAt: person.updatedAt,
     }))
@@ -51,7 +50,6 @@ export class PersonsController {
     return {
       id: person.id,
       name: person.name,
-      email: person.email,
       createdAt: person.createdAt,
       updatedAt: person.updatedAt,
     }
@@ -68,7 +66,6 @@ export class PersonsController {
     return {
       id: person.id,
       name: person.name,
-      email: person.email,
       createdAt: person.createdAt,
       updatedAt: person.updatedAt,
     }
@@ -86,7 +83,6 @@ export class PersonsController {
     return {
       id: person.id,
       name: person.name,
-      email: person.email,
       createdAt: person.createdAt,
       updatedAt: person.updatedAt,
     }

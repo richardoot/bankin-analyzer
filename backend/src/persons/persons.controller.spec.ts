@@ -17,7 +17,6 @@ const mockPerson = {
   id: '550e8400-e29b-41d4-a716-446655440000',
   userId: mockUser.id,
   name: 'Alice Martin',
-  email: 'alice@example.com',
   createdAt: new Date('2024-01-15T10:30:00.000Z'),
   updatedAt: new Date('2024-01-15T10:30:00.000Z'),
 }
@@ -26,7 +25,6 @@ const mockPerson2 = {
   id: '550e8400-e29b-41d4-a716-446655440002',
   userId: mockUser.id,
   name: 'Bob Dupont',
-  email: null,
   createdAt: new Date('2024-01-15T10:30:00.000Z'),
   updatedAt: new Date('2024-01-15T10:30:00.000Z'),
 }
@@ -74,7 +72,6 @@ describe('PersonsController', () => {
       expect(result[0]).toEqual({
         id: mockPerson.id,
         name: mockPerson.name,
-        email: mockPerson.email,
         createdAt: mockPerson.createdAt,
         updatedAt: mockPerson.updatedAt,
       })
@@ -99,7 +96,6 @@ describe('PersonsController', () => {
       expect(result).toEqual({
         id: mockPerson.id,
         name: mockPerson.name,
-        email: mockPerson.email,
         createdAt: mockPerson.createdAt,
         updatedAt: mockPerson.updatedAt,
       })
@@ -114,7 +110,6 @@ describe('PersonsController', () => {
     it('should create a new person', async () => {
       const createDto = {
         name: 'Charlie Brown',
-        email: 'charlie@example.com',
       }
       const newPerson = {
         id: '550e8400-e29b-41d4-a716-446655440003',
@@ -128,7 +123,6 @@ describe('PersonsController', () => {
       const result = await controller.create(mockUser, createDto)
 
       expect(result.name).toBe(createDto.name)
-      expect(result.email).toBe(createDto.email)
       expect(mockPersonsService.create).toHaveBeenCalledWith(
         mockUser.id,
         createDto

@@ -31,7 +31,6 @@ export class PersonsService {
       data: {
         userId,
         name: dto.name,
-        email: dto.email ?? null,
       },
     })
   }
@@ -48,7 +47,6 @@ export class PersonsService {
       where: { id },
       data: {
         ...(dto.name !== undefined && { name: dto.name }),
-        ...(dto.email !== undefined && { email: dto.email }),
       },
     })
   }
