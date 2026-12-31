@@ -18,13 +18,13 @@ export interface TagSections {
 }
 
 const STATUS_ORDER: Record<TagEventStatus, number> = {
-  upcoming: 0,
-  ongoing: 1,
+  ongoing: 0,
+  upcoming: 1,
   past: 2,
 }
 
 /**
- * Upcoming first, the nearest at the top; then ongoing; then past, the most
+ * Ongoing first; then upcoming, the nearest at the top; then past, the most
  * recent first. Within a status, ties break on the name.
  */
 function compareEvents(a: TagDto, b: TagDto): number {
@@ -81,7 +81,7 @@ export interface TagFamilyGroup {
 /**
  * The events grouped by family: the families by name, then the events
  * without one last. Within a group the events keep the order they came in
- * (upcoming, ongoing, past). A family with no event here has no group.
+ * (ongoing, upcoming, past). A family with no event here has no group.
  */
 export function groupEventsByFamily(
   events: readonly TagDto[]

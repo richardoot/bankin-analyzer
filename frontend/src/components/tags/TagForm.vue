@@ -8,9 +8,9 @@
    * The family is asked of an exceptional tag only: it groups events, and a
    * theme is not the edition of anything (agent-os/product/tag-families.md).
    *
-   * The envelope is set on the family, by year. A tag's own envelope is no
-   * longer asked at creation; editing shows it only to a tag that already
-   * carries one, so it can still be read, changed or cleared.
+   * The envelope is set on the family, by year. A tag's own envelope is not
+   * asked at creation; editing shows it for an event without a family, and
+   * for one that already carries it, so it can be changed or cleared.
    */
   import { computed, useId } from 'vue'
   import BaseField from '@/components/ui/BaseField.vue'
@@ -33,7 +33,7 @@
        */
       createFamily?:
         ((dto: CreateTagFamilyDto) => Promise<TagFamilyDto | null>) | undefined
-      /** Shows the tag's own envelope: only for a tag that carries one. */
+      /** Shows the tag's own envelope (see TagFormModal.vue). */
       showBudget?: boolean
     }>(),
     { families: () => [], createFamily: undefined, showBudget: false }

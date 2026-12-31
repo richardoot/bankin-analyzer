@@ -54,7 +54,7 @@ describe('splitTagSections', () => {
     expect(sections.themes.map(t => t.name)).toEqual(['Cadeaux'])
   })
 
-  it('puts upcoming events first, then ongoing, then past most recent first', () => {
+  it('puts ongoing events first, then upcoming, then past most recent first', () => {
     const sections = splitTagSections([
       event('Prague 2025', '2025-05-01', '2025-05-04', 'past'),
       event('Rome 2026', '2026-12-05', '2026-12-09', 'upcoming'),
@@ -64,9 +64,9 @@ describe('splitTagSections', () => {
     ])
 
     expect(sections.events.map(t => t.name)).toEqual([
+      'Concert',
       'Rome 2026',
       'Lyon 2027',
-      'Concert',
       'Bayonne 2026',
       'Prague 2025',
     ])

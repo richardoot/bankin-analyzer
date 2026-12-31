@@ -159,8 +159,8 @@ describe('TagsPage', () => {
     const wrapper = await mountPage()
 
     expect(cardNames(wrapper, 'events')).toEqual([
-      'Rome 2026',
       'Concert Bad Bunny Paris 2026',
+      'Rome 2026',
       'Fêtes de Bayonne 2026',
       'HYROX Paris 2025',
     ])
@@ -180,7 +180,7 @@ describe('TagsPage', () => {
       .get('[data-testid="tags-section-events"]')
       .findAll('[data-testid="tag-status-badge"]')
       .map(b => b.text())
-    expect(badges).toEqual(['À venir', 'En cours', 'Passé', 'Passé'])
+    expect(badges).toEqual(['En cours', 'À venir', 'Passé', 'Passé'])
 
     // A theme or an undated episode has no status to show.
     expect(
@@ -211,8 +211,8 @@ describe('TagsPage', () => {
 
     await wrapper.get('[data-testid="events-year-2026"]').trigger('click')
     expect(cardNames(wrapper, 'events')).toEqual([
-      'Rome 2026',
       'Concert Bad Bunny Paris 2026',
+      'Rome 2026',
       'Fêtes de Bayonne 2026',
     ])
 
@@ -475,15 +475,18 @@ describe('TagsPage', () => {
       ).toBe(false)
     })
 
-    it('asks a tag’s own envelope only when editing a tag that has one', async () => {
+    it('asks an event its own envelope when no family carries one, or when it has one', async () => {
       const funded = event('Lyon 2025', '2025-05-10', '2025-05-11', 'past', {
         budgetAmount: 600,
       })
       const bare = event('Nice 2025', '2025-10-04', '2025-10-04', 'past')
+      const filed = event('Pau 2025', '2025-11-04', '2025-11-04', 'past', {
+        family: { id: 'fam-t', name: 'Voyages', color: null },
+      })
       const updateTag = vi
         .spyOn(api, 'updateTag')
         .mockResolvedValue({ ...funded, budgetAmount: null })
-      const wrapper = await mountPage([funded, bare])
+      const wrapper = await mountPage([funded, bare, filed])
 
       // Creation: an exceptional tag is asked no envelope any more.
       await wrapper.get('[data-testid="new-tag"]').trigger('click')
@@ -493,6 +496,11 @@ describe('TagsPage', () => {
       )
 
       await wrapper.get('[data-testid="edit-tag-Nice 2025"]').trigger('click')
+      expect(wrapper.find('[data-testid="edit-tag-budget"]').exists()).toBe(
+        true
+      )
+
+      await wrapper.get('[data-testid="edit-tag-Pau 2025"]').trigger('click')
       expect(wrapper.find('[data-testid="edit-tag-budget"]').exists()).toBe(
         false
       )
