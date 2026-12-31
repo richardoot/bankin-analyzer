@@ -83,6 +83,18 @@ describe('usePersonsStore', () => {
     expect(store.persons[1]?.name).toBe('Charlie')
   })
 
+  it('addPerson() refuses a name already taken, and says so', async () => {
+    const store = usePersonsStore()
+    store.persons = [
+      { id: '1', name: 'Alice', email: null, createdAt: '', updatedAt: '' },
+    ]
+    mockedApi.createPerson.mockClear()
+
+    expect(await store.addPerson('Alice')).toBeNull()
+    expect(store.error).toBe('Une personne porte déjà ce nom')
+    expect(mockedApi.createPerson).not.toHaveBeenCalled()
+  })
+
   it('addPerson() returns null on failure and keeps the error', async () => {
     mockedApi.createPerson.mockRejectedValue(new Error('fail'))
 

@@ -6,7 +6,7 @@ import { useAsyncAction } from '@/composables/useAsyncAction'
 
 export const usePersonsStore = defineStore('persons', () => {
   const persons = ref<PersonDto[]>([])
-  const { isLoading, error, run, clearError } = useAsyncAction()
+  const { isLoading, error, run, clearError, toast } = useAsyncAction()
 
   async function fetchPersons(): Promise<void> {
     await run(async () => {
@@ -19,6 +19,12 @@ export const usePersonsStore = defineStore('persons', () => {
     name: string,
     email?: string
   ): Promise<PersonDto | null> {
+    // The server refuses a name twice, without saying that is why.
+    if (persons.value.some(p => p.name === name)) {
+      error.value = 'Une personne porte déjà ce nom'
+      toast.error(error.value)
+      return null
+    }
     return run(async () => {
       const newPerson = await api.createPerson({
         name,
