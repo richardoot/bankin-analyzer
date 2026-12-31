@@ -765,7 +765,7 @@ describe('BudgetPage', () => {
       ).toBe('Mois lu : le plan')
       // The plan's dates hold on one line: no long months, the year once.
       expect(wrapper.get('[data-testid="plan-range"]').text()).toMatch(
-        /^1 \S+ → \d+ \S+ 2026$/
+        /^1er \S+ → \d+ \S+ 2026$/
       )
       expect(wrapper.find('[data-testid="budget-month-read"]').exists()).toBe(
         false

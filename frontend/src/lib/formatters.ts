@@ -172,7 +172,8 @@ export function formatDate(
   style: DateStyle = 'short'
 ): string {
   const date = parseIsoDate(value)
-  return date ? DATE_FORMATS[style].format(date) : '—'
+  // French says « 1er », the browser « 1 »; the short style is « 01/… ».
+  return date ? DATE_FORMATS[style].format(date).replace(/^1 /, '1er ') : '—'
 }
 
 const DATE_TIME_FORMAT = new Intl.DateTimeFormat('fr-FR', {

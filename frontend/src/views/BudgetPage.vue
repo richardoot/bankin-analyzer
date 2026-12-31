@@ -1805,9 +1805,7 @@
       <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
         <template v-if="upcomingPlan">
           « {{ upcomingPlan.name }} » commence le
-          {{
-            formatDate(upcomingPlan.startDate, 'long').replace(/^1 /, '1er ')
-          }}.
+          {{ formatDate(upcomingPlan.startDate, 'long') }}.
         </template>
         <template v-else-if="lastFinishedPlan">
           « {{ lastFinishedPlan.name }} » s’est terminé le

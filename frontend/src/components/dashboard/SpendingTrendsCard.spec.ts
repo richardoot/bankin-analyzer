@@ -1359,7 +1359,7 @@ describe('SpendingTrendsCard', () => {
       expect(
         block.find('[data-testid="trends-digest-mention"]').text()
       ).toMatch(
-        /^Rédigé par l'IA à partir des tendances ci-dessus · Claude Haiku 5\.5 · le 1 octobre 2026$/
+        /^Rédigé par l'IA à partir des tendances ci-dessus · Claude Haiku 5\.5 · le 1er octobre 2026$/
       )
       expect(wrapper.find('#spending-trends-digest').exists()).toBe(true)
       expect(wrapper.find('[data-testid="trends-digest-stale"]').exists()).toBe(

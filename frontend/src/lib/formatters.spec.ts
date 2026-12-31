@@ -149,6 +149,13 @@ describe('formatDate', () => {
     expect(formatDate('2026-10-17', 'long')).toBe('17 octobre 2026')
   })
 
+  it('says « 1er » in words, and only for the first', () => {
+    expect(formatDate('2027-01-01', 'medium')).toBe('1er janv. 2027')
+    expect(formatDate('2027-01-01', 'long')).toBe('1er janvier 2027')
+    expect(formatDate('2027-01-01')).toBe('01/01/2027')
+    expect(formatDate('2027-01-11', 'medium')).toBe('11 janv. 2027')
+  })
+
   it('accepts a timestamp or a Date', () => {
     expect(formatDate(new Date(2026, 0, 5))).toBe('05/01/2026')
     expect(formatDate('2026-01-05T10:00:00')).toBe('05/01/2026')

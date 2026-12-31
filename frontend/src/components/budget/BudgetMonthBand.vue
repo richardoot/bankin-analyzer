@@ -105,9 +105,7 @@
 
   /** « 1er novembre »: the plan's first day, without its year. */
   const planStartLabel = computed(() =>
-    formatDate(props.planStart, 'long')
-      .replace(/^1 /, '1er ')
-      .replace(/\s\d{4}$/, '')
+    formatDate(props.planStart, 'long').replace(/\s\d{4}$/, '')
   )
 
   const subtitle = computed(() => {

@@ -502,7 +502,7 @@ describe('RecurrencesPage', () => {
           .replace(/\s/g, ' ')
       ).toBe('soit 8 100 € par an')
       expect(wrapper.get('[data-testid="recurrences-next"]').text()).toMatch(
-        /Netflix, vers le\s+1 oct. 2026/
+        /Netflix, vers le\s+1er oct. 2026/
       )
     })
 
