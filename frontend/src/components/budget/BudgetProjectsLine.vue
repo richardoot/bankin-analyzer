@@ -157,7 +157,7 @@
     v-if="hasContent"
     :id="BUDGET_PROJECTS_ANCHOR"
     data-testid="budget-projects-line"
-    class="border-t border-gray-100 text-[13px] dark:border-slate-700"
+    class="scroll-mt-20 border-t border-gray-100 text-[13px] dark:border-slate-700"
   >
     <div
       class="flex min-h-[44px] flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2"

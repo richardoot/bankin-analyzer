@@ -1048,6 +1048,7 @@
           :dirty-count="2"
           :complete-months-income="[2600, 2600, 2600]"
           :savings-target="500"
+          :saved-savings-target="500"
           :comparison-expense-avg="1853"
           comparison-label="janv. → juin 2026"
           @update:reference-income="demoBudgetIncome = $event"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { computed } from 'vue'
+  import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
   import type { AmortizedPurchaseDto, CategoryAverageDto } from '@/lib/api'
   import { smoothedSourceIds } from '@/lib/amortization'
   import type { SubcategoryReading } from '@/lib/budgetSubcategories'
@@ -10,6 +10,12 @@
     formatMonth,
   } from '@/lib/formatters'
   import { useMediaQuery } from '@/composables/useMediaQuery'
+  import AmountField from '@/components/budget/AmountField.vue'
+  import {
+    AMOUNT_ERROR,
+    AMOUNT_ERROR_FIELD,
+    AMOUNT_ERROR_TEXT,
+  } from '@/components/budget/amountInput'
   import MonthsVsBudgetChart from '@/components/budget/MonthsVsBudgetChart.vue'
   import MonthlyBarChart from '@/components/charts/MonthlyBarChart.vue'
   import IconChevronRight from '@/components/icons/IconChevronRight.vue'
@@ -120,9 +126,23 @@
     'toggle-expand': []
     'update-budget': [raw: string]
     'apply-budget': [amount: number]
+    /** The field holds something that is not an amount: no save on it. */
+    'invalid-budget': [invalid: boolean]
     /** A bar of the drill-down chart was clicked — its `YYYY-MM`. */
     'select-month': [yearMonth: string]
   }>()
+
+  /** What is typed as the envelope cannot be read: the page holds the save. */
+  const budgetInvalid = ref(false)
+  const budgetErrorId = useId()
+  watch(budgetInvalid, invalid => emit('invalid-budget', invalid))
+  watch(
+    () => props.editing,
+    () => (budgetInvalid.value = false)
+  )
+  onBeforeUnmount(() => {
+    if (budgetInvalid.value) emit('invalid-budget', false)
+  })
 
   /**
    * In « Vie courante » both reference figures leave the events out; their
@@ -386,7 +406,7 @@
   <div
     :id="`budget-row-${category.categoryId}`"
     :data-testid="`budget-row-${category.categoryName}`"
-    class="sm:col-span-full sm:grid sm:grid-cols-subgrid"
+    class="scroll-mt-20 sm:col-span-full sm:grid sm:grid-cols-subgrid"
   >
     <!-- Row. Tracking on a phone: the name, the figure on its right, the
          link; the historical figure under them. Editing on a phone: the
@@ -497,28 +517,39 @@
             >Enveloppe</span
           >
           <div class="relative inline-block w-full sm:w-auto">
-            <input
-              type="number"
-              min="0"
-              step="1"
-              :value="budget > 0 ? budget : ''"
-              placeholder="—"
-              inputmode="decimal"
+            <AmountField
+              v-model:invalid="budgetInvalid"
+              :model-value="budget > 0 ? budget : null"
+              :aria-label="`Enveloppe ${category.categoryName}`"
+              :aria-describedby="budgetInvalid ? budgetErrorId : undefined"
               :data-testid="`budget-input-${category.categoryName}`"
-              class="w-full min-h-[40px] sm:min-h-0 sm:w-28 pl-2 pr-7 py-1.5 text-sm text-right bg-white dark:bg-slate-900 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-gray-900 dark:text-gray-100 tabular-nums font-medium"
+              class="w-full min-h-[40px] sm:min-h-0 sm:w-28 pl-2 pr-7 py-1.5 text-sm text-right border rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-gray-900 dark:text-gray-100 tabular-nums font-medium"
               :class="
-                dirty
-                  ? 'border-primary-500 dark:border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                  : 'border-gray-300 dark:border-slate-600'
+                budgetInvalid
+                  ? AMOUNT_ERROR_FIELD
+                  : dirty
+                    ? 'border-primary-500 dark:border-primary-500 bg-primary-50 dark:bg-primary-900/20'
+                    : 'border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-900'
               "
-              @input="
-                emit('update-budget', ($event.target as HTMLInputElement).value)
+              @update:model-value="
+                value => emit('update-budget', String(value ?? ''))
               "
             />
             <span
-              class="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-gray-500 dark:text-gray-400 pointer-events-none"
+              class="absolute right-2 top-3 text-xs sm:top-[9px] text-gray-500 dark:text-gray-400 pointer-events-none"
+              aria-hidden="true"
             >
               €
+            </span>
+            <span
+              v-if="budgetInvalid"
+              :id="budgetErrorId"
+              role="alert"
+              :data-testid="`budget-invalid-${category.categoryName}`"
+              class="block text-xs text-right"
+              :class="AMOUNT_ERROR_TEXT"
+            >
+              {{ AMOUNT_ERROR }}
             </span>
             <!-- What this envelope was before the draft touched it. -->
             <span

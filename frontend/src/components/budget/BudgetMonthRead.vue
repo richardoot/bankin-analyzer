@@ -50,7 +50,7 @@
   <div
     v-if="options.length > 0"
     data-testid="budget-month-selector"
-    class="flex min-w-0 items-center gap-2"
+    class="flex min-w-0 items-center gap-2 max-sm:shrink-0"
   >
     <!-- A phone: a link that says the month, and a sheet to change it. -->
     <template v-if="isPhone">
