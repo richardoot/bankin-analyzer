@@ -650,6 +650,95 @@ describe('TransactionsPage — optimistic updates', () => {
     })
   })
 
+  describe('a line edited out of the filter', () => {
+    const page = (ids: string[]) => ids.map(id => makeTx({ id }))
+    const pointFirst = async (wrapper: VueWrapper) => {
+      vi.mocked(api.updateTransaction).mockResolvedValue(
+        makeTx({ id: 'a', isPointed: true })
+      )
+      await wrapper
+        .get('[data-testid="row-grid"] button[title="Pointer"]')
+        .trigger('click')
+      await flushPromises()
+    }
+
+    it('stays in place, leaves the count, and goes on demand', async () => {
+      const wrapper = await mountWith(page(['a', 'b']), {
+        query: { notPointed: '1' },
+        total: 2,
+      })
+      await pointFirst(wrapper)
+
+      expect(wrapper.findAll('[data-testid="row-grid"]')).toHaveLength(2)
+      expect(
+        wrapper.get('[data-testid="transactions-filter-area"]').text()
+      ).toContain('1 résultat')
+      expect(
+        wrapper.get('[data-testid="transactions-departed"]').text()
+      ).toContain('1 ligne traitée ne correspond plus aux filtres')
+
+      vi.mocked(api.getTransactions).mockClear()
+      await wrapper
+        .get('[data-testid="transactions-departed-drop"]')
+        .trigger('click')
+      await flushPromises()
+      expect(api.getTransactions).toHaveBeenCalledOnce()
+      expect(
+        wrapper.find('[data-testid="transactions-departed"]').exists()
+      ).toBe(false)
+    })
+
+    it('says nothing when no filter reads what changed', async () => {
+      const wrapper = await mountWith(page(['a', 'b']))
+      await pointFirst(wrapper)
+      expect(
+        wrapper.find('[data-testid="transactions-departed"]').exists()
+      ).toBe(false)
+    })
+
+    it('reloads the page before turning it, so no line is skipped', async () => {
+      const wrapper = await mountWith(page(['a', 'b']), {
+        query: { notPointed: '1' },
+        total: 60,
+      })
+      await pointFirst(wrapper)
+      vi.mocked(api.getTransactions).mockClear()
+
+      const next = () =>
+        wrapper.get('[data-testid="pagination-next"]').trigger('click')
+      await next()
+      await flushPromises()
+      expect(api.getTransactions).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 1 })
+      )
+      expect(mockToast.info).toHaveBeenCalledOnce()
+
+      await next()
+      await flushPromises()
+      expect(api.getTransactions).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 2 })
+      )
+    })
+
+    it('comes back to the last page when the one asked for is gone', async () => {
+      setupDefaultMocks()
+      vi.mocked(api.getTransactions).mockImplementation(async params => ({
+        data: params?.page === 3 ? [] : page(['a']),
+        meta: { ...defaultPaginationMeta, total: 40, totalPages: 2 },
+      }))
+      await router.replace({ query: { notPointed: '1', page: '3' } })
+      const wrapper = mount(TransactionsPage, {
+        global: { plugins: [router], stubs: { Teleport: true } },
+      })
+      await flushPromises()
+
+      expect(wrapper.get('[data-testid="pagination-compact"]').text()).toBe(
+        '2 / 2'
+      )
+      expect(wrapper.findAll('[data-testid="row-grid"]')).toHaveLength(1)
+    })
+  })
+
   it('keeps the tags of a line the server answers without', async () => {
     vi.mocked(api.updateTransaction).mockResolvedValue(
       makeTx({ isPointed: true })

@@ -28,7 +28,7 @@
   import SingleSettlementModal from '@/components/settlements/SingleSettlementModal.vue'
   import IncomeSettlementModal from '@/components/settlements/IncomeSettlementModal.vue'
   import { availableAmountOf, sureMatch } from '@/lib/settlements'
-  import { mergeSaved } from '@/lib/transactionEdits'
+  import { mergeSaved, stillMatches } from '@/lib/transactionEdits'
   import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
   import PageShell from '@/components/ui/PageShell.vue'
   import PageHeader from '@/components/ui/PageHeader.vue'
@@ -815,11 +815,6 @@
     return transactionsMeta.value?.totalPages ?? 0
   })
 
-  // Computed: total transactions count
-  const totalTransactions = computed(() => {
-    return transactionsMeta.value?.total ?? 0
-  })
-
   // Computed: page numbers to display
   const visiblePages = computed(() => {
     const pages: number[] = []
@@ -917,7 +912,23 @@
    */
   const isWholeFilterSelected = ref(false)
 
-  const matchingCount = computed(() => transactionsMeta.value?.total ?? 0)
+  /**
+   * Lines edited out of the filter — filed while the list shows « Sans
+   * catégorie », pointed while it shows the unpointed. They stay in place,
+   * so the hand does not lose its position and a mistake is one tap from
+   * being corrected; the counts leave them out, and « Actualiser » drops them.
+   */
+  const departedCount = computed(
+    () =>
+      transactions.value.filter(
+        tx =>
+          editedIds.value.has(tx.id) && !stillMatches(tx, listedFilters.value)
+      ).length
+  )
+
+  const matchingCount = computed(() =>
+    Math.max(0, (transactionsMeta.value?.total ?? 0) - departedCount.value)
+  )
 
   const selectedCount = computed(() =>
     isWholeFilterSelected.value ? matchingCount.value : selectedIds.value.size
@@ -931,7 +942,7 @@
     () =>
       !isWholeFilterSelected.value &&
       isAllSelected.value &&
-      matchingCount.value > transactions.value.length
+      matchingCount.value > transactions.value.length - departedCount.value
   )
 
   function selectWholeFilter() {
@@ -1012,6 +1023,8 @@
    * stopped matching the filters while staying on screen.
    */
   const editedIds = ref<Set<string>>(new Set())
+  /** The filters the rows on screen were loaded with. */
+  const listedFilters = ref<TransactionQueryParams>({})
 
   /**
    * Change a row where it stands now. Located at the moment of writing, never
@@ -1459,15 +1472,26 @@
       isLoadingTransactions.value = true
       transactionsError.value = null
 
+      const page = currentPage.value
+      const filters = currentFilters.value
       const response = await api.getTransactions({
-        page: currentPage.value,
+        page,
         limit: pageSize.value,
         sortBy: sortBy.value,
         sortOrder: sortOrder.value,
-        ...currentFilters.value,
+        ...filters,
       })
       if (sequence !== fetchSequence) return
+      // The page asked for no longer exists: its last lines were just pointed
+      // or filed out of the filter. The last page is where they went from.
+      const lastPage = response.meta.totalPages
+      if (response.data.length === 0 && lastPage > 0 && page > lastPage) {
+        currentPage.value = lastPage
+        return
+      }
       transactions.value = response.data
+      editedIds.value = new Set()
+      listedFilters.value = filters
       transactionsMeta.value = response.meta
       hasLoadedOnce.value = true
       // Clear selection on page change
@@ -1731,8 +1755,27 @@
     }
   }
 
+  /** Reload the page without the lines edited out of the filter. */
+  function dropDepartedRows(): void {
+    void fetchTransactions()
+    scrollToListTop()
+  }
+
   // Go to page
   function goToPage(page: number) {
+    // The server counts pages over what matches now: with five lines edited
+    // out of this page, the next one would start five lines too far and they
+    // would never be shown. This page is reloaded first; it now holds them.
+    if (page === currentPage.value + 1 && departedCount.value > 0) {
+      const count = departedCount.value
+      toast.info(
+        count === 1
+          ? 'La ligne traitée est sortie de la liste, les suivantes sont remontées sur cette page.'
+          : `Les ${count} lignes traitées sont sorties de la liste, les suivantes sont remontées sur cette page.`
+      )
+      dropDepartedRows()
+      return
+    }
     if (page >= 1 && page <= totalPages.value) {
       currentPage.value = page
     }
@@ -2212,12 +2255,11 @@
       <template #summary>
         <span aria-live="polite">
           <span class="md:hidden"
-            >{{ totalTransactions }}
-            {{ plural(totalTransactions, 'résultat') }}</span
+            >{{ matchingCount }} {{ plural(matchingCount, 'résultat') }}</span
           >
           <span class="hidden md:inline"
-            >{{ totalTransactions }}
-            {{ plural(totalTransactions, 'transaction') }}</span
+            >{{ matchingCount }}
+            {{ plural(matchingCount, 'transaction') }}</span
           >
         </span>
       </template>
@@ -2564,7 +2606,11 @@
           <!-- Transactions rows -->
           <div
             class="divide-y divide-gray-100 dark:divide-slate-700"
-            :class="totalPages > 1 ? '' : '[&>*:last-child]:rounded-b-xl'"
+            :class="
+              totalPages > 1 || departedCount > 0
+                ? ''
+                : '[&>*:last-child]:rounded-b-xl'
+            "
           >
             <TransactionRow
               v-for="tx in transactions"
@@ -2601,6 +2647,31 @@
               @unlink-recurrence="unlinkRecurrence(tx)"
               @show-recurrence="showRecurrence(tx)"
             />
+          </div>
+
+          <!-- Lines edited out of the filter: said at the end of the list,
+               where the work ends, so nothing above moves under the finger. -->
+          <div
+            v-if="departedCount > 0"
+            role="status"
+            data-testid="transactions-departed"
+            class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-gray-100 px-4 py-3 text-sm text-gray-600 dark:border-slate-700 dark:text-gray-400"
+          >
+            <span>
+              {{
+                departedCount === 1
+                  ? '1 ligne traitée ne correspond plus aux filtres'
+                  : `${departedCount} lignes traitées ne correspondent plus aux filtres`
+              }}
+            </span>
+            <BaseButton
+              size="sm"
+              variant="secondary"
+              data-testid="transactions-departed-drop"
+              @click="dropDepartedRows"
+            >
+              Actualiser la liste
+            </BaseButton>
           </div>
 
           <!-- Pagination -->
