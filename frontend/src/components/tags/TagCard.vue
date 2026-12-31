@@ -1,7 +1,7 @@
 <script setup lang="ts">
   import { RouterLink } from 'vue-router'
   import type { TagDto } from '@/lib/api'
-  import { formatCurrency } from '@/lib/formatters'
+  import { formatCurrency, plural } from '@/lib/formatters'
   import BaseButton from '@/components/ui/BaseButton.vue'
   import BaseCard from '@/components/ui/BaseCard.vue'
   import BaseIconButton from '@/components/ui/BaseIconButton.vue'
@@ -58,7 +58,11 @@
           class="truncate font-semibold text-gray-900 dark:text-gray-100"
           :title="tag.name"
         >
-          {{ tag.name }}
+          <RouterLink
+            :to="{ name: 'tag-analysis', params: { id: tag.id } }"
+            class="rounded hover:text-primary-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:hover:text-primary-400"
+            >{{ tag.name }}</RouterLink
+          >
         </h3>
       </div>
       <div class="flex shrink-0 items-center">
@@ -88,7 +92,8 @@
         size="md"
         :data-testid="`tag-transactions-link-${tag.id}`"
       >
-        {{ tag.transactionCount }} transaction(s)
+        {{ tag.transactionCount }}
+        {{ plural(tag.transactionCount, 'transaction') }}
       </TransactionsLink>
       <span v-else :data-testid="`tag-empty-${tag.id}`">
         Aucune transaction
@@ -125,7 +130,9 @@
         class="inline-flex min-h-[44px] items-center gap-1 text-sm font-medium text-primary-700 hover:underline sm:min-h-0 dark:text-primary-400"
         :data-testid="`analyse-tag-${tag.name}`"
       >
-        Analyser
+        {{
+          tag.transactionCount > 0 ? 'Voir le coût' : 'Rattacher des opérations'
+        }}
         <IconChevronRight class="h-3.5 w-3.5" />
       </RouterLink>
       <BaseButton

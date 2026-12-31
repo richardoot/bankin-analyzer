@@ -1,3 +1,5 @@
+import type { CreateTagDto, TagDto, UpdateTagDto } from '@/lib/api'
+
 /** What a tag is made of, as the form edits it (see TagForm.vue). */
 export interface TagFormValue {
   name: string
@@ -54,6 +56,82 @@ export function emptyTagForm(): TagFormValue {
     eventEnd: '',
     budget: null,
     familyId: null,
+  }
+}
+
+/** As much of a tag as its form reads: the list's tag, or the analysis's. */
+export type EditableTag = Pick<
+  TagDto,
+  | 'id'
+  | 'name'
+  | 'color'
+  | 'isExceptional'
+  | 'eventStartDate'
+  | 'eventEndDate'
+  | 'budgetAmount'
+  | 'family'
+>
+
+export function tagFormOf(tag: EditableTag): TagFormValue {
+  return {
+    name: tag.name,
+    color: tag.color ?? DEFAULT_TAG_COLOR,
+    isExceptional: tag.isExceptional,
+    eventStart: tag.eventStartDate ?? '',
+    eventEnd: tag.eventEndDate ?? '',
+    budget: tag.budgetAmount,
+    familyId: tag.family?.id ?? null,
+  }
+}
+
+/**
+ * What is wrong with the event's dates, or null. Half a window would skew
+ * every everyday average, so it is never sent; it is said, too: it used to
+ * be dropped in silence, and the event was created without its dates.
+ */
+export function tagPeriodError(value: TagFormValue): string | null {
+  const { isExceptional, eventStart: start, eventEnd: end } = value
+  if (!isExceptional || (!start && !end)) return null
+  if (!start || !end) return 'Indiquez les deux dates, ou aucune.'
+  return start > end ? 'La fin précède le début.' : null
+}
+
+/** The window to send: both bounds, or neither. */
+function eventPeriod(
+  value: TagFormValue
+): { eventStartDate: string; eventEndDate: string } | null {
+  const { isExceptional, eventStart, eventEnd } = value
+  if (!isExceptional || !eventStart || !eventEnd || tagPeriodError(value))
+    return null
+  return { eventStartDate: eventStart, eventEndDate: eventEnd }
+}
+
+export function createTagDto(value: TagFormValue): CreateTagDto {
+  return {
+    name: value.name.trim(),
+    color: value.color,
+    isExceptional: value.isExceptional,
+    ...eventPeriod(value),
+    // A family groups events: only an exceptional tag is filed under one.
+    ...(value.isExceptional && value.familyId !== null
+      ? { familyId: value.familyId }
+      : {}),
+    ...(value.icon ? { icon: value.icon } : {}),
+  }
+}
+
+/** A tag that stops being exceptional loses its window, envelope and family. */
+export function updateTagDto(value: TagFormValue): UpdateTagDto {
+  return {
+    name: value.name.trim(),
+    color: value.color,
+    isExceptional: value.isExceptional,
+    ...(eventPeriod(value) ?? { eventStartDate: null, eventEndDate: null }),
+    budgetAmount:
+      value.isExceptional && value.budget !== null && value.budget >= 0
+        ? value.budget
+        : null,
+    familyId: value.isExceptional ? value.familyId : null,
   }
 }
 

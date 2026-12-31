@@ -1,14 +1,12 @@
 <script setup lang="ts">
-  import { computed, nextTick, onMounted, ref } from 'vue'
-  import { RouterLink } from 'vue-router'
-  import { useIsMobile } from '@/composables/useMediaQuery'
+  import { computed, onMounted, ref } from 'vue'
+  import { RouterLink, useRouter } from 'vue-router'
   import PageShell from '@/components/ui/PageShell.vue'
   import PageHeader from '@/components/ui/PageHeader.vue'
   import { useTagsStore } from '@/stores/tags'
   import { useFiltersStore } from '@/stores/filters'
   import {
     api,
-    type CreateTagFamilyDto,
     type TagDto,
     type TagFamilyDto,
     type TagFamilyOfYearDto,
@@ -18,7 +16,6 @@
   import BaseButton from '@/components/ui/BaseButton.vue'
   import BaseModal from '@/components/ui/BaseModal.vue'
   import IconPlus from '@/components/icons/IconPlus.vue'
-  import IconChevronDown from '@/components/icons/IconChevronDown.vue'
   import IconPencil from '@/components/icons/IconPencil.vue'
   import IconTrash from '@/components/icons/IconTrash.vue'
   import BaseIconButton from '@/components/ui/BaseIconButton.vue'
@@ -29,7 +26,9 @@
   import { formatCompactCurrency } from '@/lib/formatters'
   import BaseCard from '@/components/ui/BaseCard.vue'
   import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
-  import TagForm from '@/components/tags/TagForm.vue'
+  import TagFormModal from '@/components/tags/TagFormModal.vue'
+  import EmptyState from '@/components/ui/EmptyState.vue'
+  import IconTag from '@/components/icons/IconTag.vue'
   import SectionLabel from '@/components/ui/SectionLabel.vue'
   import SegmentedControl, {
     type SegmentedOption,
@@ -43,138 +42,38 @@
     splitTagSections,
   } from '@/components/tags/tagSections'
   import {
-    DEFAULT_TAG_COLOR,
-    emptyTagForm,
     newEditionForm,
     type TagFormValue,
   } from '@/components/tags/tagFormModel'
 
+  const router = useRouter()
   const tagsStore = useTagsStore()
   const toast = useToast()
 
-  // Create form state
-  // The creation form is a screen of controls on a phone; it folds
-  // behind one button there and stays open on a desk.
-  const isMobile = useIsMobile()
-  const createOpen = ref(false)
-  const draft = ref<TagFormValue>(emptyTagForm())
-  const creating = ref(false)
-
-  /**
-   * The event period is only meaningful for an exceptional tag, and only when
-   * both bounds are known — a half-filled range would silently skew every
-   * everyday average.
-   */
-  function eventPeriod(value: TagFormValue): {
-    eventStartDate: string | null
-    eventEndDate: string | null
-  } {
-    const { isExceptional, eventStart: start, eventEnd: end } = value
-    if (isExceptional && start && end && start <= end) {
-      return { eventStartDate: start, eventEndDate: end }
-    }
-    return { eventStartDate: null, eventEndDate: null }
-  }
-
-  /** A family groups events: only an exceptional tag is filed under one. */
-  function familyOf(value: TagFormValue): string | null {
-    return value.isExceptional ? value.familyId : null
-  }
-
-  /** The form creates a family on the spot; the store keeps the list. */
-  function createFamily(dto: CreateTagFamilyDto): Promise<TagFamilyDto | null> {
-    return tagsStore.addFamily(dto)
-  }
-
-  /** The envelope only exists on an exceptional tag, and never below zero. */
-  function budgetOf(value: TagFormValue): number | null {
-    if (!value.isExceptional || value.budget === null) return null
-    return value.budget >= 0 ? value.budget : null
-  }
-
-  async function createTag(): Promise<void> {
-    const name = draft.value.name.trim()
-    if (!name || creating.value) return
-    creating.value = true
-    const period = eventPeriod(draft.value)
-    const familyId = familyOf(draft.value)
-    const created = await tagsStore.addTag({
-      name,
-      color: draft.value.color,
-      isExceptional: draft.value.isExceptional,
-      ...(period.eventStartDate && period.eventEndDate
-        ? {
-            eventStartDate: period.eventStartDate,
-            eventEndDate: period.eventEndDate,
-          }
-        : {}),
-      ...(familyId !== null ? { familyId } : {}),
-      ...(draft.value.icon ? { icon: draft.value.icon } : {}),
-    })
-    creating.value = false
-    if (created) {
-      draft.value = emptyTagForm()
-      createOpen.value = false
-      toast.success(`Étiquette « ${created.name} » créée`)
-    }
-  }
-
-  // A past event's next edition starts from the creation form, filled from
-  // it; the form is brought into view with its name ready to adjust.
-  const createCard = ref<InstanceType<typeof BaseCard> | null>(null)
-
-  async function startNewEdition(tag: TagDto): Promise<void> {
-    draft.value = newEditionForm(tag)
-    createOpen.value = true
-    await nextTick()
-    const root = createCard.value?.$el as HTMLElement | undefined
-    root?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
-    root
-      ?.querySelector<HTMLInputElement>('input[data-testid="new-tag-name"]')
-      ?.focus()
-  }
-
-  // Edit state: the same form, in a dialog, so the card keeps its shape.
+  // One dialog creates and edits. A creation may start from a past event;
+  // it opens over the list, whose place is kept.
+  const formOpen = ref(false)
   const editingTag = ref<TagDto | null>(null)
-  const editDraft = ref<TagFormValue>(emptyTagForm())
-  const savingEdit = ref(false)
+  const draft = ref<TagFormValue | null>(null)
+
+  function startCreate(from: TagFormValue | null = null): void {
+    editingTag.value = null
+    draft.value = from
+    formOpen.value = true
+  }
 
   function startEdit(tag: TagDto): void {
     editingTag.value = tag
-    editDraft.value = {
-      name: tag.name,
-      color: tag.color ?? DEFAULT_TAG_COLOR,
-      isExceptional: tag.isExceptional,
-      eventStart: tag.eventStartDate ?? '',
-      eventEnd: tag.eventEndDate ?? '',
-      budget: tag.budgetAmount,
-      familyId: tag.familyId,
-    }
+    formOpen.value = true
   }
 
-  function cancelEdit(): void {
-    editingTag.value = null
-  }
-
-  async function saveEdit(): Promise<void> {
-    const tag = editingTag.value
-    const name = editDraft.value.name.trim()
-    if (!tag || !name || savingEdit.value) return
-    savingEdit.value = true
-    const ok = await tagsStore.updateTag(tag.id, {
-      name,
-      color: editDraft.value.color,
-      isExceptional: editDraft.value.isExceptional,
-      ...eventPeriod(editDraft.value),
-      // A tag that stops being exceptional stops being a project too.
-      budgetAmount: budgetOf(editDraft.value),
-      familyId: familyOf(editDraft.value),
-    })
-    savingEdit.value = false
-    if (ok) {
-      editingTag.value = null
-      toast.success(`Étiquette « ${name} » modifiée`)
-    }
+  /**
+   * A new tag is worth nothing empty: its own page is where its operations
+   * are attached, so that is where its creation leads.
+   */
+  function openCreated(tag: TagDto): void {
+    formOpen.value = false
+    void router.push({ name: 'tag-analysis', params: { id: tag.id } })
   }
 
   // Three natures of tag, three sections: dated events, undated episodes,
@@ -279,6 +178,15 @@
   const tagToDelete = ref<TagDto | null>(null)
   const deleting = ref(false)
 
+  /** Deleting cannot be undone: say how many operations lose the tag. */
+  const deleteConsequence = computed(() => {
+    const count = tagToDelete.value?.transactionCount ?? 0
+    if (count === 0) return 'Aucune opération ne la porte.'
+    return count === 1
+      ? 'Son opération est conservée, sans cette étiquette. Pour la retrouver, il faudra la rattacher de nouveau.'
+      : `Ses ${count} opérations sont conservées, sans cette étiquette. Pour les retrouver, il faudra les rattacher de nouveau.`
+  })
+
   async function confirmDelete(): Promise<void> {
     const tag = tagToDelete.value
     if (!tag || deleting.value) return
@@ -344,8 +252,15 @@
   <PageShell>
     <PageHeader
       title="Étiquettes"
-      subtitle="Regroupez des transactions (événement, vacances…) et analysez-les."
-    />
+      subtitle="Ce qu'un voyage, une fête ou des travaux vous ont vraiment coûté."
+    >
+      <template #actions>
+        <BaseButton data-testid="new-tag" @click="startCreate()">
+          <IconPlus class="h-4 w-4" />
+          Nouvelle étiquette
+        </BaseButton>
+      </template>
+    </PageHeader>
 
     <!-- The families over the year, first: what the episodes cost. -->
     <TagFamiliesOfYearCard
@@ -355,53 +270,6 @@
       :real-expenses="familiesOfYear.realExpenses"
       :exceptional-expenses="familiesOfYear.exceptionalExpenses"
     />
-
-    <!-- Create form -->
-    <BaseCard ref="createCard" padding="sm" class="mb-6">
-      <button
-        type="button"
-        data-testid="toggle-create-tag"
-        class="flex min-h-[44px] w-full items-center justify-between gap-2 text-sm font-medium text-gray-800 md:hidden dark:text-gray-200"
-        :aria-expanded="createOpen"
-        @click="createOpen = !createOpen"
-      >
-        <span class="inline-flex items-center gap-2">
-          <IconPlus class="h-4 w-4 text-primary-700 dark:text-primary-400" />
-          Nouvelle étiquette
-        </span>
-        <IconChevronDown
-          class="h-4 w-4 text-gray-500 transition-transform"
-          :class="{ 'rotate-180': createOpen }"
-        />
-      </button>
-      <div v-show="!isMobile || createOpen" class="mt-3 md:mt-0">
-        <h2
-          class="mb-3 hidden text-sm font-semibold text-gray-800 md:block dark:text-gray-200"
-        >
-          Nouvelle étiquette
-        </h2>
-        <TagForm
-          v-model="draft"
-          test-id="new-tag"
-          :families="tagsStore.families"
-          :create-family="createFamily"
-          @submit="createTag"
-        >
-          <template #actions>
-            <div class="flex justify-end">
-              <BaseButton
-                type="submit"
-                :disabled="!draft.name.trim()"
-                :loading="creating"
-                data-testid="create-tag"
-              >
-                Créer
-              </BaseButton>
-            </div>
-          </template>
-        </TagForm>
-      </div>
-    </BaseCard>
 
     <!-- Loading -->
     <div
@@ -424,13 +292,20 @@
     </InlineAlert>
 
     <!-- Empty -->
-    <div
-      v-else-if="tagsStore.tags.length === 0"
-      class="py-12 text-center text-gray-500 dark:text-gray-400"
-    >
-      Aucune étiquette pour l'instant. Créez-en une ci-dessus, puis attribuez-la
-      à des transactions.
-    </div>
+    <BaseCard v-else-if="tagsStore.tags.length === 0" padding="none">
+      <EmptyState
+        title="Aucune étiquette pour l'instant"
+        description="Créez-en une pour un voyage, une fête ou des travaux, rattachez-lui ses opérations : vous lirez ce que l'événement a coûté, à part de votre vie courante."
+        data-testid="tags-empty"
+      >
+        <template #icon><IconTag class="h-8 w-8" /></template>
+        <template #action>
+          <BaseButton data-testid="new-tag-empty" @click="startCreate()">
+            Créer une étiquette
+          </BaseButton>
+        </template>
+      </EmptyState>
+    </BaseCard>
 
     <!-- Three sections, one per nature of tag. A section with no tag is
          left out rather than shown empty. -->
@@ -452,7 +327,7 @@
             :options="yearOptions"
             label="Année des événements"
             size="sm"
-            scrollable
+            :scrollable="years.length > 4"
             data-testid="events-year-filter"
           />
         </div>
@@ -468,7 +343,7 @@
             :tag="tag"
             @edit="startEdit(tag)"
             @delete="tagToDelete = tag"
-            @new-edition="startNewEdition(tag)"
+            @new-edition="startCreate(newEditionForm(tag))"
           />
         </div>
         <div v-else class="flex flex-col gap-5">
@@ -514,7 +389,7 @@
                 :tag="tag"
                 @edit="startEdit(tag)"
                 @delete="tagToDelete = tag"
-                @new-edition="startNewEdition(tag)"
+                @new-edition="startCreate(newEditionForm(tag))"
               />
             </div>
           </div>
@@ -633,41 +508,14 @@
       </section>
     </div>
 
-    <!-- Edit: the same form as the creation, in a dialog -->
-    <BaseModal
-      :open="editingTag !== null"
-      :title="editingTag ? `Modifier « ${editingTag.name} »` : ''"
-      :closable="!savingEdit"
-      data-testid="edit-tag-modal"
-      @close="cancelEdit"
-    >
-      <TagForm
-        v-if="editingTag"
-        v-model="editDraft"
-        test-id="edit-tag"
-        :families="tagsStore.families"
-        :create-family="createFamily"
-        :show-budget="editingTag.budgetAmount !== null"
-        @submit="saveEdit"
-      />
-      <template #footer>
-        <BaseButton
-          variant="secondary"
-          :disabled="savingEdit"
-          @click="cancelEdit"
-        >
-          Annuler
-        </BaseButton>
-        <BaseButton
-          :disabled="!editDraft.name.trim()"
-          :loading="savingEdit"
-          data-testid="save-tag"
-          @click="saveEdit"
-        >
-          Enregistrer
-        </BaseButton>
-      </template>
-    </BaseModal>
+    <TagFormModal
+      :open="formOpen"
+      :tag="editingTag"
+      :draft="draft"
+      @close="formOpen = false"
+      @updated="formOpen = false"
+      @created="openCreated"
+    />
 
     <ConfirmDialog
       :open="tagToDelete !== null"
@@ -676,7 +524,7 @@
       @confirm="confirmDelete"
       @cancel="tagToDelete = null"
     >
-      Les transactions qui portent cette étiquette ne sont pas supprimées.
+      {{ deleteConsequence }}
     </ConfirmDialog>
 
     <BaseModal
