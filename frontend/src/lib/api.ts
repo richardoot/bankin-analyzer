@@ -521,22 +521,27 @@ export interface AccountDeletionResultDto {
   deletedTransactions: number
 }
 
+/** The filing the user already gave to the same merchant. */
+export interface FilingSuggestionDto {
+  categoryId: string
+  subcategoryId: string | null
+  /** How many similar operations it was read from. */
+  matches: number
+}
+
 export interface PersonDto {
   id: string
   name: string
-  email: string | null
   createdAt: string
   updatedAt: string
 }
 
 export interface CreatePersonDto {
   name: string
-  email?: string
 }
 
 export interface UpdatePersonDto {
   name?: string
-  email?: string
 }
 
 /** Where a dated tag's window stands relative to today (Paris day). */
@@ -2975,7 +2980,39 @@ export const api = {
     return response.json() as Promise<RecurrenceListDto>
   },
 
-  /** Forget a subscription: a dismissal taken back, or one without a series. */
+  /** Take a dismissal back: the name and the attached payments come with it. */
+  async restoreSubscription(id: string): Promise<RecurrenceListDto> {
+    const response = await fetchWithAuth(
+      `${API_BASE_URL}/recurrences/subscriptions/${encodeURIComponent(id)}/restore`,
+      { method: 'POST' }
+    )
+
+    if (!response.ok) {
+      throw new Error("Impossible de rétablir l'abonnement")
+    }
+
+    return response.json() as Promise<RecurrenceListDto>
+  },
+
+  /** The category already given to the merchant of an operation, if any. */
+  async getFilingSuggestion(
+    transactionId: string
+  ): Promise<FilingSuggestionDto | null> {
+    const response = await fetchWithAuth(
+      `${API_BASE_URL}/transactions/${encodeURIComponent(transactionId)}/filing-suggestion`
+    )
+
+    if (!response.ok) {
+      throw new Error('Impossible de lire les classements passés')
+    }
+
+    const body = (await response.json()) as {
+      suggestion: FilingSuggestionDto | null
+    }
+    return body.suggestion
+  },
+
+  /** Forget a subscription no series answers any more. */
   async deleteSubscription(id: string): Promise<RecurrenceListDto> {
     const response = await fetchWithAuth(
       `${API_BASE_URL}/recurrences/subscriptions/${encodeURIComponent(id)}`,
@@ -3249,6 +3286,12 @@ export const api = {
       }
     )
 
+    // The page asks before; this is a settlement recorded in the meantime.
+    if (response.status === 400) {
+      throw new Error(
+        "Cette dette est déjà réglée en partie : supprimez d'abord son règlement."
+      )
+    }
     if (!response.ok) {
       throw new Error('Impossible de supprimer le remboursement')
     }

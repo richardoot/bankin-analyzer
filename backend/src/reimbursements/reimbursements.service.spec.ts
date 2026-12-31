@@ -58,6 +58,7 @@ const mockPrismaService = {
     create: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
+    deleteMany: vi.fn(),
     aggregate: vi.fn(),
   },
   transaction: {
@@ -371,17 +372,34 @@ describe('ReimbursementsService', () => {
       mockPrismaService.reimbursementRequest.findFirst.mockResolvedValue(
         mockReimbursement
       )
-      mockPrismaService.reimbursementRequest.delete.mockResolvedValue(
-        mockReimbursement
-      )
+      mockPrismaService.reimbursementRequest.deleteMany.mockResolvedValue({
+        count: 1,
+      })
 
       await service.delete(mockReimbursement.id, mockUserId)
 
       expect(
-        mockPrismaService.reimbursementRequest.delete
+        mockPrismaService.reimbursementRequest.deleteMany
       ).toHaveBeenCalledWith({
-        where: { id: mockReimbursement.id },
+        where: {
+          id: mockReimbursement.id,
+          userId: mockUserId,
+          payments: { none: {} },
+        },
       })
+    })
+
+    it('refuses to delete a debt something was already credited to', async () => {
+      mockPrismaService.reimbursementRequest.findFirst.mockResolvedValue(
+        mockReimbursement
+      )
+      mockPrismaService.reimbursementRequest.deleteMany.mockResolvedValue({
+        count: 0,
+      })
+
+      await expect(
+        service.delete(mockReimbursement.id, mockUserId)
+      ).rejects.toThrow(BadRequestException)
     })
 
     it('should throw NotFoundException when not found', async () => {

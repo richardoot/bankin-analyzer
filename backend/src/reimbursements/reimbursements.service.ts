@@ -355,6 +355,13 @@ export class ReimbursementsService {
   // reach of `SettlementsService.delete`. Use a settlement instead — it records
   // which transaction the money came from, and reverses exactly.
 
+  /**
+   * Delete a debt nobody has paid anything on yet. Its payments would go with
+   * it by cascade, and the money they drew from an income would be neither
+   * credited to a debt nor free again as a settlement: the settlement is
+   * undone first. The condition is part of the delete itself, so a payment
+   * recorded in the meantime is seen too.
+   */
   async delete(id: string, userId: string): Promise<void> {
     // Verify reimbursement exists and belongs to user
     const existing = await this.prisma.reimbursementRequest.findFirst({
@@ -367,8 +374,13 @@ export class ReimbursementsService {
       )
     }
 
-    await this.prisma.reimbursementRequest.delete({
-      where: { id },
+    const { count } = await this.prisma.reimbursementRequest.deleteMany({
+      where: { id, userId, payments: { none: {} } },
     })
+    if (count === 0) {
+      throw new BadRequestException(
+        'Reimbursement already partly settled: delete its settlement first'
+      )
+    }
   }
 }

@@ -70,14 +70,12 @@ describe('ReimbursementsPage', () => {
     {
       id: '1',
       name: 'Alice Dupont',
-      email: 'alice@example.com',
       createdAt: '2024-01-01T00:00:00.000Z',
       updatedAt: '2024-01-01T00:00:00.000Z',
     },
     {
       id: '2',
       name: 'Bob Martin',
-      email: null,
       createdAt: '2024-01-02T00:00:00.000Z',
       updatedAt: '2024-01-02T00:00:00.000Z',
     },
@@ -266,55 +264,16 @@ describe('ReimbursementsPage', () => {
       expect(wrapper.text()).toContain('Alice Dupont')
       expect(wrapper.text()).toContain('Bob Martin')
     })
-
-    it('should display person email when available', async () => {
-      vi.mocked(api.getPersons).mockResolvedValue(mockPersons)
-
-      const wrapper = mount(ReimbursementsPage, {
-        global: {
-          plugins: [router],
-          stubs: {
-            Teleport: true,
-            SettlementModal: true,
-            SettlementHistorySection: true,
-            SettlementDetailModal: true,
-          },
-        },
-      })
-      await flushPromises()
-
-      expect(wrapper.text()).toContain('alice@example.com')
-    })
-
-    it('should display "Pas d\'email" when email is null', async () => {
-      vi.mocked(api.getPersons).mockResolvedValue(mockPersons)
-
-      const wrapper = mount(ReimbursementsPage, {
-        global: {
-          plugins: [router],
-          stubs: {
-            Teleport: true,
-            SettlementModal: true,
-            SettlementHistorySection: true,
-            SettlementDetailModal: true,
-          },
-        },
-      })
-      await flushPromises()
-
-      expect(wrapper.text()).toContain("Pas d'email")
-    })
   })
 
   describe('Add person', () => {
-    it('should have input fields for name and email', async () => {
+    it('asks a name, and no e-mail nobody would write to', async () => {
       const wrapper = await mountComponent()
 
       const nameInput = wrapper.find('input[placeholder="Nom de la personne"]')
-      const emailInput = wrapper.find('input[placeholder="Email (optionnel)"]')
 
       expect(nameInput.exists()).toBe(true)
-      expect(emailInput.exists()).toBe(true)
+      expect(wrapper.find('input[type="email"]').exists()).toBe(false)
     })
 
     it('should have disabled add button when name is empty', async () => {
@@ -340,7 +299,6 @@ describe('ReimbursementsPage', () => {
       vi.mocked(api.createPerson).mockResolvedValue({
         id: '3',
         name: 'Charlie',
-        email: 'charlie@example.com',
         createdAt: '2024-01-03T00:00:00.000Z',
         updatedAt: '2024-01-03T00:00:00.000Z',
       })
@@ -348,9 +306,7 @@ describe('ReimbursementsPage', () => {
       const wrapper = await mountComponent()
 
       const nameInput = wrapper.find('input[placeholder="Nom de la personne"]')
-      const emailInput = wrapper.find('input[placeholder="Email (optionnel)"]')
       await nameInput.setValue('Charlie')
-      await emailInput.setValue('charlie@example.com')
 
       // Submit the form directly instead of clicking the button
       const form = wrapper.find('form')
@@ -359,7 +315,6 @@ describe('ReimbursementsPage', () => {
 
       expect(api.createPerson).toHaveBeenCalledWith({
         name: 'Charlie',
-        email: 'charlie@example.com',
       })
     })
 
@@ -367,7 +322,6 @@ describe('ReimbursementsPage', () => {
       vi.mocked(api.createPerson).mockResolvedValue({
         id: '3',
         name: 'Charlie',
-        email: null,
         createdAt: '2024-01-03T00:00:00.000Z',
         updatedAt: '2024-01-03T00:00:00.000Z',
       })
@@ -392,7 +346,6 @@ describe('ReimbursementsPage', () => {
         {
           id: 'test-1',
           name: 'Test Person',
-          email: 'test@example.com',
           createdAt: '2024-01-01T00:00:00.000Z',
           updatedAt: '2024-01-01T00:00:00.000Z',
         },
