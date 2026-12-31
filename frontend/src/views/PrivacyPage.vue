@@ -194,8 +194,9 @@
         L’application n’utilise pas de cookies. Elle garde dans le stockage
         local de votre navigateur votre session de connexion, le thème, vos
         derniers filtres (recherche comprise) et les dernières catégories
-        utilisées. La déconnexion efface la session ; le reste demeure jusqu’à
-        ce que vous vidiez les données du site.
+        utilisées. La déconnexion efface la session ; supprimer votre compte
+        efface aussi le reste, sauf le thème. Sinon, il demeure jusqu’à ce que
+        vous vidiez les données du site.
       </p>
     </LegalSection>
 
