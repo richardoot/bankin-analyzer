@@ -103,7 +103,8 @@ Rares ou d'administration ; recensés, hors de cette passe.
 - S3 Régler l'application : thème, réglages généraux (`/settings/general`).
 - S4 Son profil : se déconnecter, supprimer son compte (`/profile`).
 - S5 Autoriser une application tierce à lire ses données (`/oauth/consent`).
-- S6 Lire les pages légales (`/privacy`, `/terms`).
+- S6 Lire les pages légales, sans compte, depuis le pied de page : ce qui est enregistré, qui le
+  reçoit, comment l'effacer (`/privacy`, `/terms`). Un traitement qui change se corrige là aussi.
 
 ## Passages d'un parcours à l'autre
 
