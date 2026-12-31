@@ -52,6 +52,37 @@ describe('router guard', () => {
     )
   })
 
+  it('takes a signed-in user on to the page the login link was asked for', async () => {
+    authState.isAuthenticated = true
+
+    await router.push('/login?redirect=/budget')
+    expect(router.currentRoute.value.name).toBe('budget')
+
+    await router.push('/terms')
+    await router.push('/login?redirect=//evil.example')
+    expect(router.currentRoute.value.name).toBe('dashboard')
+  })
+
+  it('brings a dead confirmation link to the login screen, which says so', async () => {
+    await router.push(
+      '/#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid'
+    )
+
+    expect(router.currentRoute.value.name).toBe('login')
+    expect(router.currentRoute.value.query).toEqual({ link: 'expired' })
+  })
+
+  it('keeps the page asked for when a Google sign-in is abandoned, not its error', async () => {
+    await router.push(
+      '/budget?plan=1&error=access_denied&error_description=x#error=access_denied&error_description=x'
+    )
+
+    expect(router.currentRoute.value.query).toEqual({
+      link: 'failed',
+      redirect: '/budget?plan=1',
+    })
+  })
+
   it('keeps the password reset reachable whether signed in or not', async () => {
     await router.push('/reset-password')
     expect(router.currentRoute.value.name).toBe('reset-password')

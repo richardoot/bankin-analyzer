@@ -1123,6 +1123,9 @@
               </template>
               <template #action>
                 <BaseButton size="sm">L'issue</BaseButton>
+                <BaseButton size="sm" variant="secondary">
+                  Une autre, à la ligne si la place manque
+                </BaseButton>
               </template>
             </EmptyState>
           </div>

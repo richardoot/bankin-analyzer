@@ -2521,6 +2521,11 @@
               ? 'Aucune transaction ne correspond aux filtres actifs'
               : 'Aucune transaction pour le moment'
           "
+          :description="
+            hasActiveFilters
+              ? undefined
+              : 'Elles arrivent de votre banque, une fois connectée, ou d’un export CSV Bankin.'
+          "
         >
           <template #action>
             <BaseButton
@@ -2531,9 +2536,21 @@
             >
               Réinitialiser les filtres
             </BaseButton>
-            <BaseButton v-else to="/import"
-              >Importer des transactions</BaseButton
-            >
+            <template v-else>
+              <BaseButton
+                to="/settings/accounts"
+                data-testid="empty-state-connect-bank"
+              >
+                Connecter une banque
+              </BaseButton>
+              <BaseButton
+                to="/import"
+                variant="secondary"
+                data-testid="empty-state-import-csv"
+              >
+                Importer un CSV
+              </BaseButton>
+            </template>
           </template>
         </EmptyState>
 

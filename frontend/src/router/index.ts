@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { linkErrorOf, requestedPath } from '@/lib/authNavigation'
 
 const routes: RouteRecordRaw[] = [
   // The public pitch. A signed-in user has nothing to read there — the guard
@@ -251,6 +252,32 @@ router.beforeEach(async to => {
     })
   }
 
+  // A dead confirmation link comes back to the homepage, an abandoned Google
+  // sign-in to the page asked for: both with the reason in the fragment,
+  // which nobody reads. The login screen says it and offers the next step.
+  const linkError = linkErrorOf(to)
+  if (
+    linkError &&
+    !authStore.isAuthenticated &&
+    (to.name === 'home' || to.meta.requiresAuth)
+  ) {
+    const {
+      error: _error,
+      error_code: _code,
+      error_description: _description,
+      ...query
+    } = to.query
+    return {
+      name: 'login',
+      query: {
+        link: linkError,
+        ...(to.meta.requiresAuth
+          ? { redirect: router.resolve({ path: to.path, query }).fullPath }
+          : {}),
+      },
+    }
+  }
+
   // Redirect to login if route requires auth and user is not authenticated
   if (to.meta.requiresAuth && !authStore.isAuthenticated) {
     return {
@@ -260,9 +287,10 @@ router.beforeEach(async to => {
   }
 
   // A signed-in user landing on a guest page goes to their data, not to an
-  // administrative profile screen.
+  // administrative profile screen — or to the page they asked for, when the
+  // session was opened elsewhere in the meantime.
   if (to.meta.guestOnly && authStore.isAuthenticated) {
-    return { name: 'dashboard' }
+    return requestedPath(to.query) ?? { name: 'dashboard' }
   }
 
   // Nothing to redirect to: let the navigation through. Said explicitly, since
