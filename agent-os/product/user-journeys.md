@@ -112,7 +112,8 @@ Rares ou d'administration ; repris après les huit principaux.
 - S5 Donner ou refuser à une application extérieure l'accès à son compte, en lecture et en
   écriture (`/oauth/consent`) : se connecter au besoin → lire qui demande, quoi, et où l'on
   est renvoyé → autoriser ou refuser → retour à l'application.
-- S6 Lire les pages légales (`/privacy`, `/terms`).
+- S6 Lire les pages légales, sans compte, depuis le pied de page : ce qui est enregistré, qui le
+  reçoit, comment l'effacer (`/privacy`, `/terms`). Un traitement qui change se corrige là aussi.
 
 ## Passages d'un parcours à l'autre
 
