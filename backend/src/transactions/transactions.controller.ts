@@ -161,7 +161,11 @@ export class TransactionsController {
     @CurrentUser() user: User,
     @Body() dto: ImportTransactionsDto
   ): Promise<ImportPreviewResultDto> {
-    return this.transactionsService.previewImport(user.id, dto.transactions)
+    return this.transactionsService.previewImport(
+      user.id,
+      dto.transactions,
+      dto.accountChoices
+    )
   }
 
   @Post('import')
@@ -178,7 +182,8 @@ export class TransactionsController {
     return this.transactionsService.importTransactions(
       user.id,
       dto.transactions,
-      dto.importHistoryId
+      dto.importHistoryId,
+      dto.accountChoices
     )
   }
 

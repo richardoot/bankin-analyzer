@@ -134,6 +134,22 @@ const mockAccountsService = {
     account: await mockAccountsService.upsertByName(userId, label),
     created: false,
   })),
+  /** The preview's reading half, through the same older mock. */
+  findByImportLabels: vi.fn(
+    async (userId: string, labels: string[]) =>
+      new Map(
+        await Promise.all(
+          labels.map(
+            async label =>
+              [
+                label,
+                await mockAccountsService.upsertByName(userId, label),
+              ] as const
+          )
+        )
+      )
+  ),
+  findOne: vi.fn(),
 }
 
 const mockCategoriesService = {
@@ -486,7 +502,7 @@ describe('TransactionsService', () => {
     }
 
     beforeEach(() => {
-      // previewImport now upserts accounts upfront so it can hash by accountId.
+      // previewImport resolves accounts upfront so it can hash by accountId.
       // Default mock: every name resolves to a synthetic id derived from it.
       mockAccountsService.upsertByName.mockImplementation(
         async (_userId: string, name: string) => ({ id: `id-${name}`, name })

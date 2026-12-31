@@ -19,6 +19,7 @@
   import BaseField from '@/components/ui/BaseField.vue'
   import TransactionsLink from '@/components/ui/TransactionsLink.vue'
   import { transactionsLink } from '@/lib/transactionsLink'
+  import { ACCOUNT_TYPES } from '@/lib/accountTypes'
 
   const props = defineProps<{
     account: AccountDto
@@ -39,20 +40,6 @@
 
   const accountsStore = useAccountsStore()
   const toast = useToast()
-
-  const ACCOUNT_TYPES: { value: AccountType; label: string; hint: string }[] = [
-    { value: 'STANDARD', label: 'Courant', hint: 'Montants pris tels quels' },
-    {
-      value: 'JOINT',
-      label: 'Joint',
-      hint: 'Montants divisés (÷2 par défaut)',
-    },
-    {
-      value: 'INVESTMENT',
-      label: 'Investissement',
-      hint: 'Exclu du budget par défaut',
-    },
-  ]
 
   // ── Rename ────────────────────────────────────────────────────────────────
   const renameDraft = ref<string | null>(null)

@@ -41,6 +41,42 @@ export class AccountsService {
   }
 
   /**
+   * Open an account the user asked for by name and kind.
+   *
+   * The kind carries the same consequences as choosing it later in the
+   * settings: a joint account halves its amounts, an investment one stays out
+   * of the budget. A name already taken is refused rather than reused — the
+   * caller wants a new account, and landing on an old one would mix the two.
+   */
+  async create(
+    userId: string,
+    input: { name: string; type?: AccountType }
+  ): Promise<Account> {
+    const type = input.type ?? AccountType.STANDARD
+    try {
+      return await this.prisma.account.create({
+        data: {
+          userId,
+          name: input.name,
+          type,
+          divisor: type === AccountType.JOINT ? 2 : 1,
+          isExcludedFromBudget: type === AccountType.INVESTMENT,
+        },
+      })
+    } catch (err) {
+      if (
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === 'P2002'
+      ) {
+        throw new ConflictException(
+          `An account named "${input.name}" already exists.`
+        )
+      }
+      throw err
+    }
+  }
+
+  /**
    * Update an account. When renaming, the new name is enforced unique per
    * user by the DB constraint; conflicts surface as ConflictException.
    */
@@ -244,6 +280,36 @@ export class AccountsService {
   }
 
   /**
+   * Which account each `Compte` label already stands for, null when none.
+   *
+   * The reading half of `resolveByImportLabel`, by the same two rules — alias
+   * first, then name — and nothing written: this is what lets the interface
+   * ask about an unknown label before an import settles it.
+   */
+  async findByImportLabels(
+    userId: string,
+    labels: string[]
+  ): Promise<Map<string, Account | null>> {
+    const [aliases, named] = await Promise.all([
+      this.prisma.accountAlias.findMany({
+        where: { userId, label: { in: labels } },
+        include: { account: true },
+      }),
+      this.prisma.account.findMany({
+        where: { userId, name: { in: labels } },
+      }),
+    ])
+    const byAlias = new Map(aliases.map(a => [a.label, a.account]))
+    const byName = new Map(named.map(a => [a.name, a]))
+    return new Map(
+      labels.map(label => [
+        label,
+        byAlias.get(label) ?? byName.get(label) ?? null,
+      ])
+    )
+  }
+
+  /**
    * The account an import's `Compte` column refers to.
    *
    * Resolved through the aliases rather than the account name, which is what
@@ -251,13 +317,17 @@ export class AccountsService {
    * one beside it — a defect that predates the bank sync and cost a joint
    * account its divisor every time someone renamed it.
    *
-   * A label nobody has seen still creates an account, exactly as before, and
-   * records the alias so the question is asked once. `created` says which
+   * A label nobody has seen goes to `chosenAccountId` when the user said which
+   * account it is — one opened from the bank under another name, typically —
+   * and still creates an account otherwise. Either way the alias is recorded,
+   * so the question is asked once. A choice never overrides a label already
+   * known: that answer was given before. `created` says which
    * happened, so a caller can tell the user what an import is about to invent.
    */
   async resolveByImportLabel(
     userId: string,
-    label: string
+    label: string,
+    chosenAccountId?: string
   ): Promise<{ account: Account; created: boolean }> {
     const alias = await this.prisma.accountAlias.findUnique({
       where: { userId_label: { userId, label } },
@@ -270,11 +340,14 @@ export class AccountsService {
     const existing = await this.prisma.account.findUnique({
       where: { userId_name: { userId, name: label } },
     })
-    const account = existing ?? (await this.upsertByName(userId, label))
+    const known =
+      existing ??
+      (chosenAccountId ? await this.findOne(userId, chosenAccountId) : null)
+    const account = known ?? (await this.upsertByName(userId, label))
 
     await this.prisma.accountAlias.create({
       data: { userId, accountId: account.id, label },
     })
-    return { account, created: existing === null }
+    return { account, created: known === null }
   }
 }

@@ -16,6 +16,7 @@
  */
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   Logger,
   NotFoundException,
@@ -24,6 +25,7 @@ import {
 import { recordEvent, timed } from '../common/metrics'
 import { randomUUID } from 'crypto'
 import { PrismaService } from '../prisma/prisma.service'
+import { AccountsService } from '../accounts/accounts.service'
 import { RecurrencesService } from '../recurrences/recurrences.service'
 import { AiSuggestionsService } from '../ai-suggestions/ai-suggestions.service'
 import type { ResolvedAssignment } from '../ai-suggestions/transaction-categorizer'
@@ -61,7 +63,11 @@ import {
   type ConnectionState,
   type SyncPolicyOptions,
 } from './sync-policy'
-import { TransactionSource, type Prisma } from '../generated/prisma'
+import {
+  TransactionSource,
+  type AccountType,
+  type Prisma,
+} from '../generated/prisma'
 
 /** What a bank account looks like once a person has to decide about it. */
 /**
@@ -267,7 +273,8 @@ export class BankSyncService {
     private readonly client: EnableBankingClient,
     private readonly credentialsService: EnableBankingCredentialsService,
     private readonly aiSuggestions: AiSuggestionsService,
-    private readonly recurrences: RecurrencesService
+    private readonly recurrences: RecurrencesService,
+    private readonly accounts: AccountsService
   ) {}
 
   isConfigured(userId: string): Promise<boolean> {
@@ -950,6 +957,53 @@ export class BankSyncService {
     const updated = view.accounts.find(account => account.linkId === linkId)
     if (!updated) throw new NotFoundException('No such bank account')
     return updated
+  }
+
+  /**
+   * Open the account this bank account is, and read it from now on.
+   *
+   * The way in for someone who starts with their bank: without it a bank
+   * account could only be matched with an account a CSV import had made.
+   * Reading is switched on in the same gesture because that is what the user
+   * asked for — naming an account and saying whether it is shared answers the
+   * question the switch exists to ask.
+   *
+   * A card account is refused outright, for the reason `updateLink` gives.
+   *
+   * Goes through `reassignLink`, so rows an earlier sync left « à
+   * réaffecter » follow their bank account into the one just opened.
+   */
+  async createAccountFromLink(
+    userId: string,
+    linkId: string,
+    input: { name: string; type?: AccountType }
+  ): Promise<{ account: DiscoveredAccount; moved: number }> {
+    const link = await this.prisma.bankAccountLink.findFirst({
+      where: { id: linkId, userId },
+    })
+    if (!link) throw new NotFoundException('No such bank account')
+    if (link.cashAccountType === 'CARD') {
+      throw new BadRequestException(CARD_ACCOUNT_WARNING)
+    }
+    if (link.accountId) {
+      throw new ConflictException('This bank account already has an account.')
+    }
+
+    const created = await this.accounts.create(userId, input)
+    let moved: number
+    try {
+      moved = (await this.reassignLink(userId, linkId, created.id)).moved
+    } catch (err) {
+      // Linking is all or nothing, so the account is still empty: left there,
+      // it would refuse its own name to the next attempt.
+      await this.prisma.account.delete({ where: { id: created.id } })
+      throw err
+    }
+
+    return {
+      account: await this.updateLink(userId, linkId, { isIngested: true }),
+      moved,
+    }
   }
 
   /**

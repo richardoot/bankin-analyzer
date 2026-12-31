@@ -465,7 +465,7 @@ describe('DashboardPage', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('Aucune transaction')
-    expect(wrapper.text()).toContain('Importez vos transactions')
+    expect(wrapper.text()).toContain('Deux façons de commencer')
   })
 
   it('should have link to import page in empty state', async () => {

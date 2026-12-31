@@ -35,6 +35,7 @@ import {
 } from './amortization'
 import type {
   CreateTransactionDto,
+  ImportAccountChoiceDto,
   ImportResultDto,
   ImportPreviewResultDto,
   UploadedTransactionDto,
@@ -151,35 +152,21 @@ export class TransactionsService {
   }
 
   /**
-   * Upsert every Account referenced by `transactions` and return a name→id
-   * map. Called early in both previewImport and importTransactions because
-   * the hash formula requires the accountId.
-   */
-  private async buildAccountIdMap(
-    userId: string,
-    transactions: CreateTransactionDto[]
-  ): Promise<Map<string, string>> {
-    const { byLabel } = await this.resolveImportAccounts(userId, transactions)
-    return byLabel
-  }
-
-  /**
-   * Resolve every `Compte` label in an import to an account.
+   * Resolve every `Compte` label in an import to an account, opening the ones
+   * that do not exist yet.
    *
    * Keyed by the label the export used, not by the account's current name:
    * those diverge the moment the user renames an account, and resolving by
    * name is what used to create a second account beside the first.
-   *
-   * `created` names the labels that had no account at all, so a preview can
-   * say what an import is about to invent rather than inventing it silently.
    */
   private async resolveImportAccounts(
     userId: string,
-    transactions: CreateTransactionDto[]
-  ): Promise<{ byLabel: Map<string, string>; created: string[] }> {
+    transactions: CreateTransactionDto[],
+    choices: ImportAccountChoiceDto[] = []
+  ): Promise<Map<string, string>> {
     const labels = [...new Set(transactions.map(tx => tx.account))]
+    const chosen = new Map(choices.map(c => [c.label, c.accountId]))
     const byLabel = new Map<string, string>()
-    const created: string[] = []
 
     // Sequential on purpose: two labels resolving at once can both find no
     // account and both create one, and only one of them survives the unique
@@ -187,10 +174,49 @@ export class TransactionsService {
     for (const label of labels) {
       const resolved = await this.accountsService.resolveByImportLabel(
         userId,
-        label
+        label,
+        chosen.get(label)
       )
       byLabel.set(label, resolved.account.id)
-      if (resolved.created) created.push(label)
+    }
+
+    return byLabel
+  }
+
+  /**
+   * The same question for a preview, which writes nothing: a label with no
+   * account keeps a stand-in id. No stored row can carry it, so its rows read
+   * as new — which is what they are — and leaving the preview leaves no empty
+   * account behind.
+   *
+   * `created` names those labels, so the preview can say what the import is
+   * about to open.
+   */
+  private async previewImportAccounts(
+    userId: string,
+    transactions: CreateTransactionDto[],
+    choices: ImportAccountChoiceDto[] = []
+  ): Promise<{ byLabel: Map<string, string>; created: string[] }> {
+    const labels = [...new Set(transactions.map(tx => tx.account))]
+    const known = await this.accountsService.findByImportLabels(userId, labels)
+    const chosen = new Map(choices.map(c => [c.label, c.accountId]))
+    const byLabel = new Map<string, string>()
+    const created: string[] = []
+
+    for (const label of labels) {
+      const account = known.get(label)
+      const choice = chosen.get(label)
+      if (account) {
+        byLabel.set(label, account.id)
+      } else if (choice) {
+        byLabel.set(
+          label,
+          (await this.accountsService.findOne(userId, choice)).id
+        )
+      } else {
+        byLabel.set(label, `new:${label}`)
+        created.push(label)
+      }
     }
 
     return { byLabel, created }
@@ -475,7 +501,8 @@ export class TransactionsService {
    */
   async previewImport(
     userId: string,
-    transactions: CreateTransactionDto[]
+    transactions: CreateTransactionDto[],
+    accountChoices?: ImportAccountChoiceDto[]
   ): Promise<ImportPreviewResultDto> {
     if (transactions.length === 0) {
       return {
@@ -489,12 +516,10 @@ export class TransactionsService {
       }
     }
 
-    // 1. Upsert accounts so we can resolve account names to ids for hashing.
-    //    The hash formula depends on accountId, not on the legacy `account`
-    //    string. Side effect: previewing an import with a new account name
-    //    creates the Account row (same behaviour as a confirmed import).
+    // 1. Resolve account labels to ids for hashing: the hash formula depends
+    //    on accountId, not on the legacy `account` string. Read-only.
     const { byLabel: accountIdByName, created: newAccounts } =
-      await this.resolveImportAccounts(userId, transactions)
+      await this.previewImportAccounts(userId, transactions, accountChoices)
 
     // 2. Compute all hashes in memory (no DB queries)
     const hashesData = this.computeHashesWithData(
@@ -610,13 +635,14 @@ export class TransactionsService {
   async importTransactions(
     userId: string,
     transactions: CreateTransactionDto[],
-    importHistoryId?: string
+    importHistoryId?: string,
+    accountChoices?: ImportAccountChoiceDto[]
   ): Promise<ImportResultDto> {
     if (transactions.length === 0) {
       return { imported: 0, duplicates: 0, total: 0 }
     }
     const { result, durationMs } = await timed('import', 'csv import', () =>
-      this.performImport(userId, transactions, importHistoryId)
+      this.performImport(userId, transactions, importHistoryId, accountChoices)
     )
     recordEvent(this.logger, 'csv_import', {
       userId,
@@ -632,7 +658,8 @@ export class TransactionsService {
   private async performImport(
     userId: string,
     transactions: CreateTransactionDto[],
-    importHistoryId?: string
+    importHistoryId?: string,
+    accountChoices?: ImportAccountChoiceDto[]
   ): Promise<ImportResultDto> {
     // 1. Separate normal transactions from forceImport ones
     const normalTxs: CreateTransactionDto[] = []
@@ -649,7 +676,11 @@ export class TransactionsService {
     // 2. Upsert accounts upfront so we can resolve account names to ids for
     //    hashing. The hash formula depends on accountId, not the legacy
     //    `account` string, so the Account rows must exist before hashing.
-    const accountIdByName = await this.buildAccountIdMap(userId, transactions)
+    const accountIdByName = await this.resolveImportAccounts(
+      userId,
+      transactions,
+      accountChoices
+    )
 
     // 3. Compute hashes and batch lookup duplicates for normal transactions
     const hashesData = this.computeHashesWithData(

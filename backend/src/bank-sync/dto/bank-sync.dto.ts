@@ -1,12 +1,16 @@
 import { ApiProperty } from '@nestjs/swagger'
+import { Transform } from 'class-transformer'
 import {
   IsBoolean,
+  IsEnum,
   IsOptional,
   IsString,
   IsUrl,
+  Length,
   MaxLength,
   ValidateIf,
 } from 'class-validator'
+import { AccountType } from '../../generated/prisma'
 
 export class StartAuthorizationDto {
   /** The bank, exactly as `GET /aspsps` names it. */
@@ -60,6 +64,25 @@ export class UpdateBankAccountLinkDto {
   @IsOptional()
   @IsBoolean()
   isIngested?: boolean
+}
+
+export class CreateAccountFromLinkDto {
+  /** What the user calls it. Trimmed, unique per user. */
+  @IsString()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value
+  )
+  @Length(1, 100)
+  name!: string
+
+  /** STANDARD unless said otherwise; JOINT halves its amounts. */
+  @ApiProperty({
+    required: false,
+    enum: ['STANDARD', 'JOINT', 'INVESTMENT'],
+  })
+  @IsOptional()
+  @IsEnum(AccountType)
+  type?: AccountType
 }
 
 export class ReassignLinkDto {

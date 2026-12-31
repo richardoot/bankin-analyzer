@@ -23,6 +23,7 @@
   import { api } from '@/lib/api'
   import type {
     AccountDto,
+    AccountType,
     BankConnectionDto,
     DiscoveredAccountDto,
     SyncOutcomeDto,
@@ -104,15 +105,6 @@
     return anyIngested ? null : 3
   })
 
-  /**
-   * A bank account has to be matched with an account here before it can be
-   * read, and only an import creates one: said before the bank is connected,
-   * not discovered once it is.
-   */
-  const hasNoAccount = computed(
-    () =>
-      accountsStore.error === null && accountsStore.sortedAccounts.length === 0
-  )
   const isOnboarding = computed(() => onboardingStep.value !== null)
 
   /**
@@ -222,6 +214,21 @@
   const unlinkedAccounts = computed(() =>
     accountsStore.sortedAccounts.filter(a => !linkedAccountIds.value.has(a.id))
   )
+
+  const accountNames = computed(() =>
+    accountsStore.sortedAccounts.map(a => a.name)
+  )
+
+  /**
+   * What a bank account can be matched with. One not identified yet is only
+   * offered the accounts no other bank account has taken: the server refuses
+   * the rest. An identified one keeps them all, its own included.
+   */
+  function optionsFor(discovered: DiscoveredAccountDto): AccountDto[] {
+    return discovered.accountId
+      ? accountsStore.sortedAccounts
+      : unlinkedAccounts.value
+  }
 
   // ── Expand / collapse, shared by every card on the page ─────────────────────
   const expanded = ref<Set<string>>(new Set())
@@ -356,6 +363,30 @@
       }
     } catch (err) {
       toast.error(bankSyncError(err, 'Association impossible'))
+    } finally {
+      savingLink.value = null
+    }
+  }
+
+  /** Open an account for this bank account: named, linked and read at once. */
+  async function createAccount(
+    discovered: DiscoveredAccountDto,
+    input: { name: string; type: AccountType }
+  ): Promise<void> {
+    savingLink.value = discovered.linkId
+    try {
+      const { moved } = await api.createAccountFromLink(
+        discovered.linkId,
+        input
+      )
+      toast.success(
+        moved > 0
+          ? `« ${input.name} » créé, avec ${moved} transaction${moved > 1 ? 's' : ''} déjà reçue${moved > 1 ? 's' : ''}`
+          : `« ${input.name} » créé : il sera lu à la prochaine synchronisation`
+      )
+      await refresh()
+    } catch (err) {
+      toast.error(bankSyncError(err, 'Création impossible'))
     } finally {
       savingLink.value = null
     }
@@ -534,28 +565,11 @@
               passe bancaire ne passe jamais par cette application.
             </template>
             <template v-else>
-              Banque connectée. Pour chaque compte, dites lequel il est ici,
-              puis activez sa lecture : rien n'est lu avant.
+              Banque connectée. Pour chaque compte à lire, créez-le ici ou
+              reliez-le à un compte existant : rien n'est lu avant.
             </template>
           </p>
         </div>
-
-        <InlineAlert
-          v-if="isOnboarding && hasNoAccount"
-          variant="warning"
-          class="mb-6"
-          title="Importez d'abord un export CSV"
-          data-testid="needs-account-first"
-        >
-          Un compte bancaire se relie à un compte d'ici, et c'est l'import qui
-          crée vos comptes. Sans lui, votre banque se connecterait sans pouvoir
-          être lue.
-          <template #actions>
-            <BaseButton to="/import" size="sm" data-testid="import-first">
-              Importer un CSV
-            </BaseButton>
-          </template>
-        </InlineAlert>
 
         <!-- Nothing else bank-related is offered until this user has their
              own application: a "Connecter" button that only produces a
@@ -678,7 +692,8 @@
                       : false
                   "
                   :saving="savingLink === discovered.linkId"
-                  :account-options="accountsStore.sortedAccounts"
+                  :account-options="optionsFor(discovered)"
+                  :taken-names="accountNames"
                   :needs-review-count="
                     discovered.accountId
                       ? needsReviewByAccount.get(discovered.accountId)
@@ -692,6 +707,7 @@
                     askDeletion(accountById.get(discovered.accountId)!)
                   "
                   @assign="value => assign(discovered, value)"
+                  @create="input => createAccount(discovered, input)"
                   @toggle-ingestion="toggleIngestion(discovered)"
                 />
               </ul>
@@ -833,11 +849,14 @@
           </h3>
 
           <p
-            v-if="accountsStore.sortedAccounts.length === 0"
+            v-if="
+              accountsStore.sortedAccounts.length === 0 &&
+              connections.length === 0
+            "
             class="rounded-lg bg-gray-50 p-4 text-sm italic text-gray-500 dark:bg-slate-800 dark:text-gray-400"
           >
-            Aucun compte disponible pour l'instant : ils arrivent avec votre
-            premier import.
+            Aucun compte pour l'instant : ils arrivent avec votre banque, ou
+            avec votre premier import.
           </p>
 
           <ul

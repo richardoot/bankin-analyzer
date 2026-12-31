@@ -25,10 +25,10 @@ Fréquence : une fois, puis la connexion.
 But : avoir des opérations à jour sans y penser. Fréquence : hebdomadaire.
 
 - P2.1 Connecter une banque : `/settings/accounts` → identifiants Enable Banking → banque →
-  autorisation → `/bank-callback` → comptes à lire.
+  autorisation → `/bank-callback` → créer chaque compte, ou le relier à un compte existant.
 - P2.2 Synchroniser : `/accounts` → une banque, ou « Tout synchroniser ».
 - P2.3 Renouveler un consentement expiré.
-- P2.4 Importer un CSV Bankin : `/import` → aperçu → doublons → `/import/recap/:id` → opérations.
+- P2.4 Importer un CSV Bankin : `/import` → aperçu (compte inconnu : lequel est-ce ?) → doublons → `/import/recap/:id` → opérations.
 - P2.5 Annuler : historique des imports, historique des synchronisations.
 - P2.6 Régler un compte : renommer, compte joint, réaffecter, supprimer.
 

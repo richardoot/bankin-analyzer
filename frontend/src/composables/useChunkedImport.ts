@@ -12,6 +12,7 @@ import { api } from '@/lib/api'
 import { computeAllHashes } from '@/lib/hashUtils'
 import type {
   ImportTransactionDto,
+  ImportAccountChoiceDto,
   ImportPreviewResultDto,
   ImportResultDto,
   InternalDuplicateDto,
@@ -263,7 +264,8 @@ export function useChunkedImport() {
    * Pre-deduplicates on client, then sends chunks to server for external duplicate detection.
    */
   async function chunkedPreviewImport(
-    transactions: ImportTransactionDto[]
+    transactions: ImportTransactionDto[],
+    accountChoices: ImportAccountChoiceDto[] = []
   ): Promise<ConsolidatedPreview> {
     progress.value = {
       phase: 'hashing',
@@ -290,7 +292,7 @@ export function useChunkedImport() {
     const results: ImportPreviewResultDto[] = []
 
     for (const [i, chunk] of chunks.entries()) {
-      const result = await api.previewImport(chunk)
+      const result = await api.previewImport(chunk, accountChoices)
       results.push(result)
 
       progress.value = {
@@ -324,12 +326,14 @@ export function useChunkedImport() {
    * @param chosenIndices Duplicates the user asked to import all the same
    * @param importHistoryId Optional import history ID to link transactions to
    * @param alreadyImported Rows the preview found in the account
+   * @param accountChoices Which account each unknown label of the file is
    */
   async function chunkedImportTransactions(
     transactions: ImportTransactionDto[],
     chosenIndices: Set<number> = new Set(),
     importHistoryId?: string,
-    alreadyImported: Set<number> = new Set()
+    alreadyImported: Set<number> = new Set(),
+    accountChoices: ImportAccountChoiceDto[] = []
   ): Promise<ImportResultDto> {
     progress.value = {
       phase: 'hashing',
@@ -375,7 +379,11 @@ export function useChunkedImport() {
             await sleep(delay)
           }
 
-          const result = await api.importTransactions(chunk, importHistoryId)
+          const result = await api.importTransactions(
+            chunk,
+            importHistoryId,
+            accountChoices
+          )
           totalImported += result.imported
           totalDuplicates += result.duplicates
           success = true

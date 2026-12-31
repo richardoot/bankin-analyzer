@@ -2897,7 +2897,7 @@
           :description="
             hasActiveFilters
               ? undefined
-              : 'Commencez par un export CSV Bankin : il crée vos comptes, que votre banque peut ensuite alimenter.'
+              : 'Importez un export CSV Bankin, ou connectez votre banque pour les recevoir chaque nuit.'
           "
         >
           <template #action>
@@ -2910,9 +2910,11 @@
               Réinitialiser les filtres
             </BaseButton>
             <template v-else>
-              <!-- The file first: it creates the accounts a bank is then
-                   matched with. -->
-              <BaseButton to="/import" data-testid="empty-state-import-csv">
+              <BaseButton
+                to="/import"
+                variant="secondary"
+                data-testid="empty-state-import-csv"
+              >
                 Importer un CSV
               </BaseButton>
               <BaseButton

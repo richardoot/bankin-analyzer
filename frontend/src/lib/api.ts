@@ -474,6 +474,19 @@ export interface FilterPreferencesDto {
 // Account types
 export type AccountType = 'STANDARD' | 'JOINT' | 'INVESTMENT'
 
+/** A `Compte` label of an export, and the account it already stands for. */
+export interface ImportLabelDto {
+  label: string
+  accountId: string | null
+  accountName: string | null
+}
+
+/** Which existing account the user says an unknown label is. */
+export interface ImportAccountChoiceDto {
+  label: string
+  accountId: string
+}
+
 export interface AccountDto {
   id: string
   name: string
@@ -2150,6 +2163,25 @@ export const api = {
     return response.json() as Promise<DiscoveredAccountDto>
   },
 
+  /** Open an account here for a bank account, and read it from now on. */
+  async createAccountFromLink(
+    linkId: string,
+    input: { name: string; type: AccountType }
+  ): Promise<{ account: DiscoveredAccountDto; moved: number }> {
+    const response = await fetchWithAuth(
+      `${API_BASE_URL}/bank-sync/links/${linkId}/account`,
+      { method: 'POST', body: JSON.stringify(input) }
+    )
+    if (!response.ok)
+      throw new Error(
+        await readErrorMessage(response, 'Impossible de créer ce compte')
+      )
+    return response.json() as Promise<{
+      account: DiscoveredAccountDto
+      moved: number
+    }>
+  },
+
   /**
    * What correcting a link's account would do, without doing it.
    *
@@ -2227,14 +2259,32 @@ export const api = {
     }
   },
 
+  /** Which account each `Compte` label of an export already stands for. */
+  async getImportLabels(labels: string[]): Promise<ImportLabelDto[]> {
+    const response = await fetchWithAuth(
+      `${API_BASE_URL}/accounts/import-labels`,
+      { method: 'POST', body: JSON.stringify({ labels }) }
+    )
+
+    if (!response.ok) {
+      throw new Error('Impossible de reconnaître les comptes du fichier')
+    }
+
+    return response.json() as Promise<ImportLabelDto[]>
+  },
+
   async previewImport(
-    transactions: ImportTransactionDto[]
+    transactions: ImportTransactionDto[],
+    accountChoices: ImportAccountChoiceDto[] = []
   ): Promise<ImportPreviewResultDto> {
     const response = await fetchWithAuth(
       `${API_BASE_URL}/transactions/import/preview`,
       {
         method: 'POST',
-        body: JSON.stringify({ transactions }),
+        body: JSON.stringify({
+          transactions,
+          ...(accountChoices.length > 0 && { accountChoices }),
+        }),
       }
     )
 
@@ -2247,13 +2297,18 @@ export const api = {
 
   async importTransactions(
     transactions: ImportTransactionDto[],
-    importHistoryId?: string
+    importHistoryId?: string,
+    accountChoices: ImportAccountChoiceDto[] = []
   ): Promise<ImportResultDto> {
     const response = await fetchWithAuth(
       `${API_BASE_URL}/transactions/import`,
       {
         method: 'POST',
-        body: JSON.stringify({ transactions, importHistoryId }),
+        body: JSON.stringify({
+          transactions,
+          importHistoryId,
+          ...(accountChoices.length > 0 && { accountChoices }),
+        }),
       }
     )
 

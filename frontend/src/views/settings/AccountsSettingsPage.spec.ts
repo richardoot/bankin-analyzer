@@ -20,6 +20,7 @@ vi.mock('@/lib/api', () => ({
     updateBankAccountLink: vi.fn(),
     previewLinkReassignment: vi.fn(),
     reassignLink: vi.fn(),
+    createAccountFromLink: vi.fn(),
     syncBankConnection: vi.fn(),
     getBankSyncRuns: vi.fn(),
     getTransactions: vi.fn(),
@@ -268,7 +269,7 @@ describe('AccountsSettingsPage — accounts', () => {
   it('shows an empty state when no account exists', async () => {
     const wrapper = await mountPage({ accounts: [] })
 
-    expect(wrapper.text()).toContain('Aucun compte disponible')
+    expect(wrapper.text()).toContain('Aucun compte pour l')
   })
 
   it('offers nothing bank-related when this user has no Enable Banking application', async () => {
@@ -810,13 +811,72 @@ describe('AccountsSettingsPage — connecting a bank', () => {
     expect(wrapper.find('[data-testid="bank-picker"]').exists()).toBe(true)
   })
 
-  it('asks for an import first when no account could receive the bank', async () => {
-    const bare = await mountPage({ configured: true })
-    expect(bare.find('[data-testid="needs-account-first"]').exists()).toBe(true)
+  it('opens an account from the bank when there is none to match', async () => {
+    vi.mocked(api.createAccountFromLink).mockResolvedValue({
+      account: discoveredAccount({ accountId: 'acc-1', isIngested: true }),
+      moved: 0,
+    })
+    const wrapper = await mountPage({
+      configured: true,
+      connections: [connection()],
+    })
 
-    const ready = await mountPage({ configured: true, accounts: [account()] })
-    expect(ready.find('[data-testid="needs-account-first"]').exists()).toBe(
-      false
+    // Nothing to choose from: the form is there at once, no import needed.
+    expect(wrapper.find('[data-testid="account-select"]').exists()).toBe(false)
+    const form = wrapper.get('[data-testid="create-account-form"]')
+    await form.get('input').setValue(' Courant ')
+    await form
+      .findAll('[role="radio"]')
+      .find(option => option.text() === 'Joint')
+      ?.trigger('click')
+    await form.trigger('submit')
+    await flushPromises()
+
+    expect(api.createAccountFromLink).toHaveBeenCalledWith('link-1', {
+      name: 'Courant',
+      type: 'JOINT',
+    })
+    expect(toastSuccess).toHaveBeenCalledWith(
+      expect.stringContaining('« Courant » créé')
+    )
+  })
+
+  it('offers only the accounts no other bank account has taken', async () => {
+    const wrapper = await mountPage({
+      configured: true,
+      accounts: [
+        account({ id: 'taken', name: 'Pris' }),
+        account({ id: 'free', name: 'Libre' }),
+      ],
+      connections: [
+        connection({
+          accounts: [
+            discoveredAccount({ linkId: 'l1', accountId: 'taken' }),
+            discoveredAccount({ linkId: 'l2' }),
+          ],
+        }),
+      ],
+    })
+
+    const options = wrapper
+      .get('[data-testid="bank-account"] [data-testid="account-select"]')
+      .findAll('option')
+      .map(option => option.text())
+    expect(options).toEqual(['— choisir —', 'Nouveau compte', 'Libre'])
+  })
+
+  it('says in French why an account could not be created', async () => {
+    vi.mocked(api.createAccountFromLink).mockRejectedValue(
+      new Error('An account named "Courant" already exists.')
+    )
+    const wrapper = await mountPage({
+      configured: true,
+      connections: [connection()],
+    })
+    await wrapper.get('[data-testid="create-account-form"]').trigger('submit')
+    await flushPromises()
+    expect(toastError).toHaveBeenCalledWith(
+      expect.stringContaining("Un compte s'appelle déjà « Courant »")
     )
   })
 

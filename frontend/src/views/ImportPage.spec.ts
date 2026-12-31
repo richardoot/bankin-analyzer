@@ -10,6 +10,8 @@ vi.mock('@/lib/api', () => ({
     importTransactions: vi.fn(),
     startImport: vi.fn(),
     finalizeImport: vi.fn(),
+    getImportLabels: vi.fn(),
+    getAccounts: vi.fn(),
   },
 }))
 
@@ -28,6 +30,7 @@ vi.mock('@/lib/hashUtils', () => ({
 }))
 
 import { api } from '@/lib/api'
+import type { AccountDto } from '@/lib/api'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -46,6 +49,10 @@ const router = createRouter({
 describe('ImportPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(api.getAccounts).mockResolvedValue([])
+    vi.mocked(api.getImportLabels).mockImplementation(async labels =>
+      labels.map(label => ({ label, accountId: null, accountName: null }))
+    )
   })
 
   it('should render file upload zone', () => {
@@ -481,7 +488,8 @@ Attente Remb. Danaé";"Oui"
             date: '2024-01-15T00:00:00.000Z',
           }),
         ]),
-        'import-123'
+        'import-123',
+        []
       )
       expect(api.finalizeImport).toHaveBeenCalledWith(
         'import-123',
@@ -618,6 +626,113 @@ Attente Remb. Danaé";"Oui"
         .get('[data-testid="nothing-new-other-file"]')
         .trigger('click')
       expect(wrapper.text()).toContain('Glissez-déposez votre fichier CSV')
+    })
+  })
+
+  describe('an account of the file nobody here knows', () => {
+    const CSV = `Date;Description;Compte;Montant;Catégorie;Sous-Catégorie;Note;Pointée
+"15/01/2024";"Pain";"Perso Bourso";"-5";"Cat";"Sub";"";"Oui"`
+
+    function account(id: string, name: string): AccountDto {
+      return {
+        id,
+        name,
+        type: 'STANDARD',
+        divisor: 1,
+        isExcludedFromBudget: false,
+        isExcludedFromStats: false,
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:00Z',
+      }
+    }
+
+    async function choose() {
+      vi.mocked(api.previewImport).mockResolvedValue({
+        newCount: 1,
+        internalDuplicateCount: 0,
+        externalDuplicateCount: 0,
+        total: 1,
+        internalDuplicates: [],
+        externalDuplicates: [],
+      })
+      vi.mocked(api.startImport).mockRejectedValue(new Error('stop ici'))
+      const wrapper = mount(ImportPage, { global: { plugins: [router] } })
+      const input = wrapper.find('input[type="file"]')
+      Object.defineProperty(input.element, 'files', {
+        value: [new File([CSV], 'export.csv', { type: 'text/csv' })],
+      })
+      await input.trigger('change')
+      await flushPromises()
+      return wrapper
+    }
+    async function submit(wrapper: Awaited<ReturnType<typeof choose>>) {
+      await wrapper
+        .findAll('button')
+        .find(b => b.text().startsWith('Importer'))
+        ?.trigger('click')
+      await flushPromises()
+    }
+    const SELECT = '[data-testid="import-label-select"]'
+
+    it('asks nothing of a first import: it could only be a new account', async () => {
+      const wrapper = await choose()
+      expect(wrapper.find('[data-testid="import-labels"]').exists()).toBe(false)
+      await submit(wrapper)
+      expect(api.previewImport).toHaveBeenCalled()
+    })
+
+    it('waits for an answer, then sends it with the file', async () => {
+      vi.mocked(api.getAccounts).mockResolvedValue([
+        account('a1', 'BoursoBank'),
+      ])
+      const wrapper = await choose()
+      document.body.append(wrapper.element)
+
+      await submit(wrapper)
+      // The question may be off the screen: the focus brings it back.
+      expect(document.activeElement).toBe(wrapper.get(SELECT).element)
+      expect(api.previewImport).not.toHaveBeenCalled()
+      expect(wrapper.text()).toContain("Choisissez un compte avant d'importer.")
+
+      await wrapper.get(SELECT).setValue('a1')
+      await submit(wrapper)
+      expect(api.previewImport).toHaveBeenCalledWith(expect.anything(), [
+        { label: 'Perso Bourso', accountId: 'a1' },
+      ])
+    })
+
+    it('sends no choice for a new account', async () => {
+      vi.mocked(api.getAccounts).mockResolvedValue([
+        account('a1', 'BoursoBank'),
+      ])
+      const wrapper = await choose()
+      await wrapper.get(SELECT).setValue('new')
+      await submit(wrapper)
+      expect(api.previewImport).toHaveBeenCalledWith(expect.anything(), [])
+    })
+
+    it('does not ask about a known one, and says its name here', async () => {
+      vi.mocked(api.getAccounts).mockResolvedValue([
+        account('a1', 'BoursoBank'),
+      ])
+      vi.mocked(api.getImportLabels).mockResolvedValue([
+        { label: 'Perso Bourso', accountId: 'a1', accountName: 'BoursoBank' },
+      ])
+      const wrapper = await choose()
+      expect(wrapper.find(SELECT).exists()).toBe(false)
+      expect(
+        wrapper.get('[data-testid="import-summary-facts"]').text()
+      ).toContain('Perso Bourso (ici « BoursoBank »)')
+    })
+
+    it('imports nothing while it cannot tell which accounts are known', async () => {
+      vi.mocked(api.getImportLabels).mockRejectedValue(
+        new Error('Impossible de reconnaître les comptes du fichier')
+      )
+      const wrapper = await choose()
+      await submit(wrapper)
+      expect(wrapper.text()).toContain('Impossible de reconnaître les comptes')
+      expect(api.previewImport).not.toHaveBeenCalled()
     })
   })
 

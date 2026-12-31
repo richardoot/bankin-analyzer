@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common'
 import { PrismaModule } from '../prisma/prisma.module'
+import { AccountsModule } from '../accounts/accounts.module'
 import { AuthModule } from '../auth/auth.module'
 import { AiSuggestionsModule } from '../ai-suggestions/ai-suggestions.module'
 import { RecurrencesModule } from '../recurrences/recurrences.module'
@@ -10,7 +11,13 @@ import { EnableBankingClient } from './enable-banking.client'
 import { EnableBankingCredentialsService } from './enable-banking-credentials.service'
 
 @Module({
-  imports: [PrismaModule, AuthModule, AiSuggestionsModule, RecurrencesModule],
+  imports: [
+    PrismaModule,
+    AccountsModule,
+    AuthModule,
+    AiSuggestionsModule,
+    RecurrencesModule,
+  ],
   controllers: [BankSyncController, BankSyncScheduleController],
   providers: [
     BankSyncService,
