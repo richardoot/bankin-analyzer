@@ -650,6 +650,14 @@ describe('TransactionsPage — optimistic updates', () => {
     })
   })
 
+  /** What the last confirmation offers to take back. */
+  const lastAction = () => {
+    const action = mockToast.success.mock.lastCall?.[1] as
+      { label: string; run: () => void } | undefined
+    if (!action) throw new Error('the last confirmation offers nothing')
+    return action
+  }
+
   describe('a line edited out of the filter', () => {
     const page = (ids: string[]) => ids.map(id => makeTx({ id }))
     const pointFirst = async (wrapper: VueWrapper) => {
@@ -1105,6 +1113,15 @@ describe('TransactionsPage — optimistic updates', () => {
 
       await wrapper.get('[data-testid="bulk-pointed"]').trigger('click')
       await flushPromises()
+      // Lines nobody has on screen: asked before, never after.
+      expect(api.bulkUpdateTransactions).not.toHaveBeenCalled()
+      expect(wrapper.text()).toContain(
+        'Pointer les 412 transactions du filtre ?'
+      )
+      await wrapper
+        .get('[data-testid="confirm-dialog-confirm"]')
+        .trigger('click')
+      await flushPromises()
 
       const [selection] =
         vi.mocked(api.bulkUpdateTransactions).mock.calls[0] ?? []
@@ -1121,7 +1138,62 @@ describe('TransactionsPage — optimistic updates', () => {
       await wrapper.get('[data-testid="bulk-pointed"]').trigger('click')
       await flushPromises()
 
-      expect(mockToast.success).toHaveBeenCalledWith('3 transactions pointées')
+      expect(mockToast.success).toHaveBeenCalledWith(
+        '3 transactions pointées',
+        expect.objectContaining({ label: 'Annuler' })
+      )
+
+      lastAction().run()
+      await flushPromises()
+      expect(api.bulkUpdateTransactions).toHaveBeenLastCalledWith(
+        { ids: ['tx-0', 'tx-1', 'tx-2'] },
+        { isPointed: false }
+      )
+    })
+
+    it('puts a page moved by mistake back where each line was', async () => {
+      const wrapper = await mountWith([
+        makeTx({ id: 'a', subcategoryId: 'sub-1' }),
+        makeTx({ id: 'b', subcategoryId: 'sub-1' }),
+        makeTx({ id: 'c', categoryId: null }),
+        makeTx({ id: 'd', categoryId: 'cat-2' }),
+      ])
+      vi.mocked(api.bulkUpdateTransactions).mockResolvedValue({ updated: 4 })
+      vi.mocked(api.updateTransaction).mockResolvedValue(makeTx())
+      await selectWholePage(wrapper)
+      wrapper
+        .getComponent({ name: 'BulkCategoryModal' })
+        .vm.$emit('apply', 'cat-2', null)
+      await flushPromises()
+      vi.mocked(api.bulkUpdateTransactions).mockClear()
+
+      lastAction().run()
+      await flushPromises()
+
+      // One request for the two that shared a filing, one for the unfiled;
+      // the line that was already there has nothing to undo.
+      expect(vi.mocked(api.bulkUpdateTransactions).mock.calls).toEqual([
+        [{ ids: ['a', 'b'] }, { categoryId: 'cat-1', subcategoryId: 'sub-1' }],
+      ])
+      expect(vi.mocked(api.updateTransaction).mock.calls).toEqual([
+        ['c', { categoryId: null, subcategoryId: null }],
+      ])
+    })
+
+    it('reloads and explains in French when the filter moved under the selection', async () => {
+      vi.mocked(api.bulkUpdateTransactions).mockRejectedValue(
+        new Error('Selection changed: 3 transactions were shown, 2 match now.')
+      )
+      const wrapper = await mountWithPage(3, 3)
+      await selectWholePage(wrapper)
+      vi.mocked(api.getTransactions).mockClear()
+      await wrapper.get('[data-testid="bulk-pointed"]').trigger('click')
+      await flushPromises()
+
+      expect(api.getTransactions).toHaveBeenCalledOnce()
+      expect(mockToast.error).toHaveBeenCalledWith(
+        expect.stringContaining('La liste a changé')
+      )
     })
 
     it('says so when a bulk pointing fails', async () => {

@@ -1164,8 +1164,60 @@
   }
 
   // Bulk actions
+  /**
+   * Pointing every match of the filter reaches lines that are not on screen
+   * and cannot be put back in one go, unlike a page: it is asked first.
+   */
+  const pointingWholeFilter = ref<boolean | null>(null)
+
+  function requestBulkPointed(pointed: boolean): void {
+    if (isWholeFilterSelected.value) pointingWholeFilter.value = pointed
+    else void bulkTogglePointed(pointed)
+  }
+
+  async function confirmBulkPointed(): Promise<void> {
+    if (pointingWholeFilter.value === null) return
+    await bulkTogglePointed(pointingWholeFilter.value)
+    pointingWholeFilter.value = null
+  }
+
+  /** The ticked rows as they are now — none for a whole filter. */
+  function selectedRows(): TransactionDto[] {
+    if (isWholeFilterSelected.value) return []
+    return transactions.value.filter(tx => selectedIds.value.has(tx.id))
+  }
+
+  async function reportBulkFailure(
+    err: unknown,
+    fallback: string
+  ): Promise<void> {
+    console.error('Bulk update failed:', err)
+    const message = err instanceof Error ? err.message : fallback
+    // The server refuses a filter whose count moved, in English.
+    if (message.startsWith('Selection changed')) {
+      await fetchTransactions()
+      toast.error(
+        'La liste a changé entre-temps, elle vient d’être actualisée. Refaites votre sélection.'
+      )
+      return
+    }
+    toast.error(message)
+  }
+
+  /** Take a bulk action back, then show the list as it is again. */
+  async function undoBulk(requests: () => Promise<unknown>[]): Promise<void> {
+    const results = await Promise.allSettled(requests())
+    await fetchTransactions()
+    if (results.some(r => r.status === 'rejected'))
+      toast.error('Certaines transactions n’ont pas pu être rétablies')
+    else toast.success('Modification annulée')
+  }
+
   async function bulkTogglePointed(pointed: boolean) {
     if (selectedIds.value.size === 0) return
+    const changed = selectedRows()
+      .filter(tx => tx.isPointed !== pointed)
+      .map(tx => tx.id)
 
     try {
       isBulkUpdating.value = true
@@ -1177,21 +1229,61 @@
       await fetchTransactions()
       exitSelectionMode()
       toast.success(
-        pointed
-          ? `${count} ${plural(count, 'transaction')} ${plural(count, 'pointée')}`
-          : `${count} ${plural(count, 'transaction')} ${plural(count, 'dépointée')}`
+        `${count} ${plural(count, 'transaction')} ${plural(count, pointed ? 'pointée' : 'dépointée')}`,
+        changed.length > 0
+          ? {
+              label: 'Annuler',
+              run: () =>
+                void undoBulk(() => [
+                  api.bulkUpdateTransactions(
+                    { ids: changed },
+                    { isPointed: !pointed }
+                  ),
+                ]),
+            }
+          : undefined
       )
     } catch (err) {
-      console.error('Failed to bulk update pointed:', err)
-      toast.error(
-        err instanceof Error
-          ? err.message
-          : 'Échec de la mise à jour du pointage'
-      )
+      await reportBulkFailure(err, 'Échec de la mise à jour du pointage')
     } finally {
       isBulkUpdating.value = false
     }
   }
+
+  /**
+   * The requests that put rows back where they were filed: one per former
+   * category, and one per row that had none (the bulk route takes no « none »).
+   */
+  function refilingRequests(
+    rows: TransactionDto[]
+  ): (() => Promise<unknown>)[] {
+    const groups = new Map<string, TransactionDto[]>()
+    for (const tx of rows) {
+      const key = tx.categoryId
+        ? `${tx.categoryId}/${tx.subcategoryId ?? ''}`
+        : tx.id
+      groups.set(key, [...(groups.get(key) ?? []), tx])
+    }
+    return [...groups.values()].flatMap(group => {
+      const [first] = group
+      if (!first) return []
+      const { categoryId, subcategoryId = null } = first
+      return categoryId
+        ? () =>
+            api.bulkUpdateTransactions(
+              { ids: group.map(tx => tx.id) },
+              { categoryId, subcategoryId }
+            )
+        : () =>
+            api.updateTransaction(first.id, {
+              categoryId: null,
+              subcategoryId: null,
+            })
+    })
+  }
+
+  /** Beyond this many requests, taking back would run into the API's limit. */
+  const MAX_UNDO_REQUESTS = 25
 
   /**
    * What the bulk action applies to. Sending the filter rather than a list of
@@ -1217,6 +1309,13 @@
     subcategoryId: string | null
   ) {
     if (selectedCount.value === 0) return
+    const undo = refilingRequests(
+      selectedRows().filter(
+        tx =>
+          (tx.categoryId ?? null) !== categoryId ||
+          (tx.subcategoryId ?? null) !== subcategoryId
+      )
+    )
 
     try {
       isBulkUpdating.value = true
@@ -1228,13 +1327,16 @@
       exitSelectionMode()
       showBulkCategoryModal.value = false
       toast.success(
-        `${updated} transaction${updated > 1 ? 's' : ''} déplacée${updated > 1 ? 's' : ''}`
+        `${updated} transaction${updated > 1 ? 's' : ''} déplacée${updated > 1 ? 's' : ''}`,
+        undo.length > 0 && undo.length <= MAX_UNDO_REQUESTS
+          ? {
+              label: 'Annuler',
+              run: () => void undoBulk(() => undo.map(request => request())),
+            }
+          : undefined
       )
     } catch (err) {
-      console.error('Failed to bulk update category:', err)
-      // Carries the server's message when the selection went stale, which the
-      // user can act on: refresh and try again.
-      toast.error(err instanceof Error ? err.message : 'Échec du déplacement')
+      await reportBulkFailure(err, 'Échec du déplacement')
     } finally {
       isBulkUpdating.value = false
     }
@@ -1876,7 +1978,16 @@
     }))
 
     const ok = await tagsStore.detachFromTransaction(tagId, tx.id)
-    if (!ok) patchRow(tx.id, row => ({ ...row, tags: previous }))
+    if (!ok) {
+      patchRow(tx.id, row => ({ ...row, tags: previous }))
+      return
+    }
+    // One tap on a small cross: an event's total changes with it.
+    const name = previous.find(t => t.id === tagId)?.name
+    toast.success(`Étiquette « ${name ?? ''} » retirée`, {
+      label: 'Annuler',
+      run: () => void handleAttachTag(tx, tagId),
+    })
   }
 
   async function handleCreateTag(
@@ -2438,7 +2549,7 @@
               class="flex-1 lg:flex-none"
               :disabled="isBulkUpdating"
               data-testid="bulk-pointed"
-              @click="bulkTogglePointed(true)"
+              @click="requestBulkPointed(true)"
             >
               <IconCheck class="h-4 w-4" />
               Pointer
@@ -2449,7 +2560,7 @@
               class="flex-1 lg:flex-none"
               :disabled="isBulkUpdating"
               data-testid="bulk-unpointed"
-              @click="bulkTogglePointed(false)"
+              @click="requestBulkPointed(false)"
             >
               <IconClose class="h-4 w-4" />
               Dépointer
@@ -2807,6 +2918,18 @@
       }}</span>
       ({{ formatCurrency(reimbursementToDelete?.amount ?? 0) }}) ne sera plus
       suivi.
+    </ConfirmDialog>
+
+    <ConfirmDialog
+      :open="pointingWholeFilter !== null"
+      :title="`${pointingWholeFilter ? 'Pointer' : 'Dépointer'} les ${matchingCount} transactions du filtre ?`"
+      :confirm-label="pointingWholeFilter ? 'Pointer' : 'Dépointer'"
+      :loading="isBulkUpdating"
+      @confirm="confirmBulkPointed"
+      @cancel="pointingWholeFilter = null"
+    >
+      Toutes les pages sont concernées, et l'état actuel de chaque transaction
+      ne pourra pas être rétabli d'un coup.
     </ConfirmDialog>
 
     <TransactionReimbursementModal
