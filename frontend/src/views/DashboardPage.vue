@@ -498,7 +498,7 @@
       >
         <EmptyState
           title="Aucune transaction pour l'instant"
-          description="Importez vos transactions depuis un export CSV Bankin, ou connectez votre banque pour les synchroniser automatiquement."
+          description="Importez vos transactions depuis un export CSV Bankin, ou connectez votre banque pour les recevoir chaque nuit : la mise en place, guidée, demande de créer une application Enable Banking à votre nom."
         >
           <template #icon>
             <svg

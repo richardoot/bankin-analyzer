@@ -424,6 +424,19 @@ describe('TransactionsPage — optimistic updates', () => {
       expect(wrapper.text()).toContain('Cafe')
     })
 
+    it('offers both ways in to someone who has no transaction yet', async () => {
+      vi.mocked(api.getTransactions).mockResolvedValueOnce({
+        data: [],
+        meta: { ...defaultPaginationMeta, total: 0 },
+      })
+      const wrapper = await mountPage()
+
+      const bank = wrapper.find('[data-testid="empty-state-connect-bank"]')
+      const csv = wrapper.find('[data-testid="empty-state-import-csv"]')
+      expect(bank.attributes('href')).toBe('/settings/accounts')
+      expect(csv.attributes('href')).toBe('/import')
+    })
+
     it('keeps the last list under the error and retries on demand', async () => {
       const wrapper = await mountPage()
 

@@ -12,7 +12,7 @@
 </script>
 
 <template>
-  <div class="py-12 text-center">
+  <div class="px-4 py-12 text-center">
     <div
       v-if="$slots.icon"
       class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gray-100 text-gray-400 dark:bg-slate-800 dark:text-gray-500"
@@ -28,7 +28,7 @@
     >
       {{ description }}
     </p>
-    <div v-if="$slots.action" class="mt-4 flex justify-center gap-3">
+    <div v-if="$slots.action" class="mt-4 flex flex-wrap justify-center gap-3">
       <slot name="action" />
     </div>
   </div>
