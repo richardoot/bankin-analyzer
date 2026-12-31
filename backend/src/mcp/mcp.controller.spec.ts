@@ -881,7 +881,7 @@ describe('McpController', () => {
   describe('get_persons tool', () => {
     it('returns id and name only', async () => {
       mockPersonsService.findAllByUser.mockResolvedValue([
-        { id: 'person-1', name: 'Danaé', email: 'danae@example.com' },
+        { id: 'person-1', name: 'Danaé', userId: mockUser.id },
       ])
       const tools = await registerTools()
 
