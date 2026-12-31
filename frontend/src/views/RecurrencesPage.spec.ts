@@ -307,8 +307,7 @@ describe('RecurrencesPage', () => {
     expect(decide).not.toHaveBeenCalled()
     const dialog = document.body.querySelector('[role="dialog"]')
     expect(dialog?.textContent).toContain('Netflix')
-    // It has a name of its own, which a dismissal taken back loses.
-    expect(dialog?.textContent).toContain('sans le nom')
+    expect(dialog?.textContent).toContain('permet de la rétablir.')
     confirmDialog()
     await flushPromises()
 
@@ -332,7 +331,7 @@ describe('RecurrencesPage', () => {
     }
     const wrapper = await mountPage(listOf([rent], { dismissed: [setAside] }))
     const forget = vi
-      .spyOn(api, 'deleteSubscription')
+      .spyOn(api, 'restoreSubscription')
       .mockResolvedValue(listOf([recurrence(), rent]))
 
     await wrapper.find('[data-testid="restore-recurrence"]').trigger('click')
@@ -651,7 +650,7 @@ describe('RecurrencesPage', () => {
       wrapper.get('[data-testid="recurrence-dismissed"]').text()
     ).toContain('Martin Paul')
 
-    vi.spyOn(api, 'deleteSubscription').mockResolvedValue(
+    vi.spyOn(api, 'restoreSubscription').mockResolvedValue(
       listOf([{ ...rent, status: 'STOPPED' }])
     )
     await wrapper.get('[data-testid="restore-recurrence"]').trigger('click')

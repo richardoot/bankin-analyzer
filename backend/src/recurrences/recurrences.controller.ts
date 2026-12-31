@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
   Post,
   Put,
@@ -98,6 +99,20 @@ export class RecurrencesController {
     @Param('transactionId') transactionId: string
   ): Promise<RecurrenceListDto> {
     return this.recurrencesService.unlink(user.id, transactionId)
+  }
+
+  @Post('subscriptions/:id/restore')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Take a dismissal back, keeping the name, rhythm and payments the user gave',
+  })
+  @ApiResponse({ status: 200, type: RecurrenceListDto })
+  async restoreSubscription(
+    @CurrentUser() user: User,
+    @Param('id') id: string
+  ): Promise<RecurrenceListDto> {
+    return this.recurrencesService.restoreSubscription(user.id, id)
   }
 
   @Delete('subscriptions/:id')

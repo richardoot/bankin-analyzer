@@ -684,7 +684,12 @@ function labelsOf(lines: Line[]): string[] {
 function toRecurrence(
   chain: Chain,
   status: RecurrenceStatus,
-  subscription: SubscriptionInput | null
+  subscription: SubscriptionInput | null,
+  /**
+   * The lines the series is named after: its own, without the ones attached
+   * by hand. Attaching a payment under another label must not rename it.
+   */
+  namedAfter: Line[] = chain.lines
 ): DetectedRecurrence {
   const latest = lastLine(chain.lines)
   const rule = PERIODS[chain.period]
@@ -693,7 +698,7 @@ function toRecurrence(
     merchantKey: chain.merchant.key,
     amountBucket: bucketOf(latest.amount),
     label: labelOf(chain.lines),
-    name: subscription?.name ?? serviceName(labelsOf(chain.lines)),
+    name: subscription?.name ?? serviceName(labelsOf(namedAfter)),
     categoryId: latest.categoryId,
     subcategoryId: latest.subcategoryId,
     period: chain.period,
@@ -843,7 +848,9 @@ export function detect(
     if (subscription) {
       assigned.add(subscription.id)
       const extended = attachLinks(chain, linkedTo(subscription.id), now)
-      results.push(toRecurrence(extended.chain, extended.status, subscription))
+      results.push(
+        toRecurrence(extended.chain, extended.status, subscription, chain.lines)
+      )
     } else {
       results.push(toRecurrence(chain, status, null))
     }
