@@ -100,7 +100,8 @@ Rares ou d'administration ; recensés, hors de cette passe.
 
 - S1 Tenir ses catégories : créer, renommer, attributs, icônes, supprimer (`/settings/categories`).
 - S2 Migrer d'anciennes catégories vers le catalogue (`/settings/categories/migration`).
-- S3 Régler l'application : thème, réglages généraux (`/settings/general`).
+- S3 Régler l'application : `/settings/general` → thème (ce navigateur ; aussi dans la barre du
+  haut), import des catégories (le compte, prochains imports de fichier).
 - S4 Son profil : se déconnecter, supprimer son compte (`/profile`).
 - S5 Autoriser une application tierce à lire ses données (`/oauth/consent`).
 - S6 Lire les pages légales (`/privacy`, `/terms`).
