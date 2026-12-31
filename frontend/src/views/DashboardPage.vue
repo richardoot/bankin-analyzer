@@ -21,13 +21,14 @@
   import { transactionsLink } from '@/lib/transactionsLink'
   import { DASHBOARD_THRESHOLDS } from '@/lib/dashboardThresholds'
   import SectionLabel from '@/components/ui/SectionLabel.vue'
-  import type { TrendsResponseDto } from '@/lib/api'
+  import type { StructureSegment, TrendsResponseDto } from '@/lib/api'
   import TransactionsLink from '@/components/ui/TransactionsLink.vue'
   import InlineAlert from '@/components/ui/InlineAlert.vue'
   import BaseButton from '@/components/ui/BaseButton.vue'
   import BaseCard from '@/components/ui/BaseCard.vue'
   import ReadingMenu from '@/components/dashboard/ReadingMenu.vue'
   import MonthBand from '@/components/dashboard/MonthBand.vue'
+  import { useReturnPlace } from '@/composables/useReturnPlace'
   import { useMonthData } from '@/composables/useMonthData'
   import { useAccountsStore } from '@/stores/accounts'
   import { useMediaQuery } from '@/composables/useMediaQuery'
@@ -175,6 +176,11 @@
     )
   }
 
+  /** The months the trends' total may read: a custom range may cut into one. */
+  const wholeMonths = computed(() =>
+    filtersStore.timePeriod === 'custom' ? undefined : monthlyData.value
+  )
+
   /** « Où part l'argent · novembre 2025 à octobre 2026 ». */
   const whereTitle = computed(() =>
     periodRangeLabel.value
@@ -190,11 +196,6 @@
       : `Les ${n} catégories, les plus lourdes en tête`
   })
 
-  onMounted(() => {
-    fetchData()
-    void fetchMonth()
-  })
-
   /**
    * « Revenus et dépenses par mois » is a native `details`: open by
    * default on a desk, folded below `sm` (agent-os/product/dashboard-refonte.md,
@@ -202,7 +203,35 @@
    * toggle so a tap is never undone by a render.
    */
   const isPhone = useMediaQuery('(max-width: 639.98px)')
-  const chartsOpen = ref(!isPhone.value)
+  /** What is unfolded on the page. */
+  interface OpenedParts {
+    categories: string[]
+    structure: Record<'nature' | 'rhythm', StructureSegment | null>
+    events: boolean
+    todo: boolean
+    charts: boolean
+  }
+  /** What a figure's transactions are left from, and found again on Back. */
+  const { left, restore } = useReturnPlace((): OpenedParts => ({
+    categories: openedCategories.value,
+    structure: openedStructure.value,
+    events: eventsOpen.value,
+    todo: todoExpanded.value,
+    charts: chartsOpen.value,
+  }))
+  const openedCategories = ref<string[]>(left?.categories ?? [])
+  const openedStructure = ref<OpenedParts['structure']>(
+    left?.structure ?? { nature: null, rhythm: null }
+  )
+  const eventsOpen = ref(left?.events ?? false)
+  const todoExpanded = ref(left?.todo ?? false)
+  const chartsOpen = ref(left?.charts ?? !isPhone.value)
+
+  onMounted(() => {
+    void fetchMonth()
+    void fetchData().then(restore)
+  })
+
   function onChartsToggle(event: Event): void {
     chartsOpen.value = (event.target as HTMLDetailsElement).open
   }
@@ -237,7 +266,7 @@
         <!-- The ways of reading the figures, behind one button that says
              which one is on. -->
         <ReadingMenu
-          v-if="!showFullLoader"
+          v-if="hasAnyData || (error && !showFullLoader)"
           v-model:breakdown-mode="breakdownMode"
           v-model:deduct-reimbursements="deductReimbursements"
           v-model:deduct-pending-reimbursements="deductPendingReimbursements"
@@ -311,6 +340,8 @@
           :deduct-reimbursements="deductReimbursements"
           :deduct-pending-reimbursements="deductPendingReimbursements"
           :category-names="expenseCategoryNames"
+          :months="wholeMonths"
+          data-place="trends"
           @loaded="trendsData = $event"
         />
 
@@ -319,6 +350,7 @@
              categories, the summary lines. -->
         <section
           data-testid="dashboard-where-section"
+          data-place="where"
           aria-labelledby="dashboard-where-title"
           class="mb-10"
         >
@@ -345,6 +377,7 @@
           >
             <StructureLines
               v-if="spendingStructure && everydaySpendingStructure"
+              v-model:open="openedStructure"
               :actual="spendingStructure"
               :everyday="everydaySpendingStructure"
               :reading="breakdownMode"
@@ -361,6 +394,7 @@
                  there, the chart is one tap away. -->
             <details
               data-testid="dashboard-charts-section"
+              data-place="charts"
               class="group"
               :open="chartsOpen"
               @toggle="onChartsToggle"
@@ -413,6 +447,7 @@
                 {{ categoriesSubtitle }}
               </p>
               <CategoryBreakdownList
+                v-model:expanded="openedCategories"
                 :categories="expenseCategoriesDetailed"
                 :month-labels="monthLabels"
                 :total="displayedTotalExpenses"
@@ -423,6 +458,8 @@
             </div>
 
             <PeriodSummaryLines
+              v-model:events-open="eventsOpen"
+              data-place="summary"
               :average-income="averageMonthlyIncome"
               :average-savings="averageMonthlySavings"
               :period-months="periodMonths"
@@ -442,7 +479,12 @@
              envelope over, a charge that moved. Richard's choice of
              2026-10-25: the page reads first, the chores come after.
              Renders nothing when nothing is to do. -->
-        <TodoCard class="mb-8" :items="todoItems" />
+        <TodoCard
+          v-model:expanded="todoExpanded"
+          class="mb-8"
+          data-place="todo"
+          :items="todoItems"
+        />
       </template>
 
       <!-- A quiet period, for a user who has data elsewhere in time, or a

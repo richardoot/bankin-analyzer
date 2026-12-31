@@ -561,6 +561,40 @@ describe('useDashboardData — smoothed purchases', () => {
   })
 })
 
+describe('useDashboardData — the order of the categories', () => {
+  it('follows the amounts of the reading shown', async () => {
+    const category = (
+      name: string,
+      amount: number,
+      everydayAmount: number
+    ) => ({
+      categoryId: name,
+      category: name,
+      amount,
+      transactionCount: 1,
+      everydayAmount,
+      exceptionalAmount: amount - everydayAmount,
+    })
+    vi.mocked(api.getDashboardSummary).mockResolvedValue({
+      monthlyData: [],
+      monthLabels: [],
+      expensesByCategory: [
+        category('Shopping', 900, 300),
+        category('Santé', 500, 500),
+      ],
+      incomeByCategory: [],
+    } as unknown as DashboardSummaryDto)
+    const data = useDashboardData()
+    await data.fetchData()
+    const names = () =>
+      data.expenseCategoriesDetailed.value.map(c => c.category)
+
+    expect(names()).toEqual(['Santé', 'Shopping'])
+    data.breakdownMode.value = 'real'
+    expect(names()).toEqual(['Shopping', 'Santé'])
+  })
+})
+
 describe('useDashboardData — the closed months', () => {
   beforeEach(() => {
     vi.clearAllMocks()
