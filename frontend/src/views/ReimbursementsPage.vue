@@ -481,6 +481,7 @@
         <BaseButton
           variant="tinted"
           size="sm"
+          class="shrink-0 whitespace-nowrap"
           @click="exportReimbursementsToPdf(summaryByPerson, totalDue)"
         >
           <IconDocumentDownload class="h-4 w-4" />
@@ -495,10 +496,10 @@
           class="border border-gray-200 dark:border-slate-700 rounded-lg p-4"
         >
           <!-- Person header -->
-          <div class="flex items-center justify-between mb-2">
-            <div class="flex items-center gap-3">
+          <div class="flex items-center justify-between gap-3 mb-2">
+            <div class="flex min-w-0 items-center gap-3">
               <div
-                class="h-10 w-10 bg-debt-100 dark:bg-debt-900/30 rounded-full flex items-center justify-center"
+                class="h-10 w-10 shrink-0 bg-debt-100 dark:bg-debt-900/30 rounded-full flex items-center justify-center"
               >
                 <span
                   class="text-lg font-semibold text-debt-700 dark:text-debt-300"
@@ -518,7 +519,7 @@
             </div>
             <!-- The figure that matters is what is still owed: it is what
                  the lines add up to and what the grand total sums. -->
-            <div class="text-right">
+            <div class="shrink-0 text-right whitespace-nowrap">
               <div
                 class="text-lg font-bold text-debt-700 dark:text-debt-400"
                 data-testid="person-remaining"
@@ -708,10 +709,13 @@
               @click="openSettlementModal(person.personId, person.personName)"
             >
               <IconCheckCircle class="h-4 w-4" />
-              Enregistrer un règlement ({{
-                formatCurrency(person.totalRemaining)
-              }}
-              en attente)
+              <!-- On a phone the amount stays just above, in the card. -->
+              <span>
+                Enregistrer un règlement
+                <span class="max-sm:hidden" data-testid="settle-amount">
+                  ({{ formatCurrency(person.totalRemaining) }} en attente)
+                </span>
+              </span>
             </BaseButton>
           </div>
         </div>
@@ -844,7 +848,7 @@
           :disabled="!newPersonName.trim()"
           :loading="isAddingPerson"
         >
-          <span v-if="isAddingPerson">Ajout...</span>
+          <span v-if="isAddingPerson">Ajout…</span>
           <span v-else>Ajouter</span>
         </BaseButton>
       </form>
@@ -870,7 +874,7 @@
               d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
             />
           </svg>
-          <span>Chargement...</span>
+          <span>Chargement…</span>
         </div>
       </div>
 

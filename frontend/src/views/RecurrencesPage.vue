@@ -474,7 +474,7 @@
                 {{ group.title }}
               </h2>
               <span
-                class="inline-flex items-center gap-1 text-sm tabular-nums text-gray-600 dark:text-gray-400"
+                class="inline-flex shrink-0 items-center gap-1 text-sm whitespace-nowrap tabular-nums text-gray-600 dark:text-gray-400"
               >
                 {{ formatCurrency(group.monthlyTotal) }} / mois
                 <TransactionsLink
@@ -523,11 +523,11 @@
                   </span>
                   <span
                     v-if="row.name !== row.label"
-                    class="block truncate text-[11px] text-gray-400 dark:text-gray-500"
+                    class="block text-xs break-words text-gray-500 sm:truncate dark:text-gray-400"
                     >{{ row.label }}</span
                   >
                   <span
-                    class="block truncate text-xs text-gray-500 dark:text-gray-400"
+                    class="block text-xs text-gray-500 sm:truncate dark:text-gray-400"
                   >
                     {{
                       row.subcategoryName ??
@@ -551,7 +551,9 @@
                   >
                     <IconPencil />
                   </BaseIconButton>
-                  <div class="min-w-0 flex-1 text-right sm:flex-none">
+                  <div
+                    class="min-w-0 flex-1 text-right sm:min-w-40 sm:flex-none"
+                  >
                     <span
                       class="block tabular-nums font-medium text-gray-900 dark:text-gray-100"
                       >{{ formatCurrency(row.amount) }}
@@ -717,11 +719,11 @@
                   </span>
                   <span
                     v-if="row.name !== row.label"
-                    class="block truncate text-[11px] text-gray-400 dark:text-gray-500"
+                    class="block text-xs break-words text-gray-500 sm:truncate dark:text-gray-400"
                     >{{ row.label }}</span
                   >
                   <span
-                    class="block truncate text-xs text-gray-500 dark:text-gray-400"
+                    class="block text-xs text-gray-500 sm:truncate dark:text-gray-400"
                   >
                     {{
                       row.subcategoryName ??
@@ -746,7 +748,9 @@
                   >
                     <IconPencil />
                   </BaseIconButton>
-                  <div class="min-w-0 flex-1 text-right sm:flex-none">
+                  <div
+                    class="min-w-0 flex-1 text-right sm:min-w-40 sm:flex-none"
+                  >
                     <span
                       class="block tabular-nums font-medium text-gray-900 dark:text-gray-100"
                       >{{ formatCurrency(row.totalPaid) }}</span

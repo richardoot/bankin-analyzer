@@ -189,7 +189,7 @@
       >
         {{ title }}
       </h2>
-      <p class="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400">
+      <p class="text-xs text-gray-500 dark:text-gray-400">
         L'habitude est la médiane des six mois clos précédents
       </p>
     </header>
@@ -246,9 +246,7 @@
         >
           {{ euros(data.spent) }}
         </p>
-        <p
-          class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] sm:text-xs"
-        >
+        <p class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs">
           <span
             class="inline-flex max-w-full items-center rounded-md px-2 py-0.5 font-semibold tabular-nums sm:rounded-full sm:whitespace-nowrap"
             :class="STATE_BADGE_CLASSES[spentTile.tone]"
@@ -263,7 +261,7 @@
           >
         </p>
         <p
-          class="text-[11px] sm:text-xs text-gray-500 tabular-nums dark:text-gray-400"
+          class="text-xs text-gray-500 tabular-nums dark:text-gray-400"
           data-testid="month-detail-spent"
         >
           {{ spentTile.detail }}
@@ -297,7 +295,7 @@
         >
           {{ euros(data.incomeReceived) }}
         </p>
-        <p class="text-[11px] sm:text-xs">
+        <p class="text-xs">
           <span
             class="inline-flex max-w-full items-center rounded-md px-2 py-0.5 font-semibold tabular-nums sm:rounded-full sm:whitespace-nowrap"
             :class="STATE_BADGE_CLASSES.neutral"
@@ -308,7 +306,7 @@
         </p>
         <p
           v-if="incomeTile.detail"
-          class="text-[11px] sm:text-xs text-gray-500 tabular-nums dark:text-gray-400"
+          class="text-xs text-gray-500 tabular-nums dark:text-gray-400"
         >
           {{ incomeTile.detail }}
         </p>
@@ -341,7 +339,7 @@
         >
           {{ euros(data.upcomingTotal) }}
         </p>
-        <p class="text-[11px] sm:text-xs">
+        <p class="text-xs">
           <span
             class="inline-flex max-w-full items-center rounded-md px-2 py-0.5 font-semibold tabular-nums sm:rounded-full sm:whitespace-nowrap"
             :class="STATE_BADGE_CLASSES.neutral"
@@ -352,7 +350,7 @@
         </p>
         <ul
           v-if="upcomingTile.names.length > 0"
-          class="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400"
+          class="text-xs text-gray-500 dark:text-gray-400"
           data-testid="month-upcoming-names"
         >
           <li
@@ -373,7 +371,7 @@
         </ul>
         <RouterLink
           to="/recurrences"
-          class="relative mt-auto self-start pt-1 text-[11px] font-medium text-primary-700 sm:text-xs pointer-coarse:before:absolute pointer-coarse:before:-inset-x-1 pointer-coarse:before:-inset-y-3 pointer-coarse:before:content-[''] underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-primary-400"
+          class="relative mt-auto self-start pt-1 text-xs font-medium text-primary-700 pointer-coarse:before:absolute pointer-coarse:before:-inset-x-1 pointer-coarse:before:-inset-y-3 pointer-coarse:before:content-[''] underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-primary-400"
           data-testid="month-link-recurrences"
         >
           Les récurrences →
@@ -402,7 +400,7 @@
             data.remainingToLive === null ? '—' : euros(data.remainingToLive)
           }}
         </p>
-        <p v-if="remainingTile.badge" class="text-[11px] sm:text-xs">
+        <p v-if="remainingTile.badge" class="text-xs">
           <span
             class="inline-flex max-w-full items-center rounded-md px-2 py-0.5 font-semibold tabular-nums sm:rounded-full sm:whitespace-nowrap"
             :class="
@@ -415,7 +413,7 @@
             >{{ remainingTile.badge }}</span
           >
         </p>
-        <p class="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400">
+        <p class="text-xs text-gray-500 dark:text-gray-400">
           Revenus attendus − dépensé − à venir
         </p>
       </article>

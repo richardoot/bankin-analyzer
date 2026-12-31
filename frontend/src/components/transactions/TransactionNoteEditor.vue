@@ -29,7 +29,7 @@
       v-model="model"
       type="text"
       aria-label="Note de la transaction"
-      :placeholder="dense ? 'Ajouter une note...' : undefined"
+      :placeholder="dense ? 'Ajouter une note…' : undefined"
       class="flex-1 border border-primary-300 dark:border-primary-600 rounded-lg bg-white dark:bg-slate-700 text-gray-900 dark:text-gray-100 focus:ring-1 focus:ring-primary-500"
       :class="dense ? 'px-2.5 py-1.5 text-xs' : 'px-2 py-1 text-sm rounded'"
       @keyup.enter="emit('save')"

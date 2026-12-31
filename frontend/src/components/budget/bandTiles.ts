@@ -47,14 +47,13 @@ export const BADGE =
   'inline-flex max-w-full items-center rounded-md px-2 py-0.5 font-semibold tabular-nums sm:rounded-full sm:whitespace-nowrap'
 
 /** The line that holds a badge, and its note after it. */
-export const BADGE_LINE = 'text-[11px] sm:text-xs'
+export const BADGE_LINE = 'text-xs'
 
-export const DETAIL =
-  'text-[11px] sm:text-xs text-gray-500 tabular-nums dark:text-gray-400'
+export const DETAIL = 'text-xs text-gray-500 tabular-nums dark:text-gray-400'
 
 /** A tile's way on — to a row, to edit mode — a link, 44 px under a thumb. */
 export const LINK =
-  "relative mt-auto self-start pt-1 text-[11px] font-medium text-primary-700 sm:text-xs pointer-coarse:before:absolute pointer-coarse:before:-inset-x-1 pointer-coarse:before:-inset-y-3 pointer-coarse:before:content-[''] underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-primary-400"
+  "relative mt-auto self-start pt-1 text-xs font-medium text-primary-700 pointer-coarse:before:absolute pointer-coarse:before:-inset-x-1 pointer-coarse:before:-inset-y-3 pointer-coarse:before:content-[''] underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-primary-400"
 
 /** The four tiles: two by two on a phone, four in a row from `md`. */
 export const TILES_GRID = 'grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4'

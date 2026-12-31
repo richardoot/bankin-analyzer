@@ -20,10 +20,10 @@
  *              eleven lines and nothing else.
  *   red        DANGER and the NEGATIVE. Destructive actions (BaseButton
  *              danger / danger-outline, BaseIconButton danger — only for
- *              what deletes or undoes), errors, expenses, and every overrun:
- *              an envelope, a month or a reserve over budget, savings below
- *              zero. An overrun is red everywhere, never amber — amber
- *              already means « exceptional » on the same budget rows.
+ *              what deletes or undoes), errors, and expenses outside the
+ *              dashboard and the budget. On those two pages red never
+ *              carries a figure: an overrun there is amber (see below, and
+ *              design-system.md § 5.5).
  *   green      DATA, the POSITIVE: income, money received, a debt settled,
  *              a positive saving or margin, an import that went through,
  *              success messages. Never an action: a confirming button is
@@ -32,8 +32,11 @@
  *              marker such as « À migrer » or « à réaffecter », duplicates
  *              to decide) and the EXCEPTIONAL data: exceptional expenses,
  *              event tags and projects, their extra cost, the running month
- *              whose figures are still partial. Never an action, never a
- *              focus ring. Text is 700 on light, 300-400 on dark.
+ *              whose figures are still partial. On the dashboard and the
+ *              budget it is also the OVERRUN: a rise above the habit, an
+ *              envelope, a month or a reserve over budget, savings below
+ *              zero (lib/stateTints.ts). Never an action, never a focus
+ *              ring. Text is 700 on light, 300-400 on dark.
  *   debt-*     DATA of reimbursements: what someone owes — amounts due, a
  *              person's avatar, « Partiel », the pending badge and edge on a
  *              transaction. An alias of amber so a debt keeps its warmth,

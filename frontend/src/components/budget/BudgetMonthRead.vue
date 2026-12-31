@@ -3,6 +3,7 @@
   import SegmentedControl from '@/components/ui/SegmentedControl.vue'
   import type { SegmentedOption } from '@/components/ui/SegmentedControl.vue'
   import BaseModal from '@/components/ui/BaseModal.vue'
+  import IconChevronDown from '@/components/icons/IconChevronDown.vue'
   import IconCheck from '@/components/icons/IconCheck.vue'
   import { useMediaQuery } from '@/composables/useMediaQuery'
 
@@ -62,7 +63,7 @@
         @click="sheetOpen = true"
       >
         Mois lu : {{ selectedWord }}
-        <span aria-hidden="true" class="text-xs">▾</span>
+        <IconChevronDown class="h-4 w-4" />
       </button>
       <BaseModal
         :open="sheetOpen"

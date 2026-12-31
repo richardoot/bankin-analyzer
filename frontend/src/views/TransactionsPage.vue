@@ -35,7 +35,7 @@
   import SkeletonBlock from '@/components/ui/SkeletonBlock.vue'
   import BaseButton from '@/components/ui/BaseButton.vue'
   import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
-  import { formatCurrency, formatDate } from '@/lib/formatters'
+  import { formatCurrency, formatDate, plural } from '@/lib/formatters'
   import {
     EXCEPTIONAL_LABEL,
     NATURE_LABEL,
@@ -582,6 +582,20 @@
     }
     return chips
   })
+
+  /** Active filters whose control sits behind « Plus de filtres ». */
+  const moreFiltersCount = computed(
+    () =>
+      [
+        selectedTag.value !== null,
+        exceptionalFilter.value !== null,
+        natureFilter.value !== null,
+        rhythmFilter.value !== null,
+        amountMin.value !== '' || amountMax.value !== '',
+        amortizedFilter.value,
+        needsBankReview.value,
+      ].filter(Boolean).length
+  )
 
   function removeFilterChip(key: string): void {
     switch (key) {
@@ -1162,8 +1176,8 @@
       exitSelectionMode()
       toast.success(
         pointed
-          ? `${count} transaction(s) pointée(s)`
-          : `${count} transaction(s) dépointée(s)`
+          ? `${count} ${plural(count, 'transaction')} ${plural(count, 'pointée')}`
+          : `${count} ${plural(count, 'transaction')} ${plural(count, 'dépointée')}`
       )
     } catch (err) {
       console.error('Failed to bulk update pointed:', err)
@@ -1889,6 +1903,7 @@
       data-testid="transactions-filter-area"
       class="mb-6"
       :active-count="activeFilterChips.length"
+      :more-active-count="moreFiltersCount"
     >
       <!-- Keyword search bar -->
       <template #search>
@@ -1908,19 +1923,21 @@
       </template>
 
       <!-- Filter groups: each control carries an uppercase label so the
-             different filters can be told apart at a glance. Naturally paired
-             ranges (dates, amounts) are grouped with an inline separator, and
-             vertical rules cluster the three families. -->
+             different filters can be told apart at a glance. The everyday
+             ones, on one row of a desk; the others are in #more below. -->
       <div
-        class="grid grid-cols-2 gap-x-3 gap-y-3 md:flex md:flex-wrap md:items-end md:gap-x-4 md:gap-y-3"
+        class="grid grid-cols-2 gap-x-3 gap-y-3 md:flex md:flex-wrap md:items-end md:gap-x-3 md:gap-y-3"
       >
         <!-- Type -->
         <div class="flex flex-col gap-1">
-          <SectionLabel as="span">Type</SectionLabel>
+          <SectionLabel as="label" for="transactions-filter-type"
+            >Type</SectionLabel
+          >
           <select
+            id="transactions-filter-type"
             v-model="typeFilter"
             data-testid="transactions-type-filter"
-            class="h-11 md:h-9 w-full md:w-36 px-3 border border-gray-300 dark:border-slate-600 rounded-lg text-base md:text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-primary-500"
+            class="h-11 md:h-9 w-full md:w-32 px-3 border border-gray-300 dark:border-slate-600 rounded-lg text-base md:text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-primary-500"
           >
             <option value="ALL">Toutes</option>
             <option value="EXPENSE">Dépenses</option>
@@ -1931,8 +1948,11 @@
 
         <!-- Category -->
         <div class="flex flex-col gap-1">
-          <SectionLabel as="span">Catégorie</SectionLabel>
+          <SectionLabel as="label" for="transactions-filter-category"
+            >Catégorie</SectionLabel
+          >
           <select
+            id="transactions-filter-category"
             v-model="selectedCategory"
             data-testid="transactions-category-filter"
             class="h-11 md:h-9 w-full md:w-40 px-3 border border-gray-300 dark:border-slate-600 rounded-lg text-base md:text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-primary-500"
@@ -1951,16 +1971,11 @@
 
         <!-- Subcategory: locked until a category narrows down the choices -->
         <div class="flex flex-col gap-1">
-          <span
-            class="text-[11px] font-semibold uppercase tracking-wide"
-            :class="
-              hasRealCategory
-                ? 'text-gray-500 dark:text-gray-400'
-                : 'text-gray-300 dark:text-gray-600'
-            "
-            >Sous-catégorie</span
+          <SectionLabel as="label" for="transactions-filter-subcategory"
+            >Sous-catégorie</SectionLabel
           >
           <select
+            id="transactions-filter-subcategory"
             v-model="selectedSubcategory"
             :disabled="!hasRealCategory"
             data-testid="transactions-subcategory-filter"
@@ -1969,7 +1984,7 @@
                 ? undefined
                 : 'Sélectionnez d\'abord une catégorie'
             "
-            class="h-11 md:h-9 w-full md:w-40 px-3 border border-gray-300 dark:border-slate-600 rounded-lg text-base md:text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 dark:disabled:bg-slate-800/60 dark:disabled:text-gray-500"
+            class="h-11 md:h-9 w-full md:w-48 px-3 border border-gray-300 dark:border-slate-600 rounded-lg text-base md:text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500 dark:disabled:bg-slate-800/60 dark:disabled:text-gray-400"
           >
             <option :value="null">
               {{ hasRealCategory ? 'Toutes' : 'Choisir une catégorie' }}
@@ -1989,8 +2004,11 @@
 
         <!-- Account -->
         <div class="flex flex-col gap-1">
-          <SectionLabel as="span">Compte</SectionLabel>
+          <SectionLabel as="label" for="transactions-filter-account"
+            >Compte</SectionLabel
+          >
           <select
+            id="transactions-filter-account"
             v-model="selectedAccount"
             data-testid="transactions-account-filter"
             class="h-11 md:h-9 w-full md:w-40 px-3 border border-gray-300 dark:border-slate-600 rounded-lg text-base md:text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-primary-500"
@@ -2005,75 +2023,6 @@
             </option>
           </select>
         </div>
-
-        <!-- Tag -->
-        <div class="flex flex-col gap-1">
-          <SectionLabel as="span">Étiquette</SectionLabel>
-          <select
-            v-model="selectedTag"
-            data-testid="transactions-tag-filter"
-            class="h-11 md:h-9 w-full md:w-40 px-3 border border-gray-300 dark:border-slate-600 rounded-lg text-base md:text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-primary-500"
-          >
-            <option :value="null">Toutes</option>
-            <option v-for="tag in tagsStore.tags" :key="tag.id" :value="tag.id">
-              {{ tag.name }}
-            </option>
-          </select>
-        </div>
-
-        <!-- Exceptional events: the « Vie courante » reading of the
-               Dashboard and the Budget leaves them out. -->
-        <div class="flex flex-col gap-1">
-          <SectionLabel as="span">Événements</SectionLabel>
-          <select
-            v-model="exceptionalFilter"
-            data-testid="transactions-exceptional-filter"
-            aria-label="Événements exceptionnels"
-            class="h-11 md:h-9 w-full md:w-44 px-3 border border-gray-300 dark:border-slate-600 rounded-lg text-base md:text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-primary-500"
-          >
-            <option :value="null">Tous</option>
-            <option value="exclude">Hors événements</option>
-            <option value="only">Événements seulement</option>
-          </select>
-        </div>
-
-        <!-- Nature and rhythm, by the Dashboard's rule: the subcategory's,
-               else the category's; a recurrence makes a line committed. -->
-        <div class="flex flex-col gap-1">
-          <SectionLabel as="span">Nature</SectionLabel>
-          <select
-            v-model="natureFilter"
-            data-testid="transactions-nature-filter"
-            aria-label="Nature"
-            class="h-11 md:h-9 w-full md:w-36 px-3 border border-gray-300 dark:border-slate-600 rounded-lg text-base md:text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-primary-500"
-          >
-            <option :value="null">Toutes</option>
-            <option value="ESSENTIAL">Essentiel</option>
-            <option value="PLEASURE">Plaisir</option>
-            <option :value="NO_CATEGORY">À migrer</option>
-          </select>
-        </div>
-
-        <div class="flex flex-col gap-1">
-          <SectionLabel as="span">Rythme</SectionLabel>
-          <select
-            v-model="rhythmFilter"
-            data-testid="transactions-rhythm-filter"
-            aria-label="Rythme"
-            class="h-11 md:h-9 w-full md:w-36 px-3 border border-gray-300 dark:border-slate-600 rounded-lg text-base md:text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-primary-500"
-          >
-            <option :value="null">Tous</option>
-            <option value="COMMITTED">Engagé</option>
-            <option value="VARIABLE">Variable</option>
-            <option :value="NO_CATEGORY">À migrer</option>
-          </select>
-        </div>
-
-        <!-- Divider between attribute filters and range filters -->
-        <div
-          class="hidden md:block w-px h-9 self-end bg-gray-200 dark:bg-slate-700"
-          aria-hidden="true"
-        ></div>
 
         <!-- Date window -->
         <div class="col-span-2 flex flex-col gap-1">
@@ -2097,42 +2046,6 @@
           </div>
         </div>
 
-        <!-- Amount range -->
-        <div class="col-span-2 flex flex-col gap-1">
-          <SectionLabel as="span">Montant (€)</SectionLabel>
-          <div class="flex items-center gap-1.5">
-            <input
-              v-model="amountMin"
-              type="number"
-              inputmode="decimal"
-              min="0"
-              step="0.01"
-              placeholder="min"
-              aria-label="Montant minimum"
-              data-testid="transactions-amount-min-filter"
-              class="h-11 md:h-9 min-w-0 flex-1 md:w-24 md:flex-none px-3 border border-gray-300 dark:border-slate-600 rounded-lg text-base md:text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:ring-2 focus:ring-primary-500"
-            />
-            <span class="shrink-0 text-gray-500 dark:text-gray-400">–</span>
-            <input
-              v-model="amountMax"
-              type="number"
-              inputmode="decimal"
-              min="0"
-              step="0.01"
-              placeholder="max"
-              aria-label="Montant maximum"
-              data-testid="transactions-amount-max-filter"
-              class="h-11 md:h-9 min-w-0 flex-1 md:w-24 md:flex-none px-3 border border-gray-300 dark:border-slate-600 rounded-lg text-base md:text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:ring-2 focus:ring-primary-500"
-            />
-          </div>
-        </div>
-
-        <!-- Divider before options -->
-        <div
-          class="hidden md:block w-px h-9 self-end bg-gray-200 dark:bg-slate-700"
-          aria-hidden="true"
-        ></div>
-
         <!-- State toggle -->
         <div class="col-span-2 flex flex-col gap-1 md:col-span-1">
           <SectionLabel as="span">État</SectionLabel>
@@ -2147,46 +2060,6 @@
             <span
               class="whitespace-nowrap text-sm text-gray-600 dark:text-gray-300"
               >Non pointées</span
-            >
-          </div>
-        </div>
-
-        <!-- Expenses smoothed over several months in the everyday reading -->
-        <div class="col-span-2 flex flex-col gap-1 md:col-span-1">
-          <SectionLabel as="span">Lissage</SectionLabel>
-          <div
-            class="inline-flex h-11 md:h-9 items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 dark:border-slate-600 dark:bg-slate-800"
-          >
-            <ToggleSwitch
-              :checked="amortizedFilter"
-              label="Afficher uniquement les dépenses lissées sur plusieurs mois"
-              data-testid="transactions-amortized-filter"
-              @change="amortizedFilter = $event"
-            />
-            <span
-              class="whitespace-nowrap text-sm text-gray-600 dark:text-gray-300"
-              >Lissées</span
-            >
-          </div>
-        </div>
-
-        <!-- A row a bank sync inserted or claimed and then lost the
-               reference to: cleared to "aucun", or a correction still
-               pending on the other side of a swap. -->
-        <div class="col-span-2 flex flex-col gap-1 md:col-span-1">
-          <SectionLabel as="span">Synchro bancaire</SectionLabel>
-          <div
-            class="inline-flex h-11 md:h-9 items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 dark:border-slate-600 dark:bg-slate-800"
-          >
-            <ToggleSwitch
-              :checked="needsBankReview"
-              label="Afficher uniquement les transactions à réaffecter"
-              data-testid="needs-bank-review-toggle"
-              @change="needsBankReview = $event"
-            />
-            <span
-              class="whitespace-nowrap text-sm text-gray-600 dark:text-gray-300"
-              >À réaffecter</span
             >
           </div>
         </div>
@@ -2207,12 +2080,173 @@
         </div>
       </div>
 
+      <!-- The filters of a precise question. Folded, an active one still
+             counts on the button and reads in the chips. -->
+      <template #more>
+        <div
+          class="grid grid-cols-2 gap-x-3 gap-y-3 md:flex md:flex-wrap md:items-end md:gap-x-3 md:gap-y-3"
+        >
+          <!-- Tag -->
+          <div class="flex flex-col gap-1">
+            <SectionLabel as="label" for="transactions-filter-tag"
+              >Étiquette</SectionLabel
+            >
+            <select
+              id="transactions-filter-tag"
+              v-model="selectedTag"
+              data-testid="transactions-tag-filter"
+              class="h-11 md:h-9 w-full md:w-40 px-3 border border-gray-300 dark:border-slate-600 rounded-lg text-base md:text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-primary-500"
+            >
+              <option :value="null">Toutes</option>
+              <option
+                v-for="tag in tagsStore.tags"
+                :key="tag.id"
+                :value="tag.id"
+              >
+                {{ tag.name }}
+              </option>
+            </select>
+          </div>
+
+          <!-- Exceptional events: the « Vie courante » reading of the
+               Dashboard and the Budget leaves them out. -->
+          <div class="flex flex-col gap-1">
+            <SectionLabel as="label" for="transactions-filter-exceptional"
+              >Événements</SectionLabel
+            >
+            <select
+              id="transactions-filter-exceptional"
+              v-model="exceptionalFilter"
+              data-testid="transactions-exceptional-filter"
+              aria-label="Événements exceptionnels"
+              class="h-11 md:h-9 w-full md:w-44 px-3 border border-gray-300 dark:border-slate-600 rounded-lg text-base md:text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-primary-500"
+            >
+              <option :value="null">Tous</option>
+              <option value="exclude">Hors événements</option>
+              <option value="only">Événements seulement</option>
+            </select>
+          </div>
+
+          <!-- Nature and rhythm, by the Dashboard's rule: the subcategory's,
+               else the category's; a recurrence makes a line committed. -->
+          <div class="flex flex-col gap-1">
+            <SectionLabel as="label" for="transactions-filter-nature"
+              >Nature</SectionLabel
+            >
+            <select
+              id="transactions-filter-nature"
+              v-model="natureFilter"
+              data-testid="transactions-nature-filter"
+              aria-label="Nature"
+              class="h-11 md:h-9 w-full md:w-36 px-3 border border-gray-300 dark:border-slate-600 rounded-lg text-base md:text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-primary-500"
+            >
+              <option :value="null">Toutes</option>
+              <option value="ESSENTIAL">Essentiel</option>
+              <option value="PLEASURE">Plaisir</option>
+              <option :value="NO_CATEGORY">À migrer</option>
+            </select>
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <SectionLabel as="label" for="transactions-filter-rhythm"
+              >Rythme</SectionLabel
+            >
+            <select
+              id="transactions-filter-rhythm"
+              v-model="rhythmFilter"
+              data-testid="transactions-rhythm-filter"
+              aria-label="Rythme"
+              class="h-11 md:h-9 w-full md:w-36 px-3 border border-gray-300 dark:border-slate-600 rounded-lg text-base md:text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-primary-500"
+            >
+              <option :value="null">Tous</option>
+              <option value="COMMITTED">Engagé</option>
+              <option value="VARIABLE">Variable</option>
+              <option :value="NO_CATEGORY">À migrer</option>
+            </select>
+          </div>
+
+          <!-- Amount range -->
+          <div class="col-span-2 flex flex-col gap-1">
+            <SectionLabel as="span">Montant (€)</SectionLabel>
+            <div class="flex items-center gap-1.5">
+              <input
+                v-model="amountMin"
+                type="number"
+                inputmode="decimal"
+                min="0"
+                step="0.01"
+                placeholder="min"
+                aria-label="Montant minimum"
+                data-testid="transactions-amount-min-filter"
+                class="h-11 md:h-9 min-w-0 flex-1 md:w-24 md:flex-none px-3 border border-gray-300 dark:border-slate-600 rounded-lg text-base md:text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:ring-2 focus:ring-primary-500"
+              />
+              <span class="shrink-0 text-gray-500 dark:text-gray-400">–</span>
+              <input
+                v-model="amountMax"
+                type="number"
+                inputmode="decimal"
+                min="0"
+                step="0.01"
+                placeholder="max"
+                aria-label="Montant maximum"
+                data-testid="transactions-amount-max-filter"
+                class="h-11 md:h-9 min-w-0 flex-1 md:w-24 md:flex-none px-3 border border-gray-300 dark:border-slate-600 rounded-lg text-base md:text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:ring-2 focus:ring-primary-500"
+              />
+            </div>
+          </div>
+
+          <!-- Expenses smoothed over several months in the everyday reading -->
+          <div class="col-span-2 flex flex-col gap-1 md:col-span-1">
+            <SectionLabel as="span">Lissage</SectionLabel>
+            <div
+              class="inline-flex h-11 md:h-9 items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 dark:border-slate-600 dark:bg-slate-800"
+            >
+              <ToggleSwitch
+                :checked="amortizedFilter"
+                label="Afficher uniquement les dépenses lissées sur plusieurs mois"
+                data-testid="transactions-amortized-filter"
+                @change="amortizedFilter = $event"
+              />
+              <span
+                class="whitespace-nowrap text-sm text-gray-600 dark:text-gray-300"
+                >Lissées</span
+              >
+            </div>
+          </div>
+
+          <!-- A row a bank sync inserted or claimed and then lost the
+               reference to: cleared to "aucun", or a correction still
+               pending on the other side of a swap. -->
+          <div class="col-span-2 flex flex-col gap-1 md:col-span-1">
+            <SectionLabel as="span">Synchro bancaire</SectionLabel>
+            <div
+              class="inline-flex h-11 md:h-9 items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 dark:border-slate-600 dark:bg-slate-800"
+            >
+              <ToggleSwitch
+                :checked="needsBankReview"
+                label="Afficher uniquement les transactions à réaffecter"
+                data-testid="needs-bank-review-toggle"
+                @change="needsBankReview = $event"
+              />
+              <span
+                class="whitespace-nowrap text-sm text-gray-600 dark:text-gray-300"
+                >À réaffecter</span
+              >
+            </div>
+          </div>
+        </div>
+      </template>
+
       <!-- Toolbar: result count + actions -->
       <template #summary>
         <span aria-live="polite">
-          <span class="md:hidden">{{ totalTransactions }} résultat(s)</span>
+          <span class="md:hidden"
+            >{{ totalTransactions }}
+            {{ plural(totalTransactions, 'résultat') }}</span
+          >
           <span class="hidden md:inline"
-            >{{ totalTransactions }} transaction(s)</span
+            >{{ totalTransactions }}
+            {{ plural(totalTransactions, 'transaction') }}</span
           >
         </span>
       </template>
@@ -2504,9 +2538,10 @@
         </EmptyState>
 
         <div v-else>
-          <!-- Table header (lg and up); the card layout below has none -->
+          <!-- Table header (lg and up); the card layout below has none.
+               pl-5: the padding of a row plus its 4px edge. -->
           <div
-            class="hidden items-center gap-2 rounded-t-xl border-b border-gray-200 bg-gray-50 px-4 py-3 text-sm font-medium text-gray-500 lg:grid dark:border-slate-700 dark:bg-slate-800 dark:text-gray-400"
+            class="hidden items-center gap-2 rounded-t-xl border-b border-gray-200 bg-gray-50 py-3 pr-4 pl-5 text-sm font-medium text-gray-500 lg:grid dark:border-slate-700 dark:bg-slate-800 dark:text-gray-400"
             :class="rowGridClass(isSelectionMode)"
           >
             <div v-if="isSelectionMode" class="flex items-center">
@@ -2550,7 +2585,7 @@
                 }}</span>
               </button>
             </div>
-            <div>Catégorie</div>
+            <div class="pl-2">Catégorie</div>
             <div class="text-center">Pointé</div>
             <div class="text-center">Actions</div>
           </div>
@@ -2652,7 +2687,7 @@
                   v-if="page < 0"
                   class="hidden px-2 py-1.5 text-sm text-gray-500 sm:inline dark:text-gray-400"
                 >
-                  ...
+                  …
                 </span>
                 <button
                   v-else

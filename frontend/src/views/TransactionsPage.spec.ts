@@ -448,6 +448,50 @@ describe('TransactionsPage — optimistic updates', () => {
     })
   })
 
+  describe('filter labels', () => {
+    it('names every filter list with the caption drawn above it', async () => {
+      const wrapper = await mountPage()
+      const captions = {
+        'transactions-type-filter': 'Type',
+        'transactions-category-filter': 'Catégorie',
+        'transactions-subcategory-filter': 'Sous-catégorie',
+        'transactions-account-filter': 'Compte',
+        'transactions-tag-filter': 'Étiquette',
+        'transactions-exceptional-filter': 'Événements',
+        'transactions-nature-filter': 'Nature',
+        'transactions-rhythm-filter': 'Rythme',
+      }
+      for (const [testId, caption] of Object.entries(captions)) {
+        const id = wrapper.get(`[data-testid="${testId}"]`).attributes('id')
+        expect(wrapper.get(`label[for="${id}"]`).text()).toBe(caption)
+      }
+    })
+
+    it('folds the secondary filters, and counts the active ones', async () => {
+      const wrapper = await mountPage()
+      const more = wrapper.get('[data-testid="filter-disclosure-more"]')
+      for (const folded of ['tag', 'nature', 'rhythm', 'amount-min'])
+        expect(
+          more.find(`[data-testid="transactions-${folded}-filter"]`).exists()
+        ).toBe(true)
+      // The everyday filters, and the only sort a tablet has, stay out.
+      for (const kept of ['type-filter', 'start-date-filter', 'sort-choice'])
+        expect(more.find(`[data-testid="transactions-${kept}"]`).exists()).toBe(
+          false
+        )
+
+      const count = '[data-testid="filter-disclosure-more-count"]'
+      expect(wrapper.find(count).exists()).toBe(false)
+      await wrapper
+        .get('[data-testid="transactions-nature-filter"]')
+        .setValue('PLEASURE')
+      await wrapper
+        .get('[data-testid="transactions-type-filter"]')
+        .setValue('EXPENSE')
+      expect(wrapper.get(count).text()).toBe('1')
+    })
+  })
+
   describe('togglePointed', () => {
     it('should update UI immediately and call API with inverted isPointed', async () => {
       // API never resolves so we can inspect intermediate state
@@ -972,9 +1016,7 @@ describe('TransactionsPage — optimistic updates', () => {
       await wrapper.get('[data-testid="bulk-pointed"]').trigger('click')
       await flushPromises()
 
-      expect(mockToast.success).toHaveBeenCalledWith(
-        '3 transaction(s) pointée(s)'
-      )
+      expect(mockToast.success).toHaveBeenCalledWith('3 transactions pointées')
     })
 
     it('says so when a bulk pointing fails', async () => {

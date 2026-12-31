@@ -221,6 +221,16 @@ describe('TransactionRow', () => {
     expect(wrapper.emitted('save-note')).toEqual([['après']])
   })
 
+  it('gives the reimbursement pill its own line on a phone, the category stays', () => {
+    const metaClasses = (reimbursements: ReimbursementDto[]) =>
+      mountRow({ reimbursements }).get('[data-testid="row-meta"]').classes()
+
+    expect(metaClasses([reimb({ id: 'r-1', amount: 10 })])).toEqual(
+      expect.arrayContaining(['flex-wrap', 'sm:flex-nowrap'])
+    )
+    expect(metaClasses([])).not.toContain('flex-wrap')
+  })
+
   it('summarizes reimbursements: pending total, or « Remboursé » when all completed', async () => {
     const wrapper = mountRow({
       reimbursements: [
@@ -272,6 +282,27 @@ describe('TransactionRow', () => {
     await wrapper.find('button[title="Pointer"]').trigger('click')
     expect(wrapper.emitted('toggle-pointed')).toHaveLength(1)
   })
+
+  it.each(['row-card', 'row-grid'])(
+    'draws an empty circle to tick, then a check, in %s',
+    layout => {
+      const toggle = (isPointed: boolean) =>
+        mountRow({ transaction: { ...tx(), isPointed } })
+          .get(`[data-testid="${layout}"]`)
+          .get(`button[title="${isPointed ? 'Dépointer' : 'Pointer'}"]`)
+      const mark = '[data-testid="row-unpointed-mark"]'
+
+      expect(toggle(false).find(mark).exists()).toBe(true)
+      // The circle fills the button, as the disc of a pointed line does.
+      expect(toggle(false).get(mark).classes()).toEqual(
+        expect.arrayContaining(['h-full', 'w-full', 'rounded-full'])
+      )
+      expect(toggle(true).classes()).toContain('rounded-full')
+      expect(toggle(false).find('svg').exists()).toBe(false)
+      expect(toggle(true).find(mark).exists()).toBe(false)
+      expect(toggle(true).find('svg').exists()).toBe(true)
+    }
+  )
 
   describe('the tappable card (below lg)', () => {
     it('opens the filing dialog from a tap on its quiet area, not from a tap on a control', async () => {

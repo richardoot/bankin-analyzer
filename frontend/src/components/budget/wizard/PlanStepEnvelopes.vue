@@ -61,7 +61,7 @@
           Montants
           <span
             v-if="isLoading"
-            class="flex items-center gap-1.5 text-[10px] font-normal normal-case tracking-normal text-gray-500 dark:text-gray-400"
+            class="flex items-center gap-1.5 text-xs font-normal normal-case tracking-normal text-gray-500 dark:text-gray-400"
             data-testid="preview-loading"
           >
             <svg class="animate-spin h-3 w-3" fill="none" viewBox="0 0 24 24">
@@ -260,7 +260,7 @@
                 row.category.reimbursement && row.category.reimbursement > 0
               "
               :data-testid="`preview-reimbursement-${row.category.categoryName}`"
-              class="text-[10px] font-medium tabular-nums shrink-0 px-1.5 py-0.5 rounded bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300"
+              class="text-xs font-medium tabular-nums shrink-0 px-1.5 py-0.5 rounded bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300"
               :title="`Remboursements reçus déduits : ${formatCurrency(row.category.reimbursement)}`"
             >
               −{{ formatCurrency(row.category.reimbursement) }} reçus
@@ -271,7 +271,7 @@
                 row.category.pendingReimbursement > 0
               "
               :data-testid="`preview-pending-${row.category.categoryName}`"
-              class="text-[10px] font-medium tabular-nums shrink-0 px-1.5 py-0.5 rounded bg-debt-100 dark:bg-debt-900/30 text-debt-700 dark:text-debt-300"
+              class="text-xs font-medium tabular-nums shrink-0 px-1.5 py-0.5 rounded bg-debt-100 dark:bg-debt-900/30 text-debt-700 dark:text-debt-300"
               :title="`Remboursements en attente déduits : ${formatCurrency(row.category.pendingReimbursement)}`"
             >
               −{{ formatCurrency(row.category.pendingReimbursement) }} en
@@ -280,7 +280,7 @@
             <span
               v-if="row.excluded > 0.005"
               :data-testid="`preview-exceptional-${row.category.categoryName}`"
-              class="text-[10px] font-medium tabular-nums shrink-0 px-1.5 py-0.5 rounded bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300"
+              class="text-xs font-medium tabular-nums shrink-0 px-1.5 py-0.5 rounded bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300"
               :title="`Part exceptionnelle exclue de l'enveloppe : ${formatCurrency(row.excluded)}/mois sur une moyenne de ${formatCurrency(row.category.averagePerMonth)}`"
             >
               −{{ formatCurrency(row.excluded) }} exceptionnel

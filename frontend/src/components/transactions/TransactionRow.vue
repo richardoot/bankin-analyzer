@@ -478,8 +478,17 @@
             </span>
           </div>
           <div class="flex items-center justify-between gap-2">
+            <!-- With a reimbursement on a phone the pill takes a line of
+                 its own: squeezed on this one, it left no room for the
+                 category and ran under the toggle. -->
             <div
-              class="flex min-w-0 items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400"
+              class="flex min-w-0 items-center gap-x-1.5 gap-y-0.5 text-xs text-gray-500 dark:text-gray-400"
+              :class="
+                isExpense && reimbursements.length > 0
+                  ? 'flex-wrap sm:flex-nowrap'
+                  : ''
+              "
+              data-testid="row-meta"
             >
               <span class="shrink-0">{{ formatDate(transaction.date) }}</span>
               <!-- On a phone the pill below needs the room: the category
@@ -502,13 +511,13 @@
               <!-- Reimbursement inline badge -->
               <template v-if="isExpense && reimbursements.length > 0">
                 <span
-                  class="text-gray-300 dark:text-gray-600"
+                  class="text-gray-300 max-sm:hidden dark:text-gray-600"
                   aria-hidden="true"
                   >&middot;</span
                 >
                 <button
                   type="button"
-                  class="relative inline-flex min-h-[24px] shrink-0 items-center gap-1 rounded-full px-1.5 text-[11px] font-medium transition-colors pointer-coarse:before:absolute pointer-coarse:before:inset-x-0 pointer-coarse:before:-inset-y-2.5 pointer-coarse:before:content-['']"
+                  class="relative inline-flex min-h-[24px] shrink-0 items-center gap-1 rounded-full px-1.5 text-xs font-medium transition-colors pointer-coarse:before:absolute pointer-coarse:before:inset-x-0 pointer-coarse:before:-inset-y-2.5 pointer-coarse:before:content-['']"
                   :class="
                     reimbursementSummary.allCompleted
                       ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
@@ -528,7 +537,7 @@
                   >
                   <template v-else>
                     {{ formatCurrency(reimbursementSummary.totalAmount) }}
-                    <span class="opacity-70">en attente</span>
+                    <span class="font-normal">en attente</span>
                   </template>
                 </button>
               </template>
@@ -538,7 +547,7 @@
               <template v-if="settleMatchShown">
                 <button
                   type="button"
-                  class="relative inline-flex min-h-[24px] min-w-0 items-center gap-0.5 rounded-full sm:gap-1 bg-debt-100 px-1.5 text-[11px] font-medium text-debt-700 transition-colors pointer-coarse:before:absolute pointer-coarse:before:inset-x-0 pointer-coarse:before:-inset-y-2.5 pointer-coarse:before:content-[''] hover:bg-debt-200 dark:bg-debt-900/30 dark:text-debt-300 dark:hover:bg-debt-900/50"
+                  class="relative inline-flex min-h-[24px] min-w-0 items-center gap-0.5 rounded-full sm:gap-1 bg-debt-100 px-1.5 text-xs font-medium text-debt-700 transition-colors pointer-coarse:before:absolute pointer-coarse:before:inset-x-0 pointer-coarse:before:-inset-y-2.5 pointer-coarse:before:content-[''] hover:bg-debt-200 dark:bg-debt-900/30 dark:text-debt-300 dark:hover:bg-debt-900/50"
                   :title="settleMatchTitle"
                   data-testid="row-settle-match"
                   @click="emit('settle-match')"
@@ -565,21 +574,32 @@
               </template>
             </div>
 
-            <!-- Pointed toggle + the actions on demand -->
+            <!-- Pointed toggle + the actions on demand. The toggle is 28px:
+                 any taller, its fill covers the amount above. -->
             <div class="-my-1 -mr-2 flex shrink-0 items-center gap-0.5">
               <button
                 type="button"
-                class="relative flex h-8 w-8 items-center justify-center rounded-lg transition-colors pointer-coarse:before:absolute pointer-coarse:before:-inset-1.5 pointer-coarse:before:content-[''] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
+                class="relative flex h-7 w-7 items-center justify-center rounded-full transition-colors pointer-coarse:before:absolute pointer-coarse:before:-inset-2 pointer-coarse:before:content-[''] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
                 :class="
                   transaction.isPointed
                     ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
-                    : 'text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:text-gray-500 dark:hover:bg-slate-700'
+                    : 'text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-slate-700'
                 "
                 :title="transaction.isPointed ? 'Dépointer' : 'Pointer'"
                 :aria-label="transaction.isPointed ? 'Dépointer' : 'Pointer'"
                 @click="emit('toggle-pointed')"
               >
-                <IconCheck class="h-4 w-4" :stroke-width="2.5" />
+                <IconCheck
+                  v-if="transaction.isPointed"
+                  class="h-4 w-4"
+                  :stroke-width="2.5"
+                />
+                <span
+                  v-else
+                  class="h-full w-full rounded-full border-[1.5px] border-current"
+                  data-testid="row-unpointed-mark"
+                  aria-hidden="true"
+                />
               </button>
               <BaseMenu
                 v-if="!selectionMode"
@@ -712,7 +732,7 @@
       </div>
 
       <!-- Category (clickable to open modal) -->
-      <div class="min-w-0">
+      <div class="min-w-0 pl-2">
         <button
           type="button"
           class="inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-1"
@@ -728,7 +748,9 @@
         </button>
       </div>
 
-      <!-- Pointed status (toggle) -->
+      <!-- Pointed status (toggle): an empty circle to tick, then the
+           check on a disc of the same size. A cross here read as
+           « supprimer ». -->
       <div class="flex justify-center">
         <button
           type="button"
@@ -736,7 +758,7 @@
           :class="
             transaction.isPointed
               ? 'bg-primary-100 text-primary-700 hover:bg-primary-200 dark:bg-primary-900/30 dark:text-primary-400 dark:hover:bg-primary-900/50'
-              : 'bg-gray-100 text-gray-500 hover:bg-gray-200 dark:bg-slate-700 dark:text-gray-400 dark:hover:bg-slate-600'
+              : 'text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-slate-700'
           "
           :title="transaction.isPointed ? 'Dépointer' : 'Pointer'"
           :aria-label="transaction.isPointed ? 'Dépointer' : 'Pointer'"
@@ -747,7 +769,12 @@
             class="h-4 w-4"
             :stroke-width="2.5"
           />
-          <IconClose v-else class="h-4 w-4" />
+          <span
+            v-else
+            class="h-full w-full rounded-full border-[1.5px] border-current"
+            data-testid="row-unpointed-mark"
+            aria-hidden="true"
+          />
         </button>
       </div>
 
