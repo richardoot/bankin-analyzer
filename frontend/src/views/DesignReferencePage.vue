@@ -23,6 +23,7 @@
   import BaseSwitchRow from '@/components/ui/BaseSwitchRow.vue'
   import SegmentedControl from '@/components/ui/SegmentedControl.vue'
   import InlineAlert from '@/components/ui/InlineAlert.vue'
+  import { useToast } from '@/composables/useToast'
   import FilterChips from '@/components/ui/FilterChips.vue'
   import FilterDisclosure from '@/components/ui/FilterDisclosure.vue'
   import TransactionsLink from '@/components/ui/TransactionsLink.vue'
@@ -64,6 +65,8 @@
     formatDateTime,
     formatMonth,
   } from '@/lib/formatters'
+
+  const toast = useToast()
 
   const PRIMARY_SHADES = [
     '50',
@@ -1083,6 +1086,46 @@
             :purchases="BUDGET_SMOOTHED_SAMPLE"
             current-month="2026-10"
           />
+        </div>
+      </BaseCard>
+
+      <!-- Toasts -->
+      <BaseCard as="section" padding="lg" data-testid="design-toasts">
+        <h2 class="mb-1 text-xl font-semibold text-gray-900 dark:text-gray-100">
+          useToast
+        </h2>
+        <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">
+          Confirme ce qui vient d'être fait. Une action (« Annuler ») le reprend
+          : elle laisse 8 secondes, et le survol ou le focus arrête le compte.
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <BaseButton
+            size="sm"
+            variant="secondary"
+            @click="toast.success('3 transactions pointées')"
+          >
+            Confirmation
+          </BaseButton>
+          <BaseButton
+            size="sm"
+            variant="secondary"
+            data-testid="design-toast-action"
+            @click="
+              toast.success('« CB VINTED » classée dans Shopping › Vêtements', {
+                label: 'Annuler',
+                run: () => toast.info('Reprise'),
+              })
+            "
+          >
+            Avec « Annuler »
+          </BaseButton>
+          <BaseButton
+            size="sm"
+            variant="secondary"
+            @click="toast.error('Échec de la mise à jour du pointage')"
+          >
+            Erreur
+          </BaseButton>
         </div>
       </BaseCard>
 

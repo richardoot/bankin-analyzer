@@ -1,8 +1,13 @@
 <script setup lang="ts">
-  import { useToast } from '@/composables/useToast'
+  import { useToast, type Toast } from '@/composables/useToast'
   import IconClose from '@/components/icons/IconClose.vue'
 
   const { toasts, remove, pause, resume } = useToast()
+
+  function runAction(toast: Toast): void {
+    remove(toast.id)
+    toast.action?.run()
+  }
 </script>
 
 <template>
@@ -77,6 +82,16 @@
         </svg>
 
         <span class="min-w-0 flex-1 break-words">{{ toast.message }}</span>
+
+        <button
+          v-if="toast.action"
+          type="button"
+          class="relative shrink-0 rounded font-semibold underline underline-offset-2 hover:no-underline focus-visible:outline-2 focus-visible:outline-current pointer-coarse:before:absolute pointer-coarse:before:-inset-x-1 pointer-coarse:before:-inset-y-3 pointer-coarse:before:content-['']"
+          data-testid="toast-action"
+          @click="runAction(toast)"
+        >
+          {{ toast.action.label }}
+        </button>
 
         <button
           type="button"

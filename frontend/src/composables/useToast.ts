@@ -1,9 +1,16 @@
 import { ref } from 'vue'
 
+/** One thing to do from a toast: taking back what it just confirmed. */
+export interface ToastAction {
+  label: string
+  run: () => void
+}
+
 export interface Toast {
   id: number
   message: string
   type: 'success' | 'error' | 'info'
+  action?: ToastAction | undefined
 }
 
 const toasts = ref<Toast[]>([])
@@ -19,6 +26,8 @@ const BASE_DURATION: Record<Toast['type'], number> = {
   info: 6000,
   error: 8000,
 }
+/** With an action to reach, a confirmation is no longer only glanced at. */
+const ACTION_DURATION = 8000
 const SHORT_MESSAGE = 60
 const MS_PER_EXTRA_CHAR = 60
 const MAX_DURATION = 15000
@@ -45,13 +54,19 @@ function start(id: number): void {
 
 function addToast(
   message: string,
-  type: Toast['type'] = 'info',
-  duration = toastDuration(type, message)
-): void {
+  type: Toast['type'],
+  action?: ToastAction
+): number {
   const id = nextId++
-  toasts.value.push({ id, message, type })
-  countdowns.set(id, { remaining: duration, startedAt: 0, timer: null })
+  const duration = toastDuration(type, message)
+  toasts.value.push({ id, message, type, action })
+  countdowns.set(id, {
+    remaining: action ? Math.max(duration, ACTION_DURATION) : duration,
+    startedAt: 0,
+    timer: null,
+  })
   start(id)
+  return id
 }
 
 function removeToast(id: number): void {
@@ -81,7 +96,9 @@ function resumeToast(id: number): void {
 export function useToast() {
   return {
     toasts,
-    success: (message: string) => addToast(message, 'success'),
+    /** Returns the toast's id, for a caller that replaces its last one. */
+    success: (message: string, action?: ToastAction) =>
+      addToast(message, 'success', action),
     error: (message: string) => addToast(message, 'error'),
     info: (message: string) => addToast(message, 'info'),
     remove: removeToast,
