@@ -111,7 +111,8 @@ describe('budgetTodoItems', () => {
       [
         'no-envelope-cat-tax',
         `Impôts et taxes sans enveloppe · ${eur(59)} par mois`,
-        BUDGET_EDIT_ROUTE,
+        // On the row to fill, not at the head of the page.
+        { ...BUDGET_EDIT_ROUTE, hash: '#budget-row-cat-tax' },
       ],
     ])
     expect(BUDGET_EDIT_ROUTE).toEqual({ path: '/budget', query: { edit: '1' } })

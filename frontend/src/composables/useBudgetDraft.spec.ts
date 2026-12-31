@@ -70,6 +70,23 @@ describe('useBudgetDraft', () => {
     expect(d.draftPlanTotal.value).toBe(600)
   })
 
+  it('reads a comma and spaces in what is typed', () => {
+    const draft = draftOf()
+    draft.updateBudgetInput('food', '1 200,5')
+    expect(draft.getBudgetForCategory('food')).toBe(1200.5)
+  })
+
+  it('says a changed savings target, and restores it', () => {
+    const draft = draftOf()
+    const saved = draft.savingsTargetInput.value
+    draft.savingsTargetInput.value = 612
+    expect(draft.savingsTargetDirty.value).toBe(true)
+    expect(draft.hasUnsavedChanges.value).toBe(true)
+    draft.restore()
+    expect(draft.savingsTargetInput.value).toBe(saved)
+    expect(draft.hasUnsavedChanges.value).toBe(false)
+  })
+
   it('sends the envelopes above zero only', () => {
     const d = draftOf()
     d.updateBudgetInput('bars', '0')

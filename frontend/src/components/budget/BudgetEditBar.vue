@@ -6,6 +6,7 @@
     plural,
   } from '@/lib/formatters'
   import { STATE_BADGE_CLASSES, deltaTone } from '@/lib/stateTints'
+  import { AMOUNT_ERROR_TEXT } from '@/components/budget/amountInput'
   import BaseButton from '@/components/ui/BaseButton.vue'
   import InlineAlert from '@/components/ui/InlineAlert.vue'
   import IconCheckCircle from '@/components/icons/IconCheckCircle.vue'
@@ -30,6 +31,10 @@
       dirtyCount: number
       /** Whether the draft changes the reference income too. */
       incomeChanged?: boolean | undefined
+      /** Whether it changes the savings decided. */
+      savingsChanged?: boolean | undefined
+      /** Fields holding something that is not an amount: no save on them. */
+      invalidCount?: number | undefined
       savedTotal: number
       draftTotal: number
       delta: number
@@ -37,12 +42,30 @@
       status?: 'idle' | 'saved' | 'error' | undefined
       errorMessage?: string | null | undefined
     }>(),
-    { incomeChanged: false, status: 'idle', errorMessage: null }
+    {
+      incomeChanged: false,
+      savingsChanged: false,
+      invalidCount: 0,
+      status: 'idle',
+      errorMessage: null,
+    }
   )
 
-  const emit = defineEmits<{ save: []; cancel: [] }>()
+  const emit = defineEmits<{
+    save: []
+    cancel: []
+    /** To the first field that cannot be read. */
+    'show-invalid': []
+  }>()
 
-  const hasChanges = computed(() => props.dirtyCount > 0 || props.incomeChanged)
+  const hasChanges = computed(
+    () => props.dirtyCount > 0 || props.incomeChanged || props.savingsChanged
+  )
+  const invalidLabel = computed(() =>
+    props.invalidCount > 1
+      ? `${props.invalidCount} montants illisibles à corriger`
+      : 'Un montant illisible à corriger'
+  )
   const tone = computed(() => deltaTone(props.delta))
 
   /** « −30 € par mois », « +30 € par mois », « 0 € par mois ». */
@@ -60,7 +83,12 @@
       parts.push(
         n > 0 ? 'revenus de référence' : 'Revenus de référence modifiés'
       )
-    return parts.join(' et ')
+    if (props.savingsChanged)
+      parts.push(
+        parts.length > 0 ? 'épargne décidée' : 'Épargne décidée modifiée'
+      )
+    const last = parts.pop() ?? ''
+    return parts.length > 0 ? `${parts.join(', ')} et ${last}` : last
   })
 
   const BADGE =
@@ -98,6 +126,23 @@
       </InlineAlert>
     </div>
 
+    <div
+      v-if="status !== 'saved'"
+      role="status"
+      :class="{ hidden: invalidCount === 0 }"
+    >
+      <button
+        v-if="invalidCount > 0"
+        type="button"
+        data-testid="budget-edit-invalid"
+        class="text-left text-sm font-medium underline underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+        :class="AMOUNT_ERROR_TEXT"
+        @click="emit('show-invalid')"
+      >
+        {{ invalidLabel }}
+      </button>
+    </div>
+
     <!-- A phone gets the two figures that matter; the full sentence
          cost three lines of a viewport already short of them. -->
     <p
@@ -111,7 +156,8 @@
         <template v-if="dirtyCount > 0">
           {{ dirtyCount }} modifiée{{ dirtyCount > 1 ? 's' : '' }}
         </template>
-        <template v-else>Revenus modifiés</template>
+        <template v-else-if="incomeChanged">Revenus modifiés</template>
+        <template v-else>Épargne modifiée</template>
       </span>
       <span v-else>Aucune modification</span>
       <template v-if="hasChanges">
@@ -170,7 +216,7 @@
         size="sm"
         class="flex-1 sm:flex-none"
         data-testid="budget-save-button"
-        :disabled="!hasChanges"
+        :disabled="!hasChanges || invalidCount > 0"
         :loading="saving"
         @click="emit('save')"
       >

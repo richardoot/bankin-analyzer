@@ -18,6 +18,7 @@
     CategoryAverageDto,
     TagBudgetSummaryDto,
     TagDto,
+    CategoryDto,
   } from '@/lib/api'
   import { useFiltersStore } from '@/stores/filters'
   import BudgetMonthBand from '@/components/budget/BudgetMonthBand.vue'
@@ -55,7 +56,7 @@
     type ComparisonRange,
   } from '@/composables/useBudgetComparison'
   import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
-  import { formatMonth } from '@/lib/formatters'
+  import { formatDate, formatMonth } from '@/lib/formatters'
   import { monthWindow, transactionsLink } from '@/lib/transactionsLink'
   import InlineAlert from '@/components/ui/InlineAlert.vue'
   import BaseButton from '@/components/ui/BaseButton.vue'
@@ -69,6 +70,10 @@
     budgetTodoItems as composeBudgetTodoItems,
     categoriesWithoutEnvelope,
   } from '@/lib/budgetTodo'
+
+  /** What the sticky navbar covers, in pixels (`h-16`). */
+  const NAVBAR_HEIGHT = 64
+  const USER_SCROLL = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const
 
   const filtersStore = useFiltersStore()
   const router = useRouter()
@@ -135,6 +140,8 @@
     isCategoryDirty,
     dirtyCategoryIds,
     referenceIncomeDirty,
+    savingsTargetInput,
+    savingsTargetDirty,
     hasUnsavedChanges,
     savedPlanTotal,
     draftPlanTotal,
@@ -143,16 +150,53 @@
     resetAllBudgets,
   } = draft
   const isEditing = ref(false)
+  /** The fields holding something that is not an amount: no save on them. */
+  const invalidFields = ref(new Set<string>())
+  function setInvalidField(field: string, invalid: boolean): void {
+    if (invalid) invalidFields.value.add(field)
+    else invalidFields.value.delete(field)
+  }
   // The edit bar takes the tab bar's place below lg while it shows.
   useSuppressTabBar(() => isEditing.value || saveStatus.value === 'saved')
 
   /**
    * The month the user picked in « Mois lu »: a plan month, null for
    * « Moyenne du plan », undefined while nothing was picked — the page then
-   * reads its default. Not persisted: which month you want to look at is a
-   * question of the moment, unlike the reading. A plan switch drops it.
+   * reads its default. Kept in the URL, not in the store: which month you
+   * want to look at is a question of the moment, but the way back from its
+   * transactions must find it. A plan switch drops it.
    */
-  const monthChoice = ref<string | null | undefined>(undefined)
+  const monthChoice = ref<string | null | undefined>(
+    monthFromQuery(route.query.month)
+  )
+
+  function monthFromQuery(value: unknown): string | null | undefined {
+    if (value === 'average') return null
+    return typeof value === 'string' && /^\d{4}-\d{2}$/.test(value)
+      ? value
+      : undefined
+  }
+
+  /**
+   * What the URL keeps of the reading: the plan shown when it is not
+   * today's, the month picked. « Précédent » and a reload come back to it.
+   */
+  function readingQuery(): Record<string, string> {
+    const query: Record<string, string> = {}
+    if (plan.value && planStatus(plan.value) !== 'current')
+      query.plan = plan.value.id
+    if (monthChoice.value !== undefined)
+      query.month = monthChoice.value ?? 'average'
+    return query
+  }
+
+  /** The rest of the query, whatever other link put there, is kept. */
+  function syncReadingQuery(): void {
+    const { plan: shownPlan, month, ...rest } = route.query
+    const next = readingQuery()
+    if (shownPlan === next.plan && month === next.month) return
+    void router.replace({ query: { ...rest, ...next }, hash: route.hash })
+  }
 
   /**
    * The plan month the page is reading, or null for the average over every
@@ -187,9 +231,22 @@
    * The windows of every plan known to exist: whether one runs today,
    * when the plan shown is over (« À faire » then asks for the next one).
    */
-  const planWindows = ref<{ id: string; startDate: string; endDate: string }[]>(
-    []
-  )
+  const planWindows = ref<PlanWindow[]>([])
+  /** The list above was read: the wizard can then trust it. */
+  const plansKnown = ref(false)
+
+  /** The wizard holds a draft of its own (« Nouveau budget »). */
+  const isWizardDirty = ref(false)
+
+  /** Every expense category of the user, to give any of them an envelope. */
+  const expenseCategories = ref<CategoryDto[]>([])
+
+  interface PlanWindow {
+    id: string
+    name: string
+    startDate: string
+    endDate: string
+  }
 
   // ── Helpers ──────────────────────────────────────────────────────────────
   // Per-category numbers used across the new layout. Each function may
@@ -363,10 +420,53 @@
    * is left out there, its real figures being zero anyway.
    */
   const visibleExpenseCategories = computed(() => {
-    const categories = statistics.value?.expensesByCategory ?? []
-    return breakdownMode.value === 'real'
-      ? categories.filter(c => !isAmortizationCarrier(c))
-      : categories
+    const all = statistics.value?.expensesByCategory ?? []
+    const categories =
+      breakdownMode.value === 'real'
+        ? all.filter(c => !isAmortizationCarrier(c))
+        : all
+    // The statistics only list what spent in the window: an envelope
+    // nothing was spent on is the plan's all the same, and a plan not begun
+    // has spent on none. Without them the lines do not add up to the total.
+    if (!statistics.value) return categories
+    const listed = new Set(categories.map(c => c.categoryId))
+    const unspent = (plan.value?.entries ?? [])
+      .filter(e => e.amount > 0 && !listed.has(e.categoryId))
+      .map(e => unspentCategory(e.categoryId, e.categoryName, e.categoryIcon))
+    return unspent.length > 0 ? [...categories, ...unspent] : categories
+  })
+
+  /** A category with no spending in the window, as the rows read one. */
+  function unspentCategory(
+    categoryId: string,
+    categoryName: string,
+    categoryIcon: string | null | undefined
+  ): CategoryAverageDto {
+    return {
+      categoryId,
+      categoryName,
+      ...(categoryIcon ? { categoryIcon } : {}),
+      totalAmount: 0,
+      transactionCount: 0,
+      averagePerMonth: 0,
+      monthlyAmounts: (statistics.value?.monthLabels ?? []).map(() => 0),
+    }
+  }
+
+  /**
+   * The lines of the table. Editing, every expense category has one, so an
+   * envelope can be opened on a category the plan does not hold yet.
+   */
+  const rowCategories = computed(() => {
+    const categories = visibleExpenseCategories.value
+    if (!isEditing.value || !statistics.value) return categories
+    const listed = new Set(categories.map(c => c.categoryId))
+    return [
+      ...categories,
+      ...expenseCategories.value
+        .filter(c => !listed.has(c.id))
+        .map(c => unspentCategory(c.id, c.name, c.icon)),
+    ]
   })
 
   /**
@@ -420,10 +520,15 @@
   )
 
   const sortedCategories = computed(() => {
-    const cats = [...visibleExpenseCategories.value]
+    const cats = [...rowCategories.value]
     switch (sortOrder.value) {
       case 'amount-desc':
-        return cats.sort((a, b) => getSortAmount(b) - getSortAmount(a))
+        // Nothing spent on either: the larger envelope first.
+        return cats.sort(
+          (a, b) =>
+            getSortAmount(b) - getSortAmount(a) ||
+            getSavedBudget(b.categoryId) - getSavedBudget(a.categoryId)
+        )
       case 'amount-asc':
         return cats.sort((a, b) => getSortAmount(a) - getSortAmount(b))
       case 'difference-desc':
@@ -676,6 +781,7 @@
 
   function selectMonth(ym: string | null): void {
     monthChoice.value = ym
+    syncReadingQuery()
   }
 
   // Isolating a month happens in one place, « Mois lu » in the band of the
@@ -788,6 +894,37 @@
     )
   })
 
+  /** The budget covering today, when it is not the one shown. */
+  const otherCurrentPlan = computed(() => {
+    const month = currentYearMonth()
+    return (
+      planWindows.value.find(
+        w =>
+          w.id !== plan.value?.id &&
+          w.startDate.slice(0, 7) <= month &&
+          month <= w.endDate.slice(0, 7)
+      ) ?? null
+    )
+  })
+
+  /** Without a budget today: the next one made, and the last one over. */
+  const upcomingPlan = computed(() => {
+    const month = currentYearMonth()
+    return (
+      planWindows.value
+        .filter(w => w.startDate.slice(0, 7) > month)
+        .sort((a, b) => a.startDate.localeCompare(b.startDate))[0] ?? null
+    )
+  })
+  const lastFinishedPlan = computed(() => {
+    const month = currentYearMonth()
+    return (
+      planWindows.value
+        .filter(w => w.endDate.slice(0, 7) < month)
+        .sort((a, b) => b.endDate.localeCompare(a.endDate))[0] ?? null
+    )
+  })
+
   const budgetTodoItems = computed(() => {
     const current = plan.value
     const status = planStatus(current)
@@ -827,7 +964,7 @@
    */
   function consumeRouteActions(): void {
     if (isLoading.value) return
-    const { edit, new: create, ...query } = route.query
+    const { edit, new: create, plan: _, month: __, ...query } = route.query
     const hash = route.hash
     if (edit === undefined && create === undefined && !hash) return
     if (edit === '1' && plan.value && !isEditing.value) enterEditMode()
@@ -840,12 +977,32 @@
           ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       })
     }
-    void router.replace({ query, hash: '' })
+    // The links of « À faire » carry no reading: it is put back.
+    void router.replace({ query: { ...query, ...readingQuery() }, hash: '' })
   }
 
   watch(
     [() => route.query.edit, () => route.query.new, () => route.hash],
     consumeRouteActions
+  )
+
+  /**
+   * « Budget » pressed in the menu over another plan than today's: the URL
+   * loses its plan, the page goes back to the current one. A draft stays.
+   */
+  watch(
+    () => route.query.plan,
+    planId => {
+      if (planId !== undefined || isLoading.value) return
+      if (route.query.edit || route.query.new || route.hash) return
+      if (!plan.value || planStatus(plan.value) === 'current') return
+      if (isEditing.value) {
+        syncReadingQuery()
+        return
+      }
+      monthChoice.value = undefined
+      void fetchData()
+    }
   )
 
   /** Label describing what the "Réel" figures currently cover. */
@@ -898,7 +1055,11 @@
     )
     const everyday = breakdownMode.value === 'everyday'
     const months = comparison.selectableMonths.value
-    return sortedCategories.value.map(cat => {
+    const inPlan = new Set(
+      visibleExpenseCategories.value.map(c => c.categoryId)
+    )
+    const cats = sortedCategories.value.filter(c => inPlan.has(c.categoryId))
+    return cats.map(cat => {
       const series = comparison.seriesFor(cat)
       const row: MatrixRow = {
         categoryId: cat.categoryId,
@@ -1003,8 +1164,32 @@
 
   // ── Data loading ─────────────────────────────────────────────────────────
   async function fetchPlan() {
-    plan.value = await api.getCurrentBudgetPlan()
+    plan.value = (await fetchLinkedPlan()) ?? (await api.getCurrentBudgetPlan())
     adoptPlanEntries(plan.value)
+  }
+
+  /** The plan the URL names (`?plan=`); null without one, or once deleted. */
+  async function fetchLinkedPlan(): Promise<BudgetPlanDto | null> {
+    const id = route.query.plan
+    if (typeof id !== 'string') return null
+    try {
+      return await api.getBudgetPlan(id)
+    } catch {
+      return null
+    }
+  }
+
+  /**
+   * Every expense category, for edit mode. Non-fatal: without them the
+   * envelopes of the plan can still be edited.
+   */
+  async function fetchExpenseCategories() {
+    try {
+      const all = await api.getCategories()
+      expenseCategories.value = all.filter(c => c.type === 'EXPENSE')
+    } catch {
+      expenseCategories.value = []
+    }
   }
 
   async function fetchStatistics() {
@@ -1055,11 +1240,13 @@
     try {
       const summaries = await api.getBudgetPlans()
       planCount.value = summaries.length
-      planWindows.value = summaries.map(({ id, startDate, endDate }) => ({
+      planWindows.value = summaries.map(({ id, name, startDate, endDate }) => ({
         id,
+        name,
         startDate,
         endDate,
       }))
+      plansKnown.value = true
     } catch {
       // Non-fatal — the count is just used to decide whether to show the
       // "Voir l'historique" hint, the rest of the page still renders.
@@ -1105,6 +1292,7 @@
       await Promise.all([
         fetchStatistics(),
         fetchPlanCount(),
+        fetchExpenseCategories(),
         checkYearAgoAvailability(),
         fetchProjects(),
         fetchExceptionalTags(),
@@ -1140,14 +1328,14 @@
         err instanceof Error ? err.message : 'Erreur lors du rechargement'
     } finally {
       isLoading.value = false
+      syncReadingQuery()
     }
   }
 
   async function loadPlanById(planId: string) {
-    if (plan.value?.id === planId) {
-      isHistoryOpen.value = false
-      return
-    }
+    // Closed first: a failure is said on the page, not behind the list.
+    isHistoryOpen.value = false
+    if (plan.value?.id === planId) return
     isLoading.value = true
     error.value = null
     try {
@@ -1157,7 +1345,7 @@
       // The months on offer belong to the plan that was showing, not to this
       // one: the new plan opens on its default month until the user picks.
       monthChoice.value = undefined
-      isHistoryOpen.value = false
+      syncReadingQuery()
       // The projects too: they are read over the plan's own window.
       await Promise.all([
         fetchStatistics(),
@@ -1182,11 +1370,13 @@
     adoptPlanEntries(created)
     monthChoice.value = undefined
     isModalOpen.value = false
+    syncReadingQuery()
     planCount.value++
     planWindows.value = [
       ...planWindows.value,
       {
         id: created.id,
+        name: created.name,
         startDate: created.startDate,
         endDate: created.endDate,
       },
@@ -1197,6 +1387,15 @@
       fetchProjects(),
     ])
   }
+
+  /** The draft, or something typed that could not become part of it. */
+  const hasUnsavedInput = computed(
+    () => hasUnsavedChanges.value || invalidFields.value.size > 0
+  )
+  /** What leaving the page would lose: the edit draft, or the wizard's. */
+  const hasUnsavedWork = computed(
+    () => hasUnsavedInput.value || isWizardDirty.value
+  )
 
   // ── Editing ──────────────────────────────────────────────────────────────
   // Nothing on this page writes on its own any more. Every path that changes
@@ -1234,7 +1433,25 @@
     })
   }
 
+  /** « Annuler » is a thumb away from « Enregistrer »: a draft is asked for. */
+  const isConfirmingCancel = ref(false)
+
+  /** From the bar to the field that cannot be read. */
+  function showInvalidField(): void {
+    const field = document.querySelector<HTMLElement>(
+      'input[aria-invalid="true"]'
+    )
+    field?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+    field?.focus({ preventScroll: true })
+  }
+
+  function requestCancelEdit(): void {
+    if (hasUnsavedInput.value) isConfirmingCancel.value = true
+    else cancelEdit()
+  }
+
   function cancelEdit(): void {
+    isConfirmingCancel.value = false
     clearSaveStatus()
     draft.restore()
     isEditing.value = false
@@ -1273,7 +1490,7 @@
   }
 
   async function saveBudget() {
-    if (!plan.value) return
+    if (!plan.value || invalidFields.value.size > 0) return
     const entries = draft.entriesToSave()
     try {
       isSaving.value = true
@@ -1283,6 +1500,9 @@
         // Sent only when changed: null clears it, as the API reads it.
         ...(referenceIncomeDirty.value
           ? { referenceIncome: referenceIncomeInput.value }
+          : {}),
+        ...(savingsTargetDirty.value
+          ? { savingsTarget: savingsTargetInput.value }
           : {}),
       })
       plan.value = updated
@@ -1343,17 +1563,75 @@
    * instead: the browser's own for the tab, ours for a route.
    */
   function warnOnUnload(event: BeforeUnloadEvent): void {
-    if (!hasUnsavedChanges.value) return
+    if (!hasUnsavedWork.value) return
     event.preventDefault()
     event.returnValue = ''
   }
 
+  /**
+   * Back from the transactions of a figure, the page is found where it was
+   * left. The router restores the scroll at once, on a page still loading
+   * and too short for it: the row at the top of the screen and the rows
+   * left open are kept in the history entry, and put back once the plan is
+   * drawn. Read before anything replaces that entry.
+   */
+  interface LeftPosition {
+    rowId: string
+    /** Where the row stood from the top of the screen. */
+    top: number
+    expanded: string[]
+  }
+  const leftAt = (
+    window.history.state as { budgetLeftAt?: LeftPosition } | null
+  )?.budgetLeftAt
+
+  function keepPosition(): void {
+    const row = [
+      ...document.querySelectorAll<HTMLElement>('[id^="budget-row-"]'),
+    ].find(el => el.getBoundingClientRect().bottom > NAVBAR_HEIGHT)
+    if (!row || window.scrollY === 0) return
+    const budgetLeftAt: LeftPosition = {
+      rowId: row.id,
+      top: row.getBoundingClientRect().top,
+      expanded: [...expandedCategories.value],
+    }
+    window.history.replaceState({ ...window.history.state, budgetLeftAt }, '')
+  }
+
+  let stopHolding: (() => void) | null = null
+
+  async function restorePosition(): Promise<void> {
+    if (!leftAt || !plan.value || isEditing.value) return
+    expandedCategories.value = new Set(leftAt.expanded)
+    await nextTick()
+    const row = document.getElementById(leftAt.rowId)
+    if (!row) return
+    const align = () =>
+      window.scrollBy({ top: row.getBoundingClientRect().top - leftAt.top })
+    align()
+    // The charts above draw after the page and push the row down: it is
+    // held until they have, or until the user takes over.
+    const observer = new ResizeObserver(align)
+    observer.observe(document.body)
+    const stop = () => {
+      observer.disconnect()
+      clearTimeout(timer)
+      for (const event of USER_SCROLL) window.removeEventListener(event, stop)
+      stopHolding = null
+    }
+    const timer = setTimeout(stop, 1500)
+    for (const event of USER_SCROLL)
+      window.addEventListener(event, stop, { passive: true })
+    stopHolding = stop
+  }
+
   onMounted(() => {
     window.addEventListener('beforeunload', warnOnUnload)
-    void fetchData().then(consumeRouteActions)
+    void fetchData().then(consumeRouteActions).then(restorePosition)
   })
 
   onBeforeUnmount(() => {
+    stopHolding?.()
     window.removeEventListener('beforeunload', warnOnUnload)
     if (saveStatusTimer) clearTimeout(saveStatusTimer)
     answerLeave(false)
@@ -1371,7 +1649,10 @@
   }
 
   onBeforeRouteLeave(() => {
-    if (!hasUnsavedChanges.value) return true
+    if (!hasUnsavedWork.value) {
+      keepPosition()
+      return true
+    }
     // « Précédent » pressed again over the dialog: the first navigation is
     // dropped, the question now stands for the second.
     answerLeave(false)
@@ -1420,6 +1701,8 @@
       :is-loading="isLoading"
       :plan-count="planCount"
       :is-editing="isEditing"
+      :show-current-link="otherCurrentPlan !== null"
+      @open-current="otherCurrentPlan && loadPlanById(otherCurrentPlan.id)"
       @open-history="isHistoryOpen = true"
       @create="openCreateModal"
     >
@@ -1460,7 +1743,15 @@
     </InlineAlert>
 
     <!-- A load that failed: the page's error alert, red as errors are. -->
-    <InlineAlert v-if="error" class="mb-6" data-testid="budget-error">
+    <InlineAlert
+      v-if="error"
+      class="mb-6"
+      data-testid="budget-error"
+      retry-label="Réessayer"
+      retry-test-id="budget-error-retry"
+      :retrying="isLoading"
+      @retry="fetchData"
+    >
       {{ error }}
     </InlineAlert>
 
@@ -1486,9 +1777,10 @@
       </div>
     </div>
 
-    <!-- Empty state -->
+    <!-- Empty state: not after a failed load, which says nothing of the
+         budgets there are. -->
     <div
-      v-else-if="!plan"
+      v-else-if="!plan && !error"
       data-testid="budget-empty-state"
       class="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-700 p-8 text-center"
     >
@@ -1509,11 +1801,35 @@
         Aucun budget en cours
       </h2>
       <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
-        Créez un budget pour commencer à suivre vos dépenses prévues.
+        <template v-if="upcomingPlan">
+          « {{ upcomingPlan.name }} » commence le
+          {{
+            formatDate(upcomingPlan.startDate, 'long').replace(/^1 /, '1er ')
+          }}.
+        </template>
+        <template v-else-if="lastFinishedPlan">
+          « {{ lastFinishedPlan.name }} » s’est terminé le
+          {{ formatDate(lastFinishedPlan.endDate, 'long') }}.
+        </template>
+        <template v-else>
+          Créez un budget pour commencer à suivre vos dépenses prévues.
+        </template>
       </p>
       <div class="mt-5 flex flex-wrap items-center justify-center gap-3">
         <BaseButton data-testid="empty-create-button" @click="openCreateModal">
-          Créer un budget
+          {{
+            lastFinishedPlan && !upcomingPlan
+              ? 'Créer le suivant'
+              : 'Créer un budget'
+          }}
+        </BaseButton>
+        <BaseButton
+          v-if="upcomingPlan ?? lastFinishedPlan"
+          variant="secondary"
+          data-testid="empty-open-plan-button"
+          @click="loadPlanById((upcomingPlan ?? lastFinishedPlan)!.id)"
+        >
+          {{ upcomingPlan ? 'Voir ce budget' : 'Lire son bilan' }}
         </BaseButton>
         <BaseButton
           v-if="planCount > 0"
@@ -1527,7 +1843,7 @@
     </div>
 
     <!-- Plan content -->
-    <template v-else>
+    <template v-else-if="plan">
       <!-- « Ce mois-ci » first: holding the month is what the page is
            opened for. « Mois lu » lives in its header and steers the rows. -->
       <!-- A finished plan reads its review instead: « Bilan du plan »,
@@ -1536,7 +1852,7 @@
            the draft's figures, the edit bar's total. -->
       <BudgetPlanningBand
         v-if="isEditing"
-        class="mb-6 scroll-mt-4"
+        class="mb-6 scroll-mt-20"
         :plan-name="plan.name"
         :month-count="plan.monthCount"
         :reference-income="referenceIncomeInput"
@@ -1546,10 +1862,13 @@
         :delta="draftDelta"
         :dirty-count="dirtyCategoryIds.length"
         :complete-months-income="completeMonthsIncome"
-        :savings-target="plan.savingsTarget ?? null"
+        :savings-target="savingsTargetInput"
+        :saved-savings-target="plan.savingsTarget ?? null"
         :comparison-expense-avg="comparisonExpenseAvg"
         :comparison-label="comparisonRange?.label ?? null"
         @update:reference-income="referenceIncomeInput = $event"
+        @update:savings-target="savingsTargetInput = $event"
+        @invalid="setInvalidField"
         @choose-comparison="chooseComparison"
       />
       <BudgetReviewBand
@@ -1774,6 +2093,9 @@
               @select-month="ym => openCategoryMonth(cat, ym)"
               @toggle-expand="toggleCategoryExpanded(cat.categoryId)"
               @update-budget="value => updateBudgetInput(cat.categoryId, value)"
+              @invalid-budget="
+                invalid => setInvalidField(cat.categoryId, invalid)
+              "
               @apply-budget="amount => setBudgetValue(cat.categoryId, amount)"
             />
           </div>
@@ -1834,6 +2156,8 @@
         v-if="isEditing || saveStatus === 'saved'"
         :dirty-count="dirtyCategoryIds.length"
         :income-changed="referenceIncomeDirty"
+        :savings-changed="savingsTargetDirty"
+        :invalid-count="invalidFields.size"
         :saved-total="savedPlanTotal"
         :draft-total="draftPlanTotal"
         :delta="draftDelta"
@@ -1841,13 +2165,16 @@
         :status="saveStatus"
         :error-message="saveError"
         @save="saveBudget"
-        @cancel="cancelEdit"
+        @cancel="requestCancelEdit"
+        @show-invalid="showInvalidField"
       />
     </template>
 
     <NewBudgetPlanModal
       :open="isModalOpen"
+      :plans="plansKnown ? planWindows : undefined"
       @close="isModalOpen = false"
+      @dirty-change="isWizardDirty = $event"
       @created="onPlanCreated"
     />
 
@@ -1868,8 +2195,26 @@
       @confirm="answerLeave(true)"
       @cancel="answerLeave(false)"
     >
-      Vos modifications du budget ne sont pas enregistrées. Elles seront perdues
-      si vous quittez la page.
+      <template v-if="isWizardDirty">
+        Le budget que vous préparez n’est pas encore créé. Il sera perdu si vous
+        quittez la page.
+      </template>
+      <template v-else>
+        Vos modifications du budget ne sont pas enregistrées. Elles seront
+        perdues si vous quittez la page.
+      </template>
+    </ConfirmDialog>
+
+    <ConfirmDialog
+      :open="isConfirmingCancel"
+      title="Abandonner vos modifications ?"
+      confirm-label="Abandonner"
+      cancel-label="Continuer la saisie"
+      data-testid="budget-cancel-dialog"
+      @confirm="cancelEdit"
+      @cancel="isConfirmingCancel = false"
+    >
+      Les montants modifiés reviendront à ceux déjà enregistrés.
     </ConfirmDialog>
   </PageShell>
 </template>

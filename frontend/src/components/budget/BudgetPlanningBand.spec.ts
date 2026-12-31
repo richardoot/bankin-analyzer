@@ -28,6 +28,7 @@ function mountBand(props: Partial<Props> = {}) {
       // No closed month yet: the savings read the reference income.
       completeMonthsIncome: [],
       savingsTarget: 500,
+      savedSavingsTarget: 500,
       comparisonExpenseAvg: 1853,
       comparisonLabel: 'janv. → juin 2026',
       ...props,
@@ -79,12 +80,28 @@ describe('BudgetPlanningBand', () => {
     const w = mountBand()
     const input = w.get('[data-testid="budget-reference-income-input"]')
     expect((input.element as HTMLInputElement).value).toBe('2465')
-    expect(tile(w, 'reference-income').text()).toContain('saisi à la création')
+    expect(tile(w, 'reference-income').text()).toContain(
+      'retenus à la création'
+    )
 
     await input.setValue('2600')
     expect(w.emitted('update:referenceIncome')?.[0]).toEqual([2600])
     await input.setValue('')
     expect(w.emitted('update:referenceIncome')?.[1]).toEqual([null])
+  })
+
+  it('carries the savings decided in a field too, set or cleared', async () => {
+    const w = mountBand({ savingsTarget: null, savedSavingsTarget: null })
+    const field = w.get('[data-testid="budget-savings-target-input"]')
+    expect((field.element as HTMLInputElement).value).toBe('')
+    await field.setValue('612,5')
+    await field.setValue('')
+    expect(w.emitted('update:savingsTarget')).toEqual([[612.5], [null]])
+
+    await field.setValue('abc')
+    expect(w.emitted('invalid')?.at(-1)).toEqual(['savings', true])
+    expect(tile(w, 'savings-planned').text()).toContain('Montant illisible')
+    expect(w.emitted('update:savingsTarget')).toHaveLength(2)
   })
 
   it('says a reference income changed against the saved one', () => {
@@ -139,7 +156,7 @@ describe('BudgetPlanningBand', () => {
       text(w.get('[data-testid="budget-detail-savings-planned"]').text())
     ).toBe('réserve projets 145 € × 6 mois = 870 €')
     expect(w.get('[data-testid="budget-savings-planned-basis"]').text()).toBe(
-      'sur les revenus de référence saisis'
+      'sur les revenus de référence du plan'
     )
   })
 
