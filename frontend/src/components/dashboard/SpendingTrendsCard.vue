@@ -19,6 +19,7 @@
   import SegmentedControl from '@/components/ui/SegmentedControl.vue'
   import SkeletonBlock from '@/components/ui/SkeletonBlock.vue'
   import SpendingTrendTile from './SpendingTrendTile.vue'
+  import { headlineWithTotal } from '@/lib/monthTotal'
   import MonthTotalLine from './MonthTotalLine.vue'
   import { useMonthTotal } from '@/composables/useMonthTotal'
   import type { MonthSpending } from '@/lib/monthTotal'
@@ -99,6 +100,18 @@
     months: () => props.months,
     deductReimbursements: () => props.deductReimbursements,
     deductPendingReimbursements: () => props.deductPendingReimbursements,
+  })
+
+  /** The lead sentence opens on that total, once it is read. */
+  const totalInHeadline = computed(
+    () => total.value !== null && !!data.value?.headline
+  )
+  const headline = computed(() => {
+    const sentence = data.value?.headline
+    if (!sentence) return data.value?.quietSentence ?? null
+    return total.value
+      ? headlineWithTotal(sentence, total.value, props.reading)
+      : sentence
   })
 
   onMounted(() => {
@@ -443,7 +456,7 @@
 
       <template v-else-if="compactInsights.length > 0">
         <MonthTotalLine
-          v-if="total"
+          v-if="total && (compactDigest || !totalInHeadline)"
           class="mb-3"
           :total="total"
           :reading="reading"
@@ -462,13 +475,22 @@
             Rédigé par l'IA · {{ modelName(compactDigest.model) }}
           </figcaption>
         </figure>
-        <p
-          v-else-if="data.headline ?? data.quietSentence"
-          class="mb-4 text-base leading-snug font-semibold text-gray-900 sm:text-lg dark:text-gray-100"
-          data-testid="trends-headline"
-        >
-          {{ data.headline ?? data.quietSentence }}
-        </p>
+        <template v-else-if="headline">
+          <p
+            class="text-base leading-snug font-semibold text-gray-900 sm:text-lg dark:text-gray-100"
+            :class="totalInHeadline ? 'mb-2' : 'mb-4'"
+            data-testid="trends-headline"
+          >
+            {{ headline }}
+          </p>
+          <MonthTotalLine
+            v-if="total && totalInHeadline"
+            class="mb-4"
+            :total="total"
+            :reading="reading"
+            gap-only
+          />
+        </template>
 
         <div
           class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3"
@@ -587,18 +609,26 @@
           data-testid="trends-list"
         >
           <MonthTotalLine
-            v-if="total && activeTab === 'essential'"
+            v-if="total && !totalInHeadline && activeTab === 'essential'"
             class="mb-3"
             :total="total"
             :reading="reading"
           />
           <p
             v-if="activeTab === 'essential'"
-            class="mb-4 text-lg leading-snug font-semibold text-gray-900 sm:text-xl dark:text-gray-100"
+            class="text-lg leading-snug font-semibold text-gray-900 sm:text-xl dark:text-gray-100"
+            :class="totalInHeadline ? 'mb-2' : 'mb-4'"
             data-testid="trends-headline"
           >
-            {{ data.headline ?? data.quietSentence }}
+            {{ headline }}
           </p>
+          <MonthTotalLine
+            v-if="total && totalInHeadline && activeTab === 'essential'"
+            class="mb-4"
+            :total="total"
+            :reading="reading"
+            gap-only
+          />
 
           <div
             class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3"

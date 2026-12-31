@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { coversMonths, monthTotal, monthsBefore } from './monthTotal'
+import {
+  coversMonths,
+  monthTotal,
+  monthsBefore,
+  headlineWithTotal,
+} from './monthTotal'
 
 const month = (key: string, everyday: number, net = everyday) => ({
   month: key,
@@ -58,5 +63,35 @@ describe('coversMonths', () => {
 describe('monthsBefore', () => {
   it('crosses a year', () => {
     expect(monthsBefore('2026-02', 3)).toBe('2025-11')
+  })
+})
+
+describe('headlineWithTotal', () => {
+  const total = {
+    month: '2026-11',
+    total: 3390,
+    habit: 2423,
+    tone: 'over' as const,
+    ratio: 0.4,
+  }
+  const plain = (text: string) => text.replace(/\s/g, ' ')
+
+  it('opens the sentence on what the month cost', () => {
+    const headline = "Novembre : plus d'achats en restaurant."
+    expect(plain(headlineWithTotal(headline, total, 'everyday'))).toBe(
+      "Novembre : 3 390 € de vie courante ; plus d'achats en restaurant."
+    )
+    expect(plain(headlineWithTotal(headline, total, 'real'))).toContain(
+      'Novembre : 3 390 € de dépenses ; '
+    )
+  })
+
+  it('reads an accented month, and leaves any other sentence alone', () => {
+    expect(
+      plain(headlineWithTotal('Décembre : un record.', total, 'everyday'))
+    ).toMatch(/^Décembre : 3 390 €/)
+    expect(headlineWithTotal('Rien de notable.', total, 'everyday')).toBe(
+      'Rien de notable.'
+    )
   })
 })

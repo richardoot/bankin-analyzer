@@ -474,7 +474,7 @@ export function tileOf(
       )
     case 'savings': {
       const rest = insight.remainingToLive
-        ? ` · reste à vivre ${tileEuros(insight.remainingToLive.current)}/mois`
+        ? ` · ${tileEuros(insight.remainingToLive.current)}/mois après charges`
         : ''
       return tile(
         `${quarterOf(insight)} · par trimestre`,

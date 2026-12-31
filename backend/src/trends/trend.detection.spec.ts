@@ -1518,7 +1518,7 @@ describe('detectTrends — savings (trend 15)', () => {
         // 14,7 points of a 2 500 € month.
         score: 367.12,
         sentence:
-          "Épargne : 41 % du revenu de juillet à septembre, contre 27 % d'avril à juin ; reste à vivre 1 837 € par mois, contre 1 337 €.",
+          "Épargne : 41 % du revenu de juillet à septembre, contre 27 % d'avril à juin ; après charges, il reste 1 837 € par mois, contre 1 337 €.",
         windows: {
           current: { start: '2026-07-01', end: '2026-09-30' },
           reference: { start: '2026-04-01', end: '2026-06-30' },
