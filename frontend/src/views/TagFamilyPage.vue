@@ -465,10 +465,10 @@
         </BaseCard>
 
         <BaseCard padding="none" class="overflow-hidden">
-          <!-- Under md, one card per edition: a seven-column table scrolled
+          <!-- Under lg, one card per edition: a seven-column table scrolled
                sideways is not a reading. -->
           <ul
-            class="divide-y divide-gray-100 md:hidden dark:divide-slate-700"
+            class="divide-y divide-gray-100 lg:hidden dark:divide-slate-700"
             data-testid="family-edition-cards"
           >
             <li
@@ -515,7 +515,7 @@
             </li>
           </ul>
 
-          <div class="overflow-x-auto max-md:hidden">
+          <div class="overflow-x-auto max-lg:hidden">
             <table class="w-full text-sm" data-testid="family-editions-table">
               <thead>
                 <tr
