@@ -66,7 +66,7 @@ const routes: RouteRecordRaw[] = [
     path: '/accounts',
     name: 'accounts',
     component: () => import('@/views/AccountsPage.vue'),
-    meta: { title: 'Comptes', requiresAuth: true },
+    meta: { title: 'Comptes et banques', requiresAuth: true },
   },
   // « Données » a été absorbée par la page Comptes ; les liens survivent.
   {
@@ -104,13 +104,13 @@ const routes: RouteRecordRaw[] = [
     path: '/dashboard',
     name: 'dashboard',
     component: () => import('@/views/DashboardPage.vue'),
-    meta: { title: 'Dashboard', requiresAuth: true },
+    meta: { title: 'Accueil', requiresAuth: true },
   },
   {
     path: '/transactions',
     name: 'transactions',
     component: () => import('@/views/TransactionsPage.vue'),
-    meta: { title: 'Transactions', requiresAuth: true },
+    meta: { title: 'Opérations', requiresAuth: true },
   },
   {
     path: '/reimbursements',

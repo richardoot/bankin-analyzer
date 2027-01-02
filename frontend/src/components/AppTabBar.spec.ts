@@ -78,8 +78,8 @@ describe('AppTabBar', () => {
       ])
     )
     expect(bar.findAll('a, button').map(el => el.text())).toEqual([
-      'Dashboard',
-      'Transactions',
+      'Accueil',
+      'Opérations',
       'Budget',
       'Récurrences',
       'Plus',

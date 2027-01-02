@@ -16,8 +16,7 @@
 
   /**
    * The bottom tab bar below lg: the four screens of every day one tap
-   * away, « Plus » for the rest (the same menu the hamburger opens on the
-   * pages without this bar). Opaque, above the home indicator, never under
+   * away, « Plus » for the rest (a page of its own, MoreMenu). Opaque, above the home indicator, never under
    * a modal (BaseModal teleports after it at the same z-50) nor over a
    * toast (z-60, lifted by `--tab-bar-space`).
    *
@@ -94,8 +93,8 @@
 
   const tabClass = (active: boolean): string =>
     active
-      ? 'text-primary-700 dark:text-primary-400'
-      : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100'
+      ? 'font-semibold text-primary-700 shadow-[inset_0_2px_0_currentColor] dark:text-primary-400'
+      : 'font-medium text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100'
 </script>
 
 <template>
@@ -114,7 +113,7 @@
           :to="tab.to"
           :data-testid="tab.testId"
           :aria-current="isActive(tab.to) ? 'page' : undefined"
-          class="flex h-full min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500"
+          class="flex h-full min-h-[44px] flex-col items-center justify-center gap-0.5 text-xs leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500"
           :class="tabClass(isActive(tab.to) && !menu.isOpen.value)"
           @click="menu.close()"
         >
@@ -128,7 +127,7 @@
           data-testid="tab-bar-more"
           aria-controls="mobile-menu"
           :aria-expanded="menu.isOpen.value"
-          class="flex h-full min-h-[44px] w-full flex-col items-center justify-center gap-0.5 text-[11px] font-medium leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500"
+          class="flex h-full min-h-[44px] w-full flex-col items-center justify-center gap-0.5 text-xs leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500"
           :class="tabClass(isMoreActive)"
           @click="menu.toggle()"
         >

@@ -1,10 +1,13 @@
 import {
   computed,
   getCurrentScope,
+  onBeforeUnmount,
+  onMounted,
   onScopeDispose,
   reactive,
   ref,
   toValue,
+  watch,
   watchEffect,
   type ComputedRef,
   type MaybeRefOrGetter,
@@ -14,20 +17,20 @@ import { useAuthStore } from '@/stores/auth'
 
 /**
  * Navigation below lg: a tab bar at the bottom for the four screens of
- * every day, and the menu (opened from its « Plus » tab, or from the top
- * hamburger on the pages that have no tab bar) for everything else.
+ * every day, and the menu for everything else: the « Plus » page
+ * (MoreMenu) on the product's pages, the top bar's menu (Navbar) on the
+ * pages that have no tab bar. The two are never on screen together.
  *
  * The state lives here, at module level, because two components share it:
- * the Navbar draws the menu, the tab bar opens it — one menu, two doors
- * that are never shown at the same time.
+ * one draws the menu, the other opens it.
  */
 
 /** The four tabs, in the order they sit; « Plus » comes last. */
 export const TAB_BAR_LINKS = [
-  { to: '/dashboard', label: 'Dashboard', testId: 'tab-bar-dashboard' },
+  { to: '/dashboard', label: 'Accueil', testId: 'tab-bar-dashboard' },
   {
     to: '/transactions',
-    label: 'Transactions',
+    label: 'Opérations',
     testId: 'tab-bar-transactions',
   },
   { to: '/budget', label: 'Budget', testId: 'tab-bar-budget' },
@@ -54,6 +57,21 @@ export function useMobileMenu(): {
     close: () => (isMenuOpen.value = false),
     toggle: () => (isMenuOpen.value = !isMenuOpen.value),
   }
+}
+
+/**
+ * The menu closes the way a phone user expects: Escape, or simply arriving
+ * on the page they picked. Called by whichever component draws it.
+ */
+export function useMobileMenuDismissal(): void {
+  const route = useRoute()
+  const { close } = useMobileMenu()
+  watch(() => route.path, close)
+  const onKeydown = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape') close()
+  }
+  onMounted(() => document.addEventListener('keydown', onKeydown))
+  onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 }
 
 /**
@@ -85,7 +103,8 @@ export function isTabBarSuppressed(): boolean {
  * the product, not the pitch, the login, the legal pages, the bank
  * callback or a page that opts out with `meta.tabBar: false`), and whether
  * it is drawn right now (`shown`: no page mode has taken its place).
- * Below lg only — the bar itself carries `lg:hidden`.
+ * The bar is below lg only (`lg:hidden`); from lg the same pages have the
+ * side menu instead (SideNav).
  */
 export function useTabBar(): {
   belongs: ComputedRef<boolean>
