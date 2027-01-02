@@ -99,7 +99,7 @@ describe('MonthsVsBudgetChart', () => {
     }
   })
 
-  it('draws the running month in a lighter blue', () => {
+  it('draws the running month in a lighter tone', () => {
     const cols = columns(mountChart({ runningMonth: '2026-10' }))
     expect(cols.map(c => c.attributes('data-running'))).toEqual([
       undefined,
@@ -108,7 +108,9 @@ describe('MonthsVsBudgetChart', () => {
       undefined,
       'true',
     ])
-    expect(cols.map(c => c.attributes('fill')).at(-1)).toBe('#93c5fd')
+    expect(cols.map(c => c.attributes('fill')).at(-1)).toBe(
+      'var(--color-data-running)'
+    )
     expect(cols.map(c => c.attributes('fill')).at(0)).toBe(DATA_HUE)
   })
 

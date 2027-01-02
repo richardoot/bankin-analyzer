@@ -1,7 +1,6 @@
 <script setup lang="ts">
   import { computed, ref } from 'vue'
   import {
-    NATURE_FIGURE_CLASSES,
     STATE_BADGE_CLASSES,
     deltaTone,
     gapOf,
@@ -230,7 +229,7 @@
             data-testid="budget-reference-income-input"
             class="w-full min-h-[40px] rounded-md border py-1 pl-2 pr-6 text-[22px] sm:pr-14 leading-tight font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-primary-500 sm:text-2xl"
             :class="[
-              NATURE_FIGURE_CLASSES.income,
+              'text-gray-900 dark:text-gray-100',
               incomeInvalid
                 ? AMOUNT_ERROR_FIELD
                 : incomeChanged
@@ -261,10 +260,7 @@
       <!-- The draft's total, at each keystroke, against the saved one. -->
       <article :class="TILE" data-testid="budget-tile-total">
         <h3 :class="TILE_TITLE">Budget total</h3>
-        <p
-          :class="figureClass('expense')"
-          data-testid="budget-planning-value-total"
-        >
+        <p :class="FIGURE" data-testid="budget-planning-value-total">
           {{ euros(draftTotal) }}<span :class="FIGURE_UNIT"> par mois</span>
         </p>
         <p :class="BADGE_LINE">
@@ -286,7 +282,7 @@
         <h3 :class="TILE_TITLE">Épargne prévue</h3>
         <template v-if="savingsTile">
           <p
-            :class="figureClass('savings', savingsTile.negative)"
+            :class="figureClass(savingsTile.negative)"
             data-testid="budget-planning-value-savings"
           >
             {{ euros(savingsTile.value)

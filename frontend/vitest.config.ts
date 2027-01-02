@@ -16,5 +16,7 @@ export default defineConfig({
     // A stubbed global (window.confirm in the budget specs) must not outlive
     // its test, even when an assertion fails before the manual cleanup.
     unstubGlobals: true,
+    // The specs of the theme read the tokens themselves (style.css?raw).
+    css: { include: [/style\.css/] },
   },
 })

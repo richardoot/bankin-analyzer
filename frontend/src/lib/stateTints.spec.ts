@@ -1,22 +1,22 @@
 import { describe, it, expect } from 'vitest'
 import {
+  CHART_HEX,
   DATA_HUE,
-  NATURE_FIGURE_CLASSES,
   STATE_BADGE_CLASSES,
   STATE_COLORS,
+  chartHex,
   deltaTone,
   gapOf,
   invertTone,
 } from './stateTints'
+import styles from '../style.css?raw'
 
 /**
  * The dashboard's and the budget's sources, read as text: the rule of the
- * state tints (agent-os/product/design-system.md) holds in the code, not
+ * state tints (DESIGN.md) holds in the code, not
  * only in the components a spec happens to mount. Every budget component,
  * the creation wizard's steps included, and the page; the page's error
- * goes through InlineAlert, the one place red is written. The green of an
- * income figure comes from `NATURE_FIGURE_CLASSES` alone, never written
- * in a component.
+ * goes through InlineAlert, the one place red is written.
  */
 const dashboardSources = import.meta.glob<string>(
   [
@@ -31,26 +31,26 @@ const dashboardSources = import.meta.glob<string>(
 )
 
 describe('the state tints', () => {
-  it('say three states, teal, amber and grey', () => {
+  it('say three states, green, rust and grey', () => {
     expect(STATE_BADGE_CLASSES.under).toContain('bg-teal-50')
     expect(STATE_BADGE_CLASSES.over).toContain('bg-amber-50')
     expect(STATE_BADGE_CLASSES.neutral).toContain('bg-gray-100')
-    expect(STATE_COLORS).toEqual({
-      under: '#14b8a6',
-      over: '#f59e0b',
-      neutral: '#9ca3af',
-    })
-    expect(DATA_HUE).toBe('#60a5fa')
   })
 
-  it('names three natures for a figure, none in a state tint', () => {
-    expect(NATURE_FIGURE_CLASSES.expense).toContain('text-blue-700')
-    expect(NATURE_FIGURE_CLASSES.income).toContain('text-green-700')
-    expect(NATURE_FIGURE_CLASSES.savings).toContain('text-violet-700')
-    for (const classes of Object.values(NATURE_FIGURE_CLASSES)) {
-      expect(classes).not.toMatch(/teal|amber|gray|red/)
-      expect(classes).toMatch(/\bdark:text-/)
+  it('resolves a chart color to the very value style.css gives it', () => {
+    const block = (start: string) =>
+      styles.slice(styles.indexOf(start)).split('\n}')[0] ?? ''
+    const themes = [block('@theme {'), block('\n.dark {')]
+    for (const [variable, hexes] of Object.entries(CHART_HEX)) {
+      const name = variable.slice('var('.length, -1)
+      themes.forEach((css, i) =>
+        expect(css, `${name} ${i}`).toContain(`${name}: ${hexes[i]};`)
+      )
     }
+    expect(chartHex(DATA_HUE, true)).toBe('#eef2f4')
+    expect(chartHex(STATE_COLORS.over, false)).toBe('#ae3a0c')
+    // A tag's own color is already a hex.
+    expect(chartHex('#123456', true)).toBe('#123456')
   })
 
   it('reads a gap to a reference in three tones, ±5 % neutral', () => {

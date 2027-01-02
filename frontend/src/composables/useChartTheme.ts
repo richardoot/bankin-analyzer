@@ -39,25 +39,25 @@ export function useChartTheme() {
     },
     chart: {
       background: 'transparent',
-      foreColor: isDark.value ? '#e2e8f0' : '#374151',
+      foreColor: isDark.value ? '#eef2f4' : '#34414d',
     },
     tooltip: {
       theme: isDark.value ? 'dark' : 'light',
     },
     grid: {
-      borderColor: isDark.value ? '#334155' : '#e5e7eb',
+      borderColor: isDark.value ? '#2c3944' : '#dce2e6',
     },
   }))
 
   // Colors for axes labels
-  const labelColor = computed(() => (isDark.value ? '#94a3b8' : '#6b7280'))
+  const labelColor = computed(() => (isDark.value ? '#a3b0bb' : '#54616d'))
 
   // Colors for donut stroke (border between segments)
-  const strokeColor = computed(() => (isDark.value ? '#1e293b' : '#ffffff'))
+  const strokeColor = computed(() => (isDark.value ? '#10171e' : '#ffffff'))
 
   // Colors for donut labels
-  const donutNameColor = computed(() => (isDark.value ? '#94a3b8' : '#6b7280'))
-  const donutValueColor = computed(() => (isDark.value ? '#f1f5f9' : '#111827'))
+  const donutNameColor = computed(() => (isDark.value ? '#a3b0bb' : '#54616d'))
+  const donutValueColor = computed(() => (isDark.value ? '#eef2f4' : '#15202b'))
 
   return {
     isDark,

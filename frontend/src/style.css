@@ -1,70 +1,39 @@
+/* The whole width axis: the large figures are set narrow (`font-figure`). */
+@import '@fontsource-variable/archivo/wdth.css';
 @import 'tailwindcss';
 
 /* Enable class-based dark mode for Tailwind v4 */
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Design tokens — the one place a color decision is made.
+ * Design tokens — the one place a color decision is made (DESIGN.md says why).
  *
- * A hue means one thing. Before reaching for a color, find its role below;
- * if none fits, the element is neutral (gray). /design shows the same table.
+ * The app is ink on paper. One accent, the yellow highlighter, marks what
+ * waits for the reader; rust says « over » and « careful »; green says money
+ * that came in. Nothing else is colored. A component names a role:
  *
- *   primary-*  ACTION and SELECTION. Buttons (through BaseButton and
- *              BaseIconButton), links, the selected segment, option, row
- *              or card, progress, active navigation, and every focus ring
- *              (`ring-primary-500`). A filled action is 600, hover 700, in
- *              both themes; primary text is 700 on light (600 falls under
- *              4.5:1 on white) and 400 on dark. On Budget it is also the
- *              plan's own figures: the budget column, line and total.
- *              Today it aliases the emerald scale; a rebrand edits these
- *              eleven lines and nothing else.
- *   red        DANGER and the NEGATIVE. Destructive actions (BaseButton
- *              danger / danger-outline, BaseIconButton danger — only for
- *              what deletes or undoes), errors, and expenses outside the
- *              dashboard and the budget. On those two pages red never
- *              carries a figure: an overrun there is amber (see below, and
- *              design-system.md § 5.5).
- *   green      DATA, the POSITIVE: income, money received, a debt settled,
- *              a positive saving or margin, an import that went through,
- *              success messages. Never an action: a confirming button is
- *              primary. Text is 700 on light, 400 on dark.
- *   amber      WARNING notices (InlineAlert warning, a « needs a hand »
- *              marker such as « À migrer » or « à réaffecter », duplicates
- *              to decide) and the EXCEPTIONAL data: exceptional expenses,
- *              event tags and projects, their extra cost, the running month
- *              whose figures are still partial. On the dashboard and the
- *              budget it is also the OVERRUN: a rise above the habit, an
- *              envelope, a month or a reserve over budget, savings below
- *              zero (lib/stateTints.ts). Never an action, never a focus
- *              ring. Text is 700 on light, 300-400 on dark.
- *   debt-*     DATA of reimbursements: what someone owes — amounts due, a
- *              person's avatar, « Partiel », the pending badge and edge on a
- *              transaction. An alias of amber so a debt keeps its warmth,
- *              named apart so it can move without touching the warnings.
- *              A settled debt turns green.
- *   indigo     DATA, the REFERENCE: what a figure is compared with — the
- *              budget's « Historique » column and summary, the comparison
- *              period in the budget chart. Never an action, never a
- *              selection, never a status.
- *   blue       INFORMATION: info messages and toasts, counts that are
- *              neither good nor bad (import tiles), a status that is merely
- *              a fact (« À venir », « En cours », « Auto », the account's
- *              kind), and the subscription marker on a transaction.
- *   gray       Everything else, including money that merely moves (a
- *              transfer) and a user's own settings (« Hors budget »).
- *              Neutrals are gray in light mode — text, borders, quiet
- *              fills; text-slate-* is not used. The dark theme sits on
- *              slate surfaces: the page is slate-800 (PageShell), a card is
- *              slate-900 (BaseCard), a field or a nested panel inside a card
- *              slate-800, a border slate-700. Text stays gray in both themes.
+ *   primary-*  ACTION and SELECTION, in ink. A filled action is
+ *              `bg-primary-600 text-on-primary`: ink on paper in light, paper
+ *              on ink in dark — the scale flips under `.dark`, so never pair
+ *              it with `text-white`. A link is `text-primary-700` and
+ *              UNDERLINED: ink alone does not say it can be clicked.
+ *   mark       ATTENTION, the highlighter: what is to be done, and the one
+ *              figure of a screen. Its text is `on-mark` in both themes.
+ *   debt-*     Reimbursements still owed: the highlighter as a ground, ink as
+ *              a text.
+ *   amber, red OVER and DANGER: one rust. Amber is the data (an overrun, a
+ *              rise, the exceptional), red what deletes or fails. Two names,
+ *              so the two can part again without a search.
+ *   green,     The POSITIVE: income, a debt settled, a drop under the habit.
+ *   teal
+ *   blue,      INFORMATION and REFERENCE: neutral greys. Kept as names
+ *   indigo     because a status pill reads better saying which it is.
+ *   gray       Text, rules and quiet fills. slate: the dark surfaces — page
+ *              and card 900, field and inset 800, rule 700, field border 600.
+ *   data       The one hue of a chart, `STATE_COLORS` and `DATA_HUE` in
+ *              lib/stateTints.ts reading these same variables.
  *
- * Outside the roles: categories and tags carry the user's own colors, and
- * a chart's categorical series (CategoryPieChart, the two readings of the
- * spending structure in blue and teal tones) is data. A status pill always
- * spells its dark variant (`dark:bg-…-900/30 dark:text-…-300`).
- *
- * Components reach for these roles, never for a raw palette name chosen
- * for its look — and never for violet, purple, sky, rose or orange.
+ * Outside the roles: a tag's own color, until its page is redrawn.
  */
 /*
  * The room the bottom tab bar takes (AppTabBar, below lg, on the product's
@@ -75,6 +44,11 @@
  */
 :root {
   --tab-bar-space: 0px;
+  /* The top bar of the public pages (Navbar); the product's pages have none. */
+  --top-bar-space: 0px;
+}
+:root:has([data-top-bar]) {
+  --top-bar-space: 4rem;
 }
 
 /*
@@ -122,28 +96,208 @@
 }
 
 @theme {
-  --color-primary-50: #ecfdf5;
-  --color-primary-100: #d1fae5;
-  --color-primary-200: #a7f3d0;
-  --color-primary-300: #6ee7b7;
-  --color-primary-400: #34d399;
-  --color-primary-500: #10b981;
-  --color-primary-600: #059669;
-  --color-primary-700: #047857;
-  --color-primary-800: #065f46;
-  --color-primary-900: #064e3b;
-  --color-primary-950: #022c22;
+  --font-sans:
+    'Archivo Variable', 'Helvetica Neue', Arial, ui-sans-serif, sans-serif;
 
-  /* Reimbursement data — see the roles above. */
-  --color-debt-50: var(--color-amber-50);
-  --color-debt-100: var(--color-amber-100);
-  --color-debt-200: var(--color-amber-200);
-  --color-debt-300: var(--color-amber-300);
-  --color-debt-400: var(--color-amber-400);
-  --color-debt-500: var(--color-amber-500);
-  --color-debt-600: var(--color-amber-600);
-  --color-debt-700: var(--color-amber-700);
-  --color-debt-800: var(--color-amber-800);
-  --color-debt-900: var(--color-amber-900);
-  --color-debt-950: var(--color-amber-950);
+  /* Corners are square-ish: 4px wherever a control or a surface has one. */
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+  --radius-xl: 4px;
+  --radius-2xl: 6px;
+  --radius-3xl: 6px;
+
+  --color-gray-50: #f1f4f5;
+  --color-gray-100: #e9edf0;
+  --color-gray-200: #dce2e6;
+  --color-gray-300: #bcc6ce;
+  --color-gray-400: #697682;
+  --color-gray-500: #54616d;
+  --color-gray-600: #46535f;
+  --color-gray-700: #34414d;
+  --color-gray-800: #222e39;
+  --color-gray-900: #15202b;
+  --color-gray-950: #0c141b;
+
+  --color-slate-50: #f1f4f5;
+  --color-slate-100: #e9edf0;
+  --color-slate-200: #dce2e6;
+  --color-slate-300: #bcc6ce;
+  --color-slate-400: #7a8792;
+  --color-slate-500: #54616d;
+  --color-slate-600: #4a5965;
+  --color-slate-700: #2c3944;
+  --color-slate-800: #18222b;
+  --color-slate-900: #10171e;
+  --color-slate-950: #0a0f14;
+
+  --color-primary-50: #f1f4f5;
+  --color-primary-100: #e3e8eb;
+  --color-primary-200: #bcc6ce;
+  --color-primary-300: #93a1ac;
+  --color-primary-400: #64727e;
+  --color-primary-500: #34414d;
+  --color-primary-600: #15202b;
+  --color-primary-700: #263340;
+  --color-primary-800: #15202b;
+  --color-primary-900: #0c141b;
+  --color-primary-950: #0a0f14;
+  --color-on-primary: #ffffff;
+
+  --color-mark: #ffe45c;
+  --color-on-mark: #15202b;
+
+  --color-debt-50: #fff9d9;
+  --color-debt-100: #fff1a3;
+  --color-debt-200: #ffe45c;
+  --color-debt-300: #ffe45c;
+  --color-debt-400: #ffe45c;
+  --color-debt-500: #e0bb00;
+  --color-debt-600: #15202b;
+  --color-debt-700: #15202b;
+  --color-debt-800: #15202b;
+  --color-debt-900: #15202b;
+  --color-debt-950: #15202b;
+
+  --color-amber-50: #fdf2ec;
+  --color-amber-100: #fae1d5;
+  --color-amber-200: #f3c4ae;
+  --color-amber-300: #ff9f73;
+  --color-amber-400: #ef8350;
+  --color-amber-500: #d4561f;
+  --color-amber-600: #c0430f;
+  --color-amber-700: #ae3a0c;
+  --color-amber-800: #8a2e0a;
+  --color-amber-900: #6f2609;
+  --color-amber-950: #3f1505;
+
+  --color-red-50: #fdf2ec;
+  --color-red-100: #fae1d5;
+  --color-red-200: #f3c4ae;
+  --color-red-300: #ff9f73;
+  --color-red-400: #ef8350;
+  --color-red-500: #d4561f;
+  --color-red-600: #c0430f;
+  --color-red-700: #ae3a0c;
+  --color-red-800: #8a2e0a;
+  --color-red-900: #6f2609;
+  --color-red-950: #3f1505;
+
+  --color-green-50: #eef6f1;
+  --color-green-100: #d9ebe1;
+  --color-green-200: #b3d7c3;
+  --color-green-300: #7ad6a6;
+  --color-green-400: #7ad6a6;
+  --color-green-500: #2f8f61;
+  --color-green-600: #1f7a4d;
+  --color-green-700: #17663f;
+  --color-green-800: #125233;
+  --color-green-900: #0f4029;
+  --color-green-950: #082517;
+
+  --color-teal-50: #eef6f1;
+  --color-teal-100: #d9ebe1;
+  --color-teal-200: #b3d7c3;
+  --color-teal-300: #7ad6a6;
+  --color-teal-400: #7ad6a6;
+  --color-teal-500: #2f8f61;
+  --color-teal-600: #1f7a4d;
+  --color-teal-700: #17663f;
+  --color-teal-800: #125233;
+  --color-teal-900: #0f4029;
+  --color-teal-950: #082517;
+
+  --color-blue-50: #f1f4f5;
+  --color-blue-100: #e3e8eb;
+  --color-blue-200: #cdd6dc;
+  --color-blue-300: #c5ced5;
+  --color-blue-400: #a3b0bb;
+  --color-blue-500: #64727e;
+  --color-blue-600: #54616d;
+  --color-blue-700: #46535f;
+  --color-blue-800: #34414d;
+  --color-blue-900: #4a5965;
+  --color-blue-950: #18222b;
+
+  --color-indigo-50: #f1f4f5;
+  --color-indigo-100: #e3e8eb;
+  --color-indigo-200: #cdd6dc;
+  --color-indigo-300: #c5ced5;
+  --color-indigo-400: #a3b0bb;
+  --color-indigo-500: #64727e;
+  --color-indigo-600: #54616d;
+  --color-indigo-700: #46535f;
+  --color-indigo-800: #34414d;
+  --color-indigo-900: #4a5965;
+  --color-indigo-950: #18222b;
+
+  /* Charts, drawn from these variables rather than from a hex of their own. */
+  --color-data: #15202b;
+  --color-data-soft: #bcc6ce;
+  --color-data-running: #7a8792;
+  --color-over: #ae3a0c;
+  --color-under: #17663f;
+  --color-steady: #7a8792;
+}
+
+/*
+ * The same names on a dark ground. Only what flips is listed: a filled
+ * action becomes paper on ink, a tint becomes light enough to show through
+ * the `/20` and `/30` of its dark variant.
+ */
+.dark {
+  --color-gray-400: #a3b0bb;
+  --color-gray-500: #8d9ba7;
+
+  --color-primary-300: #eef2f4;
+  --color-primary-400: #eef2f4;
+  --color-primary-500: #c5ced5;
+  --color-primary-600: #eef2f4;
+  --color-primary-700: #dce2e6;
+  --color-primary-800: #4a5965;
+  --color-primary-900: #6b7a87;
+  --color-on-primary: #10171e;
+
+  --color-debt-900: #a08a2a;
+
+  --color-red-500: #ff9f73;
+  --color-red-700: #ae3a0c;
+  --color-amber-400: #ff9f73;
+  --color-red-400: #ff9f73;
+  --color-amber-900: #8a3a17;
+  --color-red-900: #8a3a17;
+  --color-green-900: #1f6b46;
+  --color-teal-900: #1f6b46;
+
+  --color-data: #eef2f4;
+  --color-data-soft: #4a5965;
+  --color-data-running: #8d9ba7;
+  --color-over: #ff9f73;
+  --color-under: #7ad6a6;
+  --color-steady: #8d9ba7;
+}
+
+@layer base {
+  /* Native boxes and radios, in the ink of every other selection. */
+  :root {
+    accent-color: var(--color-primary-600);
+  }
+
+  /* Figures line up in a column wherever they are, without a class each. */
+  body {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* The large figure of a screen: narrow, tight, heavy. */
+@utility font-figure {
+  font-stretch: 86%;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+/* The highlighter, as a ground. */
+@utility highlight {
+  background-color: var(--color-mark);
+  color: var(--color-on-mark);
 }

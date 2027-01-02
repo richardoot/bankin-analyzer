@@ -104,7 +104,7 @@ describe('StructureLines', () => {
     for (const key of ['nature', 'rhythm']) {
       expect(
         wrapper.get(`[data-testid="structure-fill-${key}"]`).classes()
-      ).toContain('bg-blue-400')
+      ).toContain('bg-data')
     }
   })
 

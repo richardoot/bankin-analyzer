@@ -56,7 +56,7 @@
     <template v-if="isPhone">
       <button
         type="button"
-        class="relative inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap text-[13px] font-medium text-primary-700 underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-primary-400"
+        class="relative inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap text-[13px] font-medium text-primary-700 underline underline-offset-[3px] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-primary-400"
         aria-haspopup="dialog"
         :aria-expanded="sheetOpen"
         data-testid="budget-month-read-trigger"

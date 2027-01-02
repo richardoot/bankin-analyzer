@@ -365,7 +365,7 @@
                 <RouterLink
                   v-if="group.family"
                   :to="{ name: 'tag-family', params: { id: group.family.id } }"
-                  class="hover:text-primary-700 hover:underline dark:hover:text-primary-400"
+                  class="hover:text-primary-700 underline underline-offset-[3px] dark:hover:text-primary-400"
                   :data-testid="`family-group-link-${group.family.id}`"
                 >
                   {{ group.family.name }}
@@ -462,7 +462,7 @@
               >
                 <RouterLink
                   :to="{ name: 'tag-family', params: { id: family.id } }"
-                  class="min-w-0 truncate text-sm text-gray-900 hover:text-primary-700 hover:underline dark:text-gray-100 dark:hover:text-primary-400"
+                  class="min-w-0 truncate text-sm text-gray-900 hover:text-primary-700 underline underline-offset-[3px] dark:text-gray-100 dark:hover:text-primary-400"
                   :data-testid="`family-row-link-${family.id}`"
                 >
                   {{ family.name }}

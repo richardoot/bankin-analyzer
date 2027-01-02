@@ -149,7 +149,7 @@ describe('CategoryBreakdownList', () => {
     expect(style('Vide')).not.toContain('min-width')
   })
 
-  it('draws every bar in the one blue, with no color dot by the name', () => {
+  it('draws every bar in the one data hue, with no color dot by the name', () => {
     const wrapper = mount(CategoryBreakdownList, {
       global: { plugins: [router] },
       props: { categories, monthLabels, total: 900 },
@@ -159,15 +159,15 @@ describe('CategoryBreakdownList', () => {
         wrapper
           .get(`[data-testid="category-share-fill-${name}"]`)
           .attributes('style')
-      ).toContain('background-color: #60a5fa')
+      ).toContain('background-color: var(--color-data)')
     }
     expect(wrapper.find('[data-testid^="category-color-"]').exists()).toBe(
       false
     )
-    // The emoji stays: it names the category.
+    // The name says the category: no emoji beside it.
     expect(
       wrapper.get('[data-testid="category-row-Alimentation"]').text()
-    ).toContain('🍽️')
+    ).not.toContain('🍽️')
   })
 
   it('heads the columns once, and draws the trend from zero against the average', () => {
@@ -197,7 +197,7 @@ describe('CategoryBreakdownList', () => {
       'Alimentation sur 3 mois'
     )
     // A neutral line, not the red of an overrun.
-    expect(sparkline?.props('color')).toBe('#6b7280')
+    expect(sparkline?.props('color')).toBe('#54616d')
   })
 
   it('reads in two lines on a phone: name and figure, then bar and share, no trend column', () => {
@@ -296,7 +296,7 @@ describe('CategoryBreakdownList', () => {
     expect(widths[1]).toBeCloseTo(33.33, 1)
     expect(widths.reduce((a, b) => a + b, 0)).toBeCloseTo(100, 1)
     expect(shares[0]?.get('span').attributes('style')).toContain(
-      'background-color: #60a5fa'
+      'background-color: var(--color-data)'
     )
     expect(
       norm(
@@ -501,12 +501,12 @@ describe('CategoryBreakdownList', () => {
         expect(chart.props('data').values).toEqual([0, 400, 0])
       })
 
-      it('draws the months in the blue of the share bars, and a refunded month in grey', async () => {
+      it('draws the months in the hue of the share bars, and a refunded month in grey', async () => {
         const chart = await chartOf('real', 'Voyages')
 
-        expect(chart.props('color')).toBe('#60a5fa')
+        expect(chart.props('color')).toBe('var(--color-data)')
         // A month the refunds took below zero is no gain: grey, not green.
-        expect(chart.props('negativeColor')).toBe('#9ca3af')
+        expect(chart.props('negativeColor')).toBe('var(--color-steady)')
       })
 
       it('shows the everyday months alone in « Vie courante »', async () => {

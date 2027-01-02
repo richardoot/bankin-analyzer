@@ -35,7 +35,6 @@
   import type { CategoryKind } from '@/lib/categories'
   import { transactionsLink } from '@/lib/transactionsLink'
   import { useToast } from '@/composables/useToast'
-  import CategoryIcon from '@/components/CategoryIcon.vue'
   import CategoryAttributeBadges from '@/components/settings/CategoryAttributeBadges.vue'
   import DeleteCategoryModal from '@/components/settings/DeleteCategoryModal.vue'
   import LegacyMigrationBanner from '@/components/settings/LegacyMigrationBanner.vue'
@@ -632,7 +631,7 @@
           Aucune catégorie ne correspond.
           <button
             type="button"
-            class="ml-1 font-medium text-primary-700 hover:underline dark:text-primary-400"
+            class="ml-1 font-medium text-primary-700 underline underline-offset-[3px] dark:text-primary-400"
             @click="clearCategoryFilters"
           >
             Réinitialiser les filtres
@@ -675,11 +674,11 @@
                 />
                 <span class="min-w-0 flex-1">
                   <span class="flex items-center gap-2">
-                    <CategoryIcon :icon="category.icon" :name="category.name">
+                    <span class="inline-flex items-center">
                       <span class="text-sm text-gray-800 dark:text-gray-200">
                         {{ category.name }}
                       </span>
-                    </CategoryIcon>
+                    </span>
                     <span
                       v-if="isCatalogCategory(category)"
                       class="shrink-0 text-gray-400 dark:text-gray-500"
@@ -843,9 +842,9 @@
                       class="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-xs text-gray-700 ring-1 ring-gray-200 dark:bg-slate-900 dark:text-gray-300 dark:ring-slate-700"
                       data-testid="subcategory-chip"
                     >
-                      <CategoryIcon :icon="sub.icon" :name="sub.name">
+                      <span class="inline-flex items-center">
                         {{ sub.name }}
-                      </CategoryIcon>
+                      </span>
                       <CategoryAttributeBadges
                         v-if="kindOf(category) === 'EXPENSE'"
                         :nature="sub.nature"
@@ -971,9 +970,9 @@
                         class="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-xs text-gray-700 ring-1 ring-gray-200 dark:bg-slate-900 dark:text-gray-300 dark:ring-slate-700"
                         data-testid="subcategory-chip"
                       >
-                        <CategoryIcon :icon="sub.icon" :name="sub.name">
+                        <span class="inline-flex items-center">
                           {{ sub.name }}
-                        </CategoryIcon>
+                        </span>
                         <CategoryAttributeBadges
                           v-if="kindOf(category) === 'EXPENSE'"
                           :nature="sub.nature"

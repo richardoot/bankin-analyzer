@@ -239,7 +239,7 @@
 
 <template>
   <PageShell width="wide" data-testid="dashboard-container">
-    <PageHeader title="Dashboard" subtitle="Vue d'ensemble de vos finances">
+    <PageHeader title="Accueil" subtitle="Vue d'ensemble de vos finances">
       <template #actions>
         <!-- Subtle refresh indicator -->
         <div

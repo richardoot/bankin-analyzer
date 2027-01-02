@@ -275,7 +275,7 @@
             class="rounded-lg border border-gray-200 bg-white p-2 dark:border-slate-600 dark:bg-slate-700"
           >
             <SectionLabel>Montant total</SectionLabel>
-            <p class="text-lg font-semibold text-red-600 dark:text-red-400">
+            <p class="text-lg font-semibold text-gray-900 dark:text-gray-100">
               {{ formatCurrency(transaction.amount) }}
             </p>
           </div>
@@ -336,7 +336,7 @@
             v-if="!isAddingPerson && !personLocked"
             type="button"
             data-testid="reimbursement-new-person"
-            class="mt-1 inline-flex min-h-[40px] items-center text-sm text-primary-700 hover:underline sm:min-h-0 dark:text-primary-400"
+            class="mt-1 inline-flex min-h-[40px] items-center text-sm text-primary-700 underline underline-offset-[3px] sm:min-h-0 dark:text-primary-400"
             @click="isAddingPerson = true"
           >
             + Nouvelle personne

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { DATA_HUE } from '@/lib/stateTints'
   /**
    * A structure segment unfolded in place (« Où part l'argent », agent-os/
    * product/dashboard-refonte.md, lot 5): what Plaisir is made of, category
@@ -256,7 +257,7 @@
            segment, its monthly average, the way to its transactions. -->
       <div>
         <h4
-          class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400"
+          class="mb-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400"
         >
           Composition · moyenne par mois
         </h4>
@@ -277,9 +278,6 @@
             <span
               class="flex min-w-0 items-center gap-1.5 text-gray-900 dark:text-gray-100"
             >
-              <span v-if="row.icon" class="shrink-0" aria-hidden="true">{{
-                row.icon
-              }}</span>
               <span class="truncate">{{ row.category }}</span>
             </span>
             <span
@@ -292,7 +290,7 @@
               >
                 <span
                   :data-testid="`structure-panel-fill-${row.categoryId}`"
-                  class="block h-full rounded-full bg-blue-400"
+                  class="block h-full rounded-full bg-data"
                   :style="{ width: `${shareOf(row) * 100}%` }"
                 />
               </span>
@@ -329,7 +327,7 @@
         :data-testid="`structure-panel-share-${segment}`"
       >
         <h4
-          class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400"
+          class="mb-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400"
         >
           Part des dépenses par mois
         </h4>
@@ -380,7 +378,7 @@
           <polyline
             :points="polyline"
             fill="none"
-            stroke="#60a5fa"
+            :stroke="DATA_HUE"
             stroke-width="1.5"
             stroke-linecap="round"
             stroke-linejoin="round"
@@ -390,7 +388,7 @@
             :cx="xOf(lastPoint.index)"
             :cy="yOf(lastPoint.value)"
             r="3"
-            fill="#60a5fa"
+            :fill="DATA_HUE"
           />
           <g class="fill-gray-500 text-[10px] dark:fill-gray-400">
             <text :x="CHART.left" :y="CHART.height - 4">{{ firstLabel }}</text>

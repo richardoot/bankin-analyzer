@@ -29,9 +29,7 @@
 </script>
 
 <template>
-  <section
-    class="bg-gradient-to-b from-white to-gray-50 dark:from-slate-900 dark:to-slate-800 py-10 sm:py-24 transition-colors"
-  >
+  <section class="bg-white dark:bg-slate-900 py-10 sm:py-24 transition-colors">
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
       <div class="text-center">
         <!-- Badge -->
@@ -62,9 +60,7 @@
           class="text-4xl font-bold tracking-tight text-gray-900 dark:text-gray-100 sm:text-5xl md:text-6xl"
         >
           <span class="block">Vos comptes synchronisés,</span>
-          <span
-            class="block bg-gradient-to-r from-primary-500 to-primary-600 dark:from-primary-400 dark:to-primary-500 bg-clip-text text-transparent"
-          >
+          <span class="highlight mt-1 inline-block px-3">
             vos finances analysées
           </span>
         </h1>
@@ -85,7 +81,7 @@
           <BaseButton
             to="/login?signup=true"
             data-testid="hero-primary-cta"
-            class="px-6 py-3 shadow-lg shadow-primary-500/30 dark:shadow-primary-600/20"
+            class="px-6 py-3"
           >
             Créer mon compte
           </BaseButton>
@@ -117,7 +113,7 @@
           <RouterLink
             to="/login"
             data-testid="hero-sign-in"
-            class="inline-flex min-h-[44px] items-center font-medium text-primary-700 hover:underline sm:min-h-0 dark:text-primary-400"
+            class="inline-flex min-h-[44px] items-center font-medium text-primary-700 underline underline-offset-[3px] sm:min-h-0 dark:text-primary-400"
           >
             Se connecter
           </RouterLink>

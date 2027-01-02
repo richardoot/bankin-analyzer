@@ -217,7 +217,7 @@
 
   function amountClass(amount: number): string {
     return amount < 0
-      ? 'text-red-600 dark:text-red-400'
+      ? 'text-gray-900 dark:text-gray-100'
       : 'text-green-700 dark:text-green-400'
   }
 </script>

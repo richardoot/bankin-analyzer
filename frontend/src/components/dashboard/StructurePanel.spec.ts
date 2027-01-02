@@ -140,7 +140,7 @@ describe('StructurePanel', () => {
       wrapper
         .get('[data-testid="structure-panel-fill-cat-Restaurants"]')
         .classes()
-    ).toContain('bg-blue-400')
+    ).toContain('bg-data')
     const href =
       wrapper
         .get('[data-testid="structure-panel-link-cat-Restaurants"]')

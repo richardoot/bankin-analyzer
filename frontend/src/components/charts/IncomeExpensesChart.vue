@@ -2,7 +2,7 @@
   /**
    * The period month by month, in one chart (« Où part l'argent »,
    * agent-os/product/dashboard-refonte.md, lot 4): the expenses in
-   * columns, the income as a line in the text's ink, the habit dashed
+   * columns, the income as a green line, the habit dashed
    * across, the current month lighter: half a month is not a month.
    *
    * The events are hatched as an expanded category row hatches them: read
@@ -18,7 +18,12 @@
   import VueApexCharts from 'vue3-apexcharts/core'
   import '@/lib/apexcharts-features'
   import type { ApexOptions } from 'apexcharts'
-  import { DATA_HUE } from '@/lib/stateTints'
+  import {
+    DATA_HUE,
+    INCOME_LINE_COLOR,
+    RUNNING_HUE,
+    chartHex,
+  } from '@/lib/stateTints'
   import { useChartTheme } from '@/composables/useChartTheme'
   import { useIsMobile } from '@/composables/useMediaQuery'
   import { formatCompactCurrency, formatCurrency } from '@/lib/formatters'
@@ -55,14 +60,15 @@
     (e: 'select-month', yearMonth: string): void
   }>()
 
-  const { isDark, labelColor, chartTheme, chartAnimations, donutValueColor } =
-    useChartTheme()
+  const { isDark, labelColor, chartTheme, chartAnimations } = useChartTheme()
   const isMobile = useIsMobile()
 
-  /** The one data hue of the page, the share bars' blue-400. */
+  /** The one data hue of the page; the income line is the one green. */
   const BAR_COLOR = DATA_HUE
-  /** The same blue, lighter: the current month. */
-  const BAR_COLOR_CURRENT = 'rgba(96, 165, 250, 0.4)'
+  /** The current month, half said. */
+  const BAR_COLOR_CURRENT = RUNNING_HUE
+  /** ApexCharts wants hex; the legend keeps the variables. */
+  const hex = (color: string): string => chartHex(color, isDark.value)
 
   const thisMonth = computed(() => {
     if (props.currentMonth) return props.currentMonth
@@ -98,7 +104,7 @@
   /** A column's point, lighter on the current month. */
   function point(m: IncomeExpensesMonth, y: number) {
     return m.month === thisMonth.value
-      ? { x: m.label, y, fillColor: BAR_COLOR_CURRENT }
+      ? { x: m.label, y, fillColor: hex(BAR_COLOR_CURRENT) }
       : { x: m.label, y }
   }
 
@@ -184,8 +190,6 @@
     )
   }
 
-  const inkColor = computed(() => donutValueColor.value)
-
   /** The habit, dashed across, in the ink of the axis labels. */
   const annotations = computed<NonNullable<ApexOptions['annotations']>>(() =>
     props.habit === null
@@ -244,7 +248,7 @@
           columnWidth: '60%',
         },
       },
-      colors: perSeries(BAR_COLOR, inkColor.value),
+      colors: perSeries(hex(BAR_COLOR), hex(INCOME_LINE_COLOR)),
       fill: {
         type: hasEvents.value
           ? ['solid', 'pattern', 'solid']
@@ -346,7 +350,7 @@
         <span
           aria-hidden="true"
           class="inline-block w-3 border-t-2"
-          :style="{ borderColor: inkColor }"
+          :style="{ borderColor: INCOME_LINE_COLOR }"
         />
         Revenus
       </span>

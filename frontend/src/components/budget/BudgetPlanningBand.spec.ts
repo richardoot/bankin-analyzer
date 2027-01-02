@@ -60,17 +60,17 @@ describe('BudgetPlanningBand', () => {
       expect(w.find(`[data-testid="budget-tile-${name}"]`).exists()).toBe(true)
   })
 
-  it('colours the figures by nature: the income green, the total blue, the saving violet, the margin in ink', () => {
+  it('keeps every figure in ink, whatever its nature', () => {
     const w = mountBand()
     expect(
       w.get('[data-testid="budget-reference-income-input"]').classes()
-    ).toContain('text-green-700')
+    ).toContain('text-gray-900')
     expect(
       w.get('[data-testid="budget-planning-value-total"]').classes()
-    ).toContain('text-blue-700')
+    ).toContain('text-gray-900')
     expect(
       w.get('[data-testid="budget-planning-value-savings"]').classes()
-    ).toContain('text-violet-700')
+    ).toContain('text-gray-900')
     expect(
       w.get('[data-testid="budget-planning-value-margin"]').classes()
     ).toContain('text-gray-900')

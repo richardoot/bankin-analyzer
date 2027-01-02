@@ -6,7 +6,7 @@ export type ThemeMode = 'light' | 'dark' | 'system'
 const STORAGE_KEY = 'bankin-analyzer-theme'
 
 /** The browser's own bar, per theme: the values index.html starts with. */
-const BROWSER_BAR = { light: '#059669', dark: '#0f172a' } as const
+const BROWSER_BAR = { light: '#ffffff', dark: '#10171e' } as const
 
 function isThemeMode(value: unknown): value is ThemeMode {
   return value === 'light' || value === 'dark' || value === 'system'

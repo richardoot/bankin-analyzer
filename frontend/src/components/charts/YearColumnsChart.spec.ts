@@ -144,7 +144,7 @@ describe('YearColumnsChart', () => {
     expect(over.attributes()).toMatchObject({
       y: '14',
       height: '16',
-      fill: '#f59e0b', // amber-500: an overrun is a state, never red
+      fill: 'var(--color-over)', // an overrun is a state
     })
     expect(over.find('title').text()).toBe(
       `2025 : dépassement de ${formatCurrency(200)}`

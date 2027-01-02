@@ -22,7 +22,14 @@
     formatMonth,
   } from '@/lib/formatters'
   import { useIsMobile } from '@/composables/useMediaQuery'
-  import { DATA_HUE, INCOME_LINE_COLOR, STATE_COLORS } from '@/lib/stateTints'
+  import {
+    DATA_HUE,
+    INCOME_LINE_COLOR,
+    PAST_HUE,
+    RUNNING_HUE,
+    STATE_COLORS,
+    chartHex,
+  } from '@/lib/stateTints'
   import { budgetChartMonths, thisYearMonth } from '@/lib/budgetChartMonths'
 
   const props = defineProps<{
@@ -61,13 +68,12 @@
     useChartTheme()
   const isMobile = useIsMobile()
 
-  /** The one data hue of the page, the share bars' blue-400. */
+  /** The one data hue of the page. */
   const BAR_COLOR = DATA_HUE
-  /** The same blue, lighter: the current month, half a month. */
-  const BAR_COLOR_CURRENT = 'rgba(96, 165, 250, 0.4)'
-  /** The comparison's months: light grey, the past it is set against. */
-  const COMPARISON_LIGHT = '#d1d5db' // gray-300
-  const COMPARISON_DARK = '#475569' // slate-600
+  /** The current month, half a month. */
+  const BAR_COLOR_CURRENT = RUNNING_HUE
+  /** ApexCharts wants hex; the legend keeps the variables. */
+  const hex = (color: string): string => chartHex(color, isDark.value)
 
   const thisMonth = computed(() => props.currentMonth ?? thisYearMonth())
 
@@ -119,21 +125,17 @@
     months.value.some(m => m.ym === thisMonth.value)
   )
 
-  const comparisonColor = computed(() =>
-    isDark.value ? COMPARISON_DARK : COMPARISON_LIGHT
-  )
-
   const barColors = computed(() =>
     months.value.map(m => {
-      if (m.kind === 'comparison') return comparisonColor.value
-      return m.ym === thisMonth.value ? BAR_COLOR_CURRENT : BAR_COLOR
+      if (m.kind === 'comparison') return hex(PAST_HUE)
+      return m.ym === thisMonth.value ? hex(BAR_COLOR_CURRENT) : hex(BAR_COLOR)
     })
   )
 
   const inkColor = computed(() => donutValueColor.value)
-  /** The income, solid: green, Richard's exception of 2026-10-24. */
+  /** The income, solid: green, as money that came in. */
   const INCOME_COLOR = INCOME_LINE_COLOR
-  /** The envelope, dashed: the amber of an overrun, the threshold it is. */
+  /** The envelope, dashed: the rust of an overrun, the threshold it is. */
   const BUDGET_COLOR = STATE_COLORS.over
 
   // On a ~340px plot the full « Revenus 3 456,78 € » labels overlapped the
@@ -183,7 +185,7 @@
             ? `Rev. ${compact(props.averageIncome)}`
             : `Revenus ${formatCurrency(props.averageIncome)}`,
           false,
-          INCOME_COLOR
+          hex(INCOME_COLOR)
         )
       )
     }
@@ -195,7 +197,7 @@
             ? `Env. ${compact(props.totalBudget)}`
             : `Enveloppe ${formatCurrency(props.totalBudget)}`,
           true,
-          BUDGET_COLOR
+          hex(BUDGET_COLOR)
         )
       )
     }
@@ -327,7 +329,9 @@
     },
     // Each column carries its own colour (`fillColor`); the series colour
     // is the hatching's, the one data hue.
-    colors: hasEvents.value ? [BAR_COLOR, BAR_COLOR] : [BAR_COLOR],
+    colors: hasEvents.value
+      ? [hex(BAR_COLOR), hex(BAR_COLOR)]
+      : [hex(BAR_COLOR)],
     fill: {
       type: hasEvents.value ? ['solid', 'pattern'] : ['solid'],
       opacity: 1,
@@ -350,7 +354,7 @@
   const point = (i: number, y: number) => ({
     x: months.value[i]?.ym ?? '',
     y,
-    fillColor: barColors.value[i] ?? BAR_COLOR,
+    fillColor: barColors.value[i] ?? hex(BAR_COLOR),
   })
 
   const series = computed<NonNullable<ApexOptions['series']>>(() =>
@@ -429,7 +433,7 @@
           aria-hidden="true"
           class="inline-block h-2.5 w-3 rounded-sm"
           data-testid="legend-comparison-swatch"
-          :style="{ backgroundColor: comparisonColor }"
+          :style="{ backgroundColor: PAST_HUE }"
         />
         comparaison
       </span>

@@ -543,7 +543,7 @@
 
 <template>
   <PageShell width="narrow">
-    <BackLink to="/accounts" class="mb-4">Comptes</BackLink>
+    <BackLink to="/accounts" class="mb-4">Comptes et banques</BackLink>
     <div class="text-center mb-8">
       <h1
         class="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-gray-100"
@@ -696,7 +696,7 @@
     <!-- File upload zone -->
     <div
       v-if="!showPreview"
-      class="bg-white dark:bg-slate-900 rounded-xl shadow-sm dark:shadow-slate-900/20 border-2 border-dashed transition-colors focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-slate-800"
+      class="bg-white dark:bg-slate-900 rounded-lg border-2 border-dashed transition-colors focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-slate-800"
       :class="
         isDragOver
           ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
@@ -930,7 +930,7 @@
               class="font-semibold"
               :class="
                 tx.amount < 0
-                  ? 'text-red-600 dark:text-red-400'
+                  ? 'text-gray-900 dark:text-gray-100'
                   : 'text-green-700 dark:text-green-400'
               "
             >

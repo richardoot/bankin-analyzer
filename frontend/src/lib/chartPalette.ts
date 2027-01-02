@@ -1,26 +1,18 @@
 /**
- * The one palette a categorical chart draws from, shared with the list that
- * sits next to it: a slice and its row carry the same color, so the donut
- * can be read against « Détail par catégorie » without a legend hunt.
+ * The ramp a categorical chart draws from, shared with the list that sits
+ * next to it: a slice and its row carry the same tone, so the donut can be
+ * read against « Détail par catégorie » without a legend hunt.
  *
- * Categories are data, not roles (see style.css), so these hues are chosen
- * for contrast between neighbours, not for meaning.
+ * One ink, from the largest slice to the smallest: the order is the
+ * information, and no hue claims a meaning it does not have (style.css).
  */
-export const CATEGORY_PALETTE = [
-  '#f97316', // orange-500
-  '#8b5cf6', // violet-500
-  '#06b6d4', // cyan-500
-  '#eab308', // yellow-500
-  '#ec4899', // pink-500
-  '#14b8a6', // teal-500
-  '#6366f1', // indigo-500
-  '#f59e0b', // amber-500
-  '#a855f7', // purple-500
-  '#0ea5e9', // sky-500
-] as const
+export const CATEGORY_RAMP = {
+  light: ['#15202b', '#3a4855', '#5c6a76', '#7f8c97', '#a0abb4', '#bcc6ce'],
+  dark: ['#eef2f4', '#c9d1d7', '#a3b0bb', '#83919d', '#687783', '#4f5e6a'],
+} as const
 
-export const OTHERS_COLOR_LIGHT = '#9ca3af' // gray-400
-export const OTHERS_COLOR_DARK = '#64748b' // slate-500
+export const OTHERS_COLOR_LIGHT = '#dce2e6' // gray-200
+export const OTHERS_COLOR_DARK = '#2c3944' // slate-700
 
 export function othersColor(isDark: boolean): string {
   return isDark ? OTHERS_COLOR_DARK : OTHERS_COLOR_LIGHT
@@ -28,9 +20,9 @@ export function othersColor(isDark: boolean): string {
 
 /**
  * Colors by label, the way the donut draws them: the `topN` largest values
- * take the palette in descending order, everything past that is the muted
+ * take the ramp in descending order, everything past that is the muted
  * « Autres » tone. The donut and the list both go through here, which is
- * what keeps them in step — the same sort, the same cap, the same hues.
+ * what keeps them in step — the same sort, the same cap, the same tones.
  * `topN` of 0 means no cap.
  */
 export function assignCategoryColors(
@@ -47,12 +39,13 @@ export function assignCategoryColors(
   // A stable sort: equal values keep their incoming order.
   pairs.sort((a, b) => b.value - a.value || a.index - b.index)
   const cap = topN > 0 ? topN : pairs.length
+  const ramp = CATEGORY_RAMP[isDark ? 'dark' : 'light']
   const colors = new Map<string, string>()
   pairs.forEach((pair, rank) => {
     colors.set(
       pair.label,
       rank < cap
-        ? (CATEGORY_PALETTE[rank % CATEGORY_PALETTE.length] ?? '#888')
+        ? (ramp[Math.min(rank, ramp.length - 1)] ?? othersColor(isDark))
         : othersColor(isDark)
     )
   })

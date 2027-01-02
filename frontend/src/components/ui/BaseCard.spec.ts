@@ -3,15 +3,15 @@ import { mount } from '@vue/test-utils'
 import BaseCard from './BaseCard.vue'
 
 describe('BaseCard', () => {
-  it('is a white rounded surface with the responsive padding by default', () => {
+  it('is a ruled surface with the responsive padding by default', () => {
     const wrapper = mount(BaseCard, { slots: { default: 'x' } })
     const classes = wrapper.classes()
     expect(wrapper.element.tagName).toBe('DIV')
     expect(classes).toEqual(
       expect.arrayContaining([
         'bg-white',
-        'rounded-xl',
-        'shadow-sm',
+        'rounded-lg',
+        'border',
         'p-4',
         'sm:p-6',
       ])
@@ -23,18 +23,9 @@ describe('BaseCard', () => {
     expect(wrapper.element.tagName).toBe('SECTION')
   })
 
-  it('raises the card that is the page', () => {
-    const wrapper = mount(BaseCard, {
-      props: { variant: 'raised', padding: 'lg' },
-    })
-    expect(wrapper.classes()).toEqual(
-      expect.arrayContaining(['rounded-2xl', 'shadow-lg', 'p-4', 'sm:p-8'])
-    )
-  })
-
-  it('can drop its padding or add a border', () => {
-    const bare = mount(BaseCard, { props: { padding: 'none', bordered: true } })
+  it('can drop its padding, and never casts a shadow', () => {
+    const bare = mount(BaseCard, { props: { padding: 'none' } })
     expect(bare.classes()).not.toContain('p-4')
-    expect(bare.classes()).toContain('border')
+    expect(bare.attributes('class')).not.toMatch(/shadow/)
   })
 })

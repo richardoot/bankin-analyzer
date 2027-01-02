@@ -46,7 +46,7 @@
 <template>
   <PageShell width="narrow" center>
     <div class="mx-auto w-full max-w-md">
-      <BaseCard variant="raised" padding="lg">
+      <BaseCard padding="lg">
         <div class="mb-8 text-center">
           <h1 class="text-2xl font-bold text-gray-900 dark:text-gray-100">
             Mot de passe oublié
@@ -104,7 +104,7 @@
       <div class="mt-6 text-center">
         <RouterLink
           :to="{ path: '/login', state: { email } }"
-          class="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-primary-700 hover:text-primary-800 dark:text-primary-400 dark:hover:text-primary-300"
+          class="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-primary-700 underline underline-offset-[3px] hover:text-primary-800 dark:text-primary-400 dark:hover:text-primary-300"
         >
           <IconArrowLeft class="h-4 w-4" />
           Retour à la connexion

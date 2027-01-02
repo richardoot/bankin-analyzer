@@ -87,11 +87,11 @@ describe('IncomeExpensesChart', () => {
 
     expect(options().chart?.stacked).toBe(true)
     expect(options().fill?.type).toEqual(['solid', 'pattern', 'solid'])
-    // One data hue for the columns; the line in the text's ink.
+    // One data hue for the columns; the income line in green.
     const colors = options().colors as string[]
-    expect(colors[0]).toBe('#60a5fa')
-    expect(colors[1]).toBe('#60a5fa')
-    expect(colors[2]).toBe('#111827')
+    expect(colors[0]).toBe('#15202b')
+    expect(colors[1]).toBe('#15202b')
+    expect(colors[2]).toBe('#17663f')
     expect(wrapper.find('[data-testid="chart-legend-hatched"]').exists()).toBe(
       true
     )
@@ -152,7 +152,7 @@ describe('IncomeExpensesChart', () => {
   it('draws the current month lighter, the closed ones in the full hue', () => {
     const { series, wrapper } = mountChart()
     const [rest, events] = series()
-    expect(rest?.data[2]?.fillColor).toMatch(/rgba\(96, 165, 250, 0\.\d+\)/)
+    expect(rest?.data[2]?.fillColor).toBe('#7a8792')
     expect(events?.data[2]?.fillColor).toBe(rest?.data[2]?.fillColor)
     expect(rest?.data[0]?.fillColor).toBeUndefined()
     expect(wrapper.find('[data-testid="chart-legend-current"]').exists()).toBe(

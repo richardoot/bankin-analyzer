@@ -1,7 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import MonthlyExpensesChart from './MonthlyExpensesChart.vue'
-import { DATA_HUE, INCOME_LINE_COLOR, STATE_COLORS } from '@/lib/stateTints'
+import {
+  DATA_HUE,
+  INCOME_LINE_COLOR,
+  PAST_HUE,
+  RUNNING_HUE,
+  STATE_COLORS,
+  chartHex,
+} from '@/lib/stateTints'
 import { budgetChartMonths } from '@/lib/budgetChartMonths'
 
 // Mock vue3-apexcharts — capture options and series for assertions
@@ -31,8 +38,9 @@ vi.mock('@/lib/formatters', async importOriginal => ({
 
 const MOCK_NOW = new Date('2026-04-15T12:00:00Z')
 const INK = '#111827'
-const CURRENT = 'rgba(96, 165, 250, 0.4)'
-const COMPARISON = '#d1d5db'
+const DATA = chartHex(DATA_HUE, false)
+const CURRENT = chartHex(RUNNING_HUE, false)
+const COMPARISON = chartHex(PAST_HUE, false)
 
 type Wrapper = ReturnType<typeof mount>
 
@@ -137,7 +145,7 @@ describe('MonthlyExpensesChart', () => {
 
     it('paints them in the data hue, the current month lighter', () => {
       const wrapper = mount(MonthlyExpensesChart, { props: defaultProps })
-      expect(colorsOf(wrapper)).toEqual([DATA_HUE, DATA_HUE, CURRENT])
+      expect(colorsOf(wrapper)).toEqual([DATA, DATA, CURRENT])
     })
 
     it('names in the legend only what is drawn', () => {
@@ -156,7 +164,7 @@ describe('MonthlyExpensesChart', () => {
       expect(wrapper.find('[data-testid="legend-current"]').exists()).toBe(
         false
       )
-      expect(new Set(colorsOf(wrapper))).toEqual(new Set([DATA_HUE]))
+      expect(new Set(colorsOf(wrapper))).toEqual(new Set([DATA]))
     })
 
     it('draws nothing under two months', () => {
@@ -195,8 +203,8 @@ describe('MonthlyExpensesChart', () => {
         COMPARISON,
         COMPARISON,
         COMPARISON,
-        DATA_HUE,
-        DATA_HUE,
+        DATA,
+        DATA,
         CURRENT,
       ])
     })
@@ -226,17 +234,16 @@ describe('MonthlyExpensesChart', () => {
   })
 
   describe('the two reference lines', () => {
-    it('draws the income solid in green and the envelope dashed in amber, the labels in ink', () => {
+    it('draws the income solid in green and the envelope dashed in rust, the labels in ink', () => {
       const wrapper = mount(MonthlyExpensesChart, { props: defaultProps })
       const lines = linesOf(wrapper)
       const income = lines.find(l => l.y === 4200)
       const envelope = lines.find(l => l.y === 2500)
-      expect(INCOME_LINE_COLOR).toBe('#16a34a')
-      expect(income?.borderColor).toBe(INCOME_LINE_COLOR)
+      expect(income?.borderColor).toBe(chartHex(INCOME_LINE_COLOR, false))
       expect(income?.strokeDashArray).toBe(0)
       expect(income?.label.text).toContain('Revenus')
       expect(income?.label.style.color).toBe(INK)
-      expect(envelope?.borderColor).toBe(STATE_COLORS.over)
+      expect(envelope?.borderColor).toBe(chartHex(STATE_COLORS.over, false))
       expect(envelope?.strokeDashArray).toBe(4)
       expect(envelope?.label.text).toContain('Enveloppe')
       expect(envelope?.label.style.color).toBe(INK)
@@ -253,10 +260,10 @@ describe('MonthlyExpensesChart', () => {
       // In the colours of their lines.
       expect(
         both.get('[data-testid="legend-income-swatch"]').attributes('style')
-      ).toMatch(/border-color: (#16a34a|rgb\(22, 163, 74\))/)
+      ).toContain(`border-color: ${INCOME_LINE_COLOR}`)
       const budget = both.get('[data-testid="legend-budget-swatch"]')
-      expect(budget.attributes('style')).toMatch(
-        /border-color: (#f59e0b|rgb\(245, 158, 11\))/
+      expect(budget.attributes('style')).toContain(
+        `border-color: ${STATE_COLORS.over}`
       )
       expect(budget.classes()).toContain('border-dashed')
 

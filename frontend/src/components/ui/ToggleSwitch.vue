@@ -54,8 +54,10 @@
     @click="onClick(checked, disabled === true || loading === true)"
   >
     <span
-      class="inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform"
-      :class="checked ? 'translate-x-4' : 'translate-x-0.5'"
+      class="inline-block h-4 w-4 transform rounded-full transition-transform"
+      :class="
+        checked ? 'translate-x-4 bg-on-primary' : 'translate-x-0.5 bg-white'
+      "
     >
       <IconSpinner v-if="loading" class="h-4 w-4 text-gray-400" />
     </span>

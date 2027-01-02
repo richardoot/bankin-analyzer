@@ -58,7 +58,7 @@
 <template>
   <PageShell width="narrow" center>
     <div class="mx-auto w-full max-w-md">
-      <BaseCard variant="raised" padding="lg">
+      <BaseCard padding="lg">
         <div class="mb-8 text-center">
           <h1 class="text-2xl font-bold text-gray-900 dark:text-gray-100">
             Nouveau mot de passe

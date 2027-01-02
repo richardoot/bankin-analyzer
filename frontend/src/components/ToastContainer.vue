@@ -23,12 +23,9 @@
         :key="toast.id"
         :class="[
           'flex w-full items-center gap-3 px-4 py-3 rounded-lg shadow-lg text-sm font-medium sm:w-auto sm:min-w-72 sm:max-w-sm',
-          toast.type === 'success' &&
-            'bg-primary-50 dark:bg-primary-900/80 text-primary-800 dark:text-primary-200 border border-primary-200 dark:border-primary-700',
+          toast.type !== 'error' && 'bg-primary-600 text-on-primary',
           toast.type === 'error' &&
             'bg-red-50 dark:bg-red-900/80 text-red-800 dark:text-red-200 border border-red-200 dark:border-red-700',
-          toast.type === 'info' &&
-            'bg-blue-50 dark:bg-blue-900/80 text-blue-800 dark:text-blue-200 border border-blue-200 dark:border-blue-700',
         ]"
         :role="toast.type === 'error' ? 'alert' : 'status'"
         data-testid="toast"

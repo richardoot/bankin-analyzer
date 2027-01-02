@@ -15,8 +15,8 @@ beforeEach(() => {
   )
   vi.mocked(localStorage.getItem).mockReturnValue(null)
   document.head.innerHTML =
-    '<meta name="theme-color" content="#059669" media="(prefers-color-scheme: light)">' +
-    '<meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)">'
+    '<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">' +
+    '<meta name="theme-color" content="#10171e" media="(prefers-color-scheme: dark)">'
 })
 
 afterEach(() => {
@@ -88,8 +88,8 @@ describe('theme store', () => {
       )
     const store = useThemeStore()
     store.setMode('dark')
-    expect(colors()).toEqual(['#0f172a', '#0f172a'])
+    expect(colors()).toEqual(['#10171e', '#10171e'])
     store.setMode('light')
-    expect(colors()).toEqual(['#059669', '#059669'])
+    expect(colors()).toEqual(['#ffffff', '#ffffff'])
   })
 })

@@ -133,107 +133,42 @@ describe('Navbar mobile menu', () => {
     authState.user = { email: 'someone@example.com' }
   })
 
-  it('hands the door to « Plus » on a page with a tab bar: no hamburger', async () => {
+  it('leaves the product’s pages to the side menu and the tab bar', async () => {
     const { wrapper } = await mountAt('/dashboard')
-
-    expect(
-      wrapper.find('[data-testid="nav-mobile-menu-button"]').exists()
-    ).toBe(false)
+    expect(wrapper.find('[data-top-bar]').exists()).toBe(false)
     wrapper.unmount()
   })
 
-  it('keeps the hamburger where there is no tab bar', async () => {
+  it('gives a signed-in reader the way back into the product', async () => {
+    for (const path of ['/privacy', '/oauth/consent']) {
+      const { wrapper } = await mountAt(path)
+      expect(wrapper.find('[data-top-bar]').exists(), path).toBe(true)
+      expect(
+        wrapper.get('[data-testid="nav-open-app"]').attributes('href')
+      ).toBe('/dashboard')
+      expect(
+        wrapper.find('[data-testid="nav-mobile-menu-button"]').exists()
+      ).toBe(false)
+      wrapper.unmount()
+    }
+  })
+
+  it('opens a visitor’s two doors from the hamburger, and closes on Escape', async () => {
     authState.isAuthenticated = false
     authState.user = null
-    const visitor = await mountAt('/privacy')
-    expect(
-      visitor.wrapper.find('[data-testid="nav-mobile-menu-button"]').exists()
-    ).toBe(true)
-    visitor.wrapper.unmount()
-
-    authState.isAuthenticated = true
-    const consent = await mountAt('/oauth/consent')
-    expect(
-      consent.wrapper.find('[data-testid="nav-mobile-menu-button"]').exists()
-    ).toBe(true)
-    consent.wrapper.unmount()
-  })
-
-  it('lists behind « Plus » only what the four tabs do not show, as a sheet on the bar', async () => {
-    const { wrapper } = await mountAt('/accounts')
-
-    useMobileMenu().open()
-    await flushPromises()
-
-    const sheet = wrapper.get('[data-testid="mobile-menu"]')
-    const labels = sheet.findAll('a').map(a => a.text())
-    expect(labels).toEqual([
-      'Comptes',
-      'Remboursements',
-      'Tendances',
-      'Étiquettes',
-      'Mon profil',
-      'Réglages',
-    ])
-    expect(sheet.text()).toContain('Se déconnecter')
-    expect(sheet.classes()).toContain('bottom-[var(--tab-bar-space)]')
-    wrapper.unmount()
-  })
-
-  it('lists every page from the hamburger, dropping under the bar', async () => {
-    const { wrapper } = await mountAt('/oauth/consent')
+    const { wrapper } = await mountAt('/privacy')
 
     await wrapper.get('[data-testid="nav-mobile-menu-button"]').trigger('click')
-
     const menu = wrapper.get('[data-testid="mobile-menu"]')
-    expect(menu.findAll('a').map(a => a.text())).toEqual(
-      expect.arrayContaining([
-        'Dashboard',
-        'Transactions',
-        'Budget',
-        'Récurrences',
-        'Remboursements',
-      ])
-    )
-    expect(menu.classes()).not.toContain('fixed')
-    wrapper.unmount()
-  })
+    expect(menu.findAll('a').map(a => a.text())).toEqual([
+      'Se connecter',
+      "S'inscrire",
+    ])
 
-  it('closes on Escape and on arriving at the page picked', async () => {
-    const { wrapper, router } = await mountAt('/dashboard')
-    const menu = useMobileMenu()
-
-    menu.open()
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
-    expect(menu.isOpen.value).toBe(false)
-
-    menu.open()
-    await router.push('/tags')
     await flushPromises()
-    expect(menu.isOpen.value).toBe(false)
+    expect(useMobileMenu().isOpen.value).toBe(false)
+    expect(wrapper.find('[data-testid="mobile-menu"]').exists()).toBe(false)
     wrapper.unmount()
-  })
-})
-
-describe('Navbar entries', () => {
-  beforeEach(() => {
-    authState.isAuthenticated = true
-    authState.user = { email: 'someone@example.com' }
-  })
-
-  it('opens « Tendances » right after « Budget », lit on its page', async () => {
-    const wrapper = await mountNavbar('/trends')
-
-    const link = wrapper.get('[data-testid="nav-trends-link"]')
-    expect(link.text()).toBe('Tendances')
-    expect(link.attributes('href')).toBe('/trends')
-    expect(link.attributes('aria-current')).toBe('page')
-
-    const order = wrapper
-      .findAll('[data-testid^="nav-"][data-testid$="-link"]')
-      .map(a => a.attributes('data-testid'))
-    const budget = order.indexOf('nav-budget-link')
-    expect(budget).toBeGreaterThanOrEqual(0)
-    expect(order[budget + 1]).toBe('nav-trends-link')
   })
 })

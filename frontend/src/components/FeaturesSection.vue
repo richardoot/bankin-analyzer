@@ -101,7 +101,7 @@
     {
       title: 'Synchronisation bancaire',
       description:
-        'Connectez une ou plusieurs banques. Transactions et soldes arrivent chaque nuit, avec le logo et l’état de chaque connexion sur la page Comptes.',
+        'Connectez une ou plusieurs banques. Transactions et soldes arrivent chaque nuit, avec le logo et l’état de chaque connexion sur la page Comptes et banques.',
       iconPath:
         'M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15',
       color: 'primary',
@@ -115,7 +115,7 @@
       color: 'blue',
     },
     {
-      title: 'Dashboard',
+      title: 'Vue d’ensemble',
       description:
         'Dépenses et revenus par mois et par catégorie, sur la période de votre choix.',
       iconPath:
@@ -245,12 +245,12 @@
       <div
         id="synchronisation"
         data-testid="sync-spotlight"
-        class="mt-14 sm:mt-24 rounded-3xl bg-gradient-to-br from-primary-50 to-white dark:from-primary-950/40 dark:to-slate-900 border border-primary-100 dark:border-primary-900/40 p-6 sm:p-12 scroll-mt-16"
+        class="mt-14 sm:mt-24 rounded-3xl bg-gray-50 dark:bg-slate-800 border border-primary-100 dark:border-primary-900/40 p-6 sm:p-12 scroll-mt-16"
       >
         <div class="grid gap-10 lg:grid-cols-5 lg:gap-16">
           <div class="lg:col-span-2">
             <p
-              class="text-sm font-semibold uppercase tracking-wide text-primary-700 dark:text-primary-400"
+              class="text-sm font-semibold text-primary-700 dark:text-primary-400"
             >
               Synchronisation bancaire
             </p>
@@ -273,7 +273,7 @@
               class="flex gap-3"
             >
               <span
-                class="mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary-600 text-white"
+                class="mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary-600 text-on-primary"
                 aria-hidden="true"
               >
                 <svg
@@ -320,7 +320,7 @@
           <li
             v-for="feature in features"
             :key="feature.title"
-            class="flex gap-4 rounded-2xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 sm:block sm:p-8 shadow-sm dark:shadow-slate-900/20 transition-shadow hover:shadow-md dark:hover:shadow-slate-900/30"
+            class="flex gap-4 rounded-2xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 sm:block sm:p-8"
           >
             <div
               class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:h-12 sm:w-12"

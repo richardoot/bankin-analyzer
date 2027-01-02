@@ -83,7 +83,7 @@ describe('TransactionRow', () => {
       const wrapper = mountRow({ transaction: tx({ recurrence }) })
 
       expect(wrapper.attributes('data-recurring')).toBe('true')
-      expect(wrapper.classes()).toContain('border-l-blue-400')
+      expect(wrapper.classes()).toContain('border-l-gray-900')
       const badge = wrapper.find('[data-testid="recurrence-badge"]')
       expect(badge.text()).toBe('Netflix · mensuel')
       expect(wrapper.find('[data-testid="unlink-recurrence"]').exists()).toBe(
@@ -146,11 +146,11 @@ describe('TransactionRow', () => {
     expect(transfer).toHaveLength(2)
     for (const s of transfer) {
       expect(s.classes()).toContain('text-gray-500')
-      expect(s.classes()).not.toContain('text-red-600')
+      expect(s.classes()).not.toContain('text-gray-900')
     }
 
     for (const s of amounts(mountRow())) {
-      expect(s.classes()).toContain('text-red-600')
+      expect(s.classes()).toContain('text-gray-900')
     }
   })
 
@@ -752,7 +752,7 @@ describe('TransactionRow', () => {
       })
 
       expect(wrapper.classes()).toContain('border-l-teal-400')
-      expect(wrapper.classes()).not.toContain('border-l-blue-400')
+      expect(wrapper.classes()).not.toContain('border-l-gray-900')
       const badge = wrapper.get('[data-testid="amortization-badge"]')
       expect(badge.classes()).toContain('bg-teal-50')
       expect(badge.text()).not.toContain('terminé')

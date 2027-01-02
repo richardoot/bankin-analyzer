@@ -437,7 +437,7 @@
     >
       <div
         data-testid="category-table-header"
-        class="hidden sm:grid sm:col-span-full sm:grid-cols-subgrid items-end px-2 pb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-slate-700"
+        class="hidden sm:grid sm:col-span-full sm:grid-cols-subgrid items-end px-2 pb-2 text-xs font-semibold text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-slate-700"
       >
         <span>Catégorie</span>
         <span>
@@ -494,9 +494,6 @@
                 class="h-4 w-4 text-gray-500 dark:text-gray-400 shrink-0 transition-transform"
                 :class="{ 'rotate-90': isExpanded(rowKey(cat)) }"
               />
-              <span v-if="cat.icon" class="text-lg shrink-0">{{
-                cat.icon
-              }}</span>
               <span
                 class="line-clamp-2 min-w-0 font-medium break-words text-gray-900 sm:line-clamp-none sm:truncate dark:text-gray-100"
               >
@@ -655,13 +652,6 @@
                   <span
                     class="col-start-1 row-start-1 flex min-w-0 items-center gap-3 sm:col-start-auto sm:row-start-auto"
                   >
-                    <span
-                      v-if="sub.icon"
-                      class="text-base shrink-0 leading-none"
-                      aria-hidden="true"
-                    >
-                      {{ sub.icon }}
-                    </span>
                     <span class="truncate text-gray-700 dark:text-gray-300">
                       {{ sub.subcategory || '(sans sous-catégorie)' }}
                     </span>

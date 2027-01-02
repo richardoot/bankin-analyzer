@@ -157,7 +157,7 @@ describe('ImportPage', () => {
       await flushPromises()
 
       // Should have both expense (red) and income (green) amounts
-      expect(wrapper.html()).toContain('text-red-600') // expense
+      expect(wrapper.html()).toContain('text-gray-900') // expense
       expect(wrapper.html()).toContain('text-green-700') // income
     })
 

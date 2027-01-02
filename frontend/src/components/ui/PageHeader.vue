@@ -15,17 +15,17 @@
 
 <template>
   <div
-    class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"
+    class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"
   >
     <div class="min-w-0">
       <h1
-        class="text-2xl font-bold text-gray-900 sm:text-3xl dark:text-gray-100"
+        class="text-[22px] leading-tight font-semibold tracking-[-0.02em] text-gray-900 sm:text-[30px] dark:text-gray-100"
       >
         {{ title }}
       </h1>
       <p
         v-if="subtitle"
-        class="mt-2 text-sm text-gray-600 sm:text-base dark:text-gray-400"
+        class="mt-1 text-sm text-gray-500 sm:text-[15px] dark:text-gray-400"
       >
         {{ subtitle }}
       </p>

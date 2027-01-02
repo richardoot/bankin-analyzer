@@ -139,7 +139,7 @@
         type="button"
         data-testid="header-current-plan"
         :disabled="isEditing"
-        class="relative mt-1.5 text-sm font-medium text-primary-700 underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:opacity-50 pointer-coarse:before:absolute pointer-coarse:before:-inset-x-1 pointer-coarse:before:-inset-y-3 pointer-coarse:before:content-[''] dark:text-primary-400"
+        class="relative mt-1.5 text-sm font-medium text-primary-700 underline underline-offset-[3px] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:opacity-50 pointer-coarse:before:absolute pointer-coarse:before:-inset-x-1 pointer-coarse:before:-inset-y-3 pointer-coarse:before:content-[''] dark:text-primary-400"
         @click="emit('open-current')"
       >
         ← Revenir au budget en cours

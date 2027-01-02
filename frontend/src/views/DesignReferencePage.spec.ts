@@ -28,12 +28,7 @@ describe('DesignReferencePage — the dashboard', () => {
     expect(tints.html()).toContain('bg-teal-50')
     expect(tints.html()).toContain('bg-amber-50')
     expect(tints.html()).toContain('bg-gray-100')
-    expect(tints.text()).toContain('jamais de rouge')
-    // The three natures of a figure, beside the three states.
-    const natures = tints.get('[data-testid="design-nature-hues"]')
-    expect(natures.html()).toContain('text-blue-700')
-    expect(natures.html()).toContain('text-green-700')
-    expect(natures.html()).toContain('text-violet-700')
+    expect(tints.text()).toContain("à l'encre, quelle que soit sa nature")
   })
 
   it('mounts the four bricks of the page', async () => {
@@ -88,7 +83,6 @@ describe('DesignReferencePage — the dashboard', () => {
     expect(section.find('[data-testid="month-tile-spent"]').exists()).toBe(
       false
     )
-    // Never red; green only marks an income's figure, never a state.
     expect(section.html()).not.toMatch(/\btext-red-\d/)
     expect(section.html()).not.toMatch(/\bbg-green-\d/)
   })
@@ -110,11 +104,10 @@ describe('DesignReferencePage — the budget', () => {
     }
     expect(section.text()).toContain('Les teintes d’état valent pour le budget')
     expect(section.html()).not.toMatch(/(?:text|bg)-red-\d/)
-    // The only green: the reference income's figure, by its nature.
     expect(section.html()).not.toMatch(/\bbg-green-\d/)
     expect(
       section.get('[data-testid="budget-reference-income-input"]').classes()
-    ).toContain('text-green-700')
+    ).toContain('text-gray-900')
   })
 
   it('lets « Mois lu » read another month', async () => {

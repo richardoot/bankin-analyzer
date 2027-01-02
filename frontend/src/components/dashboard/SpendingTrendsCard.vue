@@ -340,7 +340,7 @@
       <RouterLink
         v-if="allTrendsLabel"
         to="/trends"
-        class="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded text-sm font-medium text-primary-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 sm:min-h-0 dark:text-primary-400"
+        class="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded text-sm font-medium text-primary-700 underline underline-offset-[3px] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 sm:min-h-0 dark:text-primary-400"
         data-testid="trends-all-link"
       >
         <span class="sm:hidden" data-testid="trends-all-link-phone">{{
@@ -430,7 +430,7 @@
       Les tendances n'ont pas pu être chargées.
       <button
         type="button"
-        class="ml-1 font-medium text-primary-700 underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-primary-400"
+        class="ml-1 font-medium text-primary-700 underline underline-offset-[3px] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-primary-400"
         data-testid="trends-retry"
         @click="fetchTrends()"
       >
@@ -556,7 +556,7 @@
               class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 sm:-mb-px sm:h-10 sm:rounded-none sm:border-0 sm:border-b-2 sm:px-3.5"
               :class="
                 activeTab === tab.key
-                  ? 'border-primary-600 bg-primary-600 font-semibold text-white sm:border-primary-600 sm:bg-transparent sm:text-primary-700 dark:sm:bg-transparent dark:sm:text-primary-400'
+                  ? 'border-primary-600 bg-primary-600 font-semibold text-on-primary sm:border-primary-600 sm:bg-transparent sm:text-primary-700 dark:sm:bg-transparent dark:sm:text-primary-400'
                   : 'border-gray-300 bg-white font-medium text-gray-700 hover:text-gray-900 sm:border-transparent sm:bg-transparent sm:text-gray-600 dark:border-slate-600 dark:bg-slate-900 dark:text-gray-300 dark:hover:text-gray-100 dark:sm:bg-transparent'
               "
               :data-testid="`trends-tab-${tab.key}`"
@@ -568,7 +568,7 @@
                 class="rounded-full px-1.5 text-xs font-semibold tabular-nums"
                 :class="
                   activeTab === tab.key
-                    ? 'bg-white/20 text-white sm:bg-primary-100 sm:text-primary-800 dark:sm:bg-primary-900/40 dark:sm:text-primary-300'
+                    ? 'bg-on-primary/20 text-on-primary sm:bg-primary-100 sm:text-primary-800 dark:sm:bg-primary-900/40 dark:sm:text-primary-300'
                     : 'bg-gray-100 text-gray-600 dark:bg-slate-800 dark:text-gray-300'
                 "
                 data-testid="trends-tab-count"
@@ -733,12 +733,12 @@
           class="text-xs text-gray-500 sm:ml-auto sm:text-right dark:text-gray-400"
           data-testid="trends-scope"
         >
-          Seuls les mois clos se comparent. Le mois en cours se lit sur le
+          Seuls les mois clos se comparent. Le mois en cours se lit sur
           <RouterLink
             to="/dashboard"
-            class="font-medium text-primary-700 underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-primary-400"
+            class="font-medium text-primary-700 underline underline-offset-[3px] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-primary-400"
             data-testid="trends-dashboard-link"
-            >Dashboard</RouterLink
+            >l'Accueil</RouterLink
           >
         </p>
       </div>
@@ -781,7 +781,7 @@
             </span>
             <button
               type="button"
-              class="min-h-[44px] font-medium text-primary-700 underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:cursor-wait disabled:opacity-60 sm:min-h-0 dark:text-primary-400"
+              class="min-h-[44px] font-medium text-primary-700 underline underline-offset-[3px] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:cursor-wait disabled:opacity-60 sm:min-h-0 dark:text-primary-400"
               :disabled="isRegenerating"
               :aria-busy="isRegenerating"
               data-testid="trends-digest-regenerate"

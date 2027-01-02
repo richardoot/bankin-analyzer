@@ -58,11 +58,11 @@ describe('TodoCard', () => {
     expect(wrapper.html()).not.toContain('À faire')
   })
 
-  it('titles the card « À faire » in amber', async () => {
+  it('titles the card « À faire » under the highlighter', async () => {
     const wrapper = await mountCard(SIX.slice(0, 1))
     const title = wrapper.get('h2')
     expect(title.text()).toBe('À faire')
-    expect(title.classes()).toContain('text-amber-700')
+    expect(title.get('span').classes()).toContain('highlight')
     expect(
       wrapper.get('[data-testid="todo-card"]').attributes('aria-labelledby')
     ).toBe(title.attributes('id'))

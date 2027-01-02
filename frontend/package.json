@@ -17,6 +17,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "6.0.3",
     "@sentry/vue": "11.29.0",
     "@supabase/supabase-js": "2.121.0",
     "@tailwindcss/vite": "4.3.5",

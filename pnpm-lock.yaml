@@ -355,6 +355,9 @@ importers:
 
   frontend:
     dependencies:
+      '@fontsource-variable/archivo':
+        specifier: 6.0.3
+        version: 6.0.3
       '@sentry/vue':
         specifier: 11.29.0
         version: 11.29.0(vue@3.5.48(typescript@6.0.3))
@@ -585,6 +588,9 @@ packages:
   '@eslint/plugin-kit@0.7.3':
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
+
+  '@fontsource-variable/archivo@6.0.3':
+    resolution: {integrity: sha512-VSUAY9KtFEdHErpz5WUjWcJmFwhl0wg2gEZqCO59yQgjooh45ah+3XlMeP1WHEO7sZHE17EdXYvpE2TUJOgwfw==}
 
   '@hono/node-server@2.2.0':
     resolution: {integrity: sha512-eRiJ2DMgLE5RPSUmU/MApJpXf5TqK3RnGdqXldPExzX/90FdXN4o92r4TDSXowMSEJ6HSNJB6XfBiuiGsqdP4g==}
@@ -4830,6 +4836,8 @@ snapshots:
     dependencies:
       '@eslint/core': 1.2.1
       levn: 0.4.1
+
+  '@fontsource-variable/archivo@6.0.3': {}
 
   '@hono/node-server@2.2.0(hono@4.13.28)':
     dependencies:

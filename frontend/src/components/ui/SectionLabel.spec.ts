@@ -3,11 +3,11 @@ import { mount } from '@vue/test-utils'
 import SectionLabel from './SectionLabel.vue'
 
 describe('SectionLabel', () => {
-  it('is a small uppercase paragraph by default', () => {
+  it('is a small grey paragraph by default', () => {
     const wrapper = mount(SectionLabel, { slots: { default: 'Période' } })
     expect(wrapper.element.tagName).toBe('P')
     expect(wrapper.classes()).toEqual(
-      expect.arrayContaining(['text-xs', 'uppercase', 'font-semibold'])
+      expect.arrayContaining(['text-[13px]', 'font-medium', 'text-gray-500'])
     )
     expect(wrapper.text()).toBe('Période')
   })

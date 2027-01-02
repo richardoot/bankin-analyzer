@@ -43,7 +43,6 @@
   import type { SavedLine } from '@/lib/legacyDrafts'
   import { useReturnPlace } from '@/composables/useReturnPlace'
   import { useToast } from '@/composables/useToast'
-  import CategoryIcon from '@/components/CategoryIcon.vue'
   import SettingsCard from '@/components/settings/SettingsCard.vue'
   import BackLink from '@/components/ui/BackLink.vue'
   import BaseButton from '@/components/ui/BaseButton.vue'
@@ -607,7 +606,7 @@
         tabindex="-1"
         role="group"
         :aria-label="`Étape ${step} sur ${STEPS.length} : ${STEPS[step - 1]}`"
-        class="mb-6 scroll-mt-24 focus:outline-none"
+        class="mb-6 scroll-mt-4 focus:outline-none"
         data-testid="steps"
       >
         <StepIndicator
@@ -710,13 +709,13 @@
                   @click="choose(category)"
                 >
                   <span class="min-w-0 flex-1">
-                    <CategoryIcon :icon="category.icon" :name="category.name">
+                    <span class="inline-flex items-center">
                       <span class="text-sm text-gray-800 dark:text-gray-200">
                         {{ category.name }}
                       </span>
-                    </CategoryIcon>
+                    </span>
                     <span
-                      class="ml-2 text-[10px] uppercase tracking-wide text-gray-500 dark:text-gray-400"
+                      class="ml-2 text-[10px] text-gray-500 dark:text-gray-400"
                     >
                       {{ category.type === 'EXPENSE' ? 'Dépense' : 'Revenu' }}
                     </span>
@@ -776,9 +775,9 @@
       <template v-else-if="step === 2 && selected">
         <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h3 class="text-base font-semibold text-gray-900 dark:text-gray-100">
-            <CategoryIcon :icon="selected.icon" :name="selected.name">
+            <span class="inline-flex items-center">
               {{ selected.name }}
-            </CategoryIcon>
+            </span>
             <span class="ml-2 text-sm font-normal text-gray-500">
               <TransactionsLink
                 :to="
@@ -885,7 +884,7 @@
                   <optgroup
                     v-for="target in targets"
                     :key="target.id"
-                    :label="`${target.icon ? target.icon + ' ' : ''}${target.name}`"
+                    :label="target.name"
                   >
                     <option :value="`CATALOG:${target.catalogKey}`">
                       {{ target.name }}

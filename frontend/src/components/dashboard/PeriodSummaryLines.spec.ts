@@ -111,9 +111,9 @@ describe('PeriodSummaryLines', () => {
 
     const bar = wrapper.get('[data-testid="income-sources-bar"]')
     const [first, rest] = bar.findAll('div')
-    expect(first?.classes()).toContain('bg-blue-400')
+    expect(first?.classes()).toContain('bg-data')
     expect(first?.attributes('style')).toContain('width: 80%')
-    expect(rest?.classes()).toContain('bg-blue-200')
+    expect(rest?.classes()).toContain('bg-data-soft')
     expect(norm(bar.attributes('aria-label') ?? '')).toBe(
       'Salaires 80 %, Loyers perçus 12 %, Remboursements 4 %, autres 4 %'
     )

@@ -146,14 +146,14 @@ describe('BudgetReviewBand', () => {
     )
   })
 
-  it('colours the figures by nature: the spending blue, the saving violet, a count in ink', () => {
+  it('keeps every figure in ink, whatever its nature', () => {
     const wrapper = mountBand()
     expect(
       wrapper.get('[data-testid="budget-month-value-spent"]').classes()
-    ).toContain('text-blue-700')
+    ).toContain('text-gray-900')
     expect(
       wrapper.get('[data-testid="budget-month-value-savings"]').classes()
-    ).toContain('text-violet-700')
+    ).toContain('text-gray-900')
     expect(
       wrapper.get('[data-testid="budget-month-value-envelopes"]').classes()
     ).toContain('text-gray-900')
