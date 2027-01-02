@@ -4,6 +4,8 @@ Documentation du design global pour l'application d'analyse de dépenses bancair
 
 ---
 
+> **Document historique.** Depuis le 2 janvier 2027, l'apparence suit `DESIGN.md` et `visual-modernisation.md`. La section 5.5 (teintes d'état) et ses exceptions par nature sont remplacées elles aussi.
+
 ## 1. Principes de Design
 
 ### 1.1 Mobile-First & Responsive

@@ -66,6 +66,8 @@ sans accord de Richard.
 
 ### Lot 1 · Le socle
 
+> Codé le 2 janvier 2027 sur `feat/visual-modernisation`, à valider. « À pointer » et « Analyse » entrent au menu avec leurs pages (lots 2 et 3). Les couleurs d'étiquettes et la génération d'icônes partent avec leurs pages.
+
 - Variables de `style.css` : encre, surligneur, gris, états, clair et sombre.
 - Archivo servie par l'app, sans appel à un service externe.
 - Briques de `components/ui/` : bouton, champ, sélecteur segmenté, en-tête, ligne repliable, avis.
