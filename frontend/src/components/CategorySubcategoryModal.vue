@@ -542,9 +542,6 @@
                 file(suggestedChoice.categoryId, suggestedChoice.subcategoryId)
               "
             >
-              <span v-if="suggestedChoice.icon" aria-hidden="true">{{
-                suggestedChoice.icon
-              }}</span>
               <span class="min-w-0 truncate">{{ suggestedChoice.path }}</span>
             </button>
             <p v-else class="text-sm text-gray-600 dark:text-gray-400">
@@ -571,9 +568,6 @@
               :aria-label="recent.path"
               @click="file(recent.categoryId, recent.subcategoryId)"
             >
-              <span v-if="recent.icon" aria-hidden="true">{{
-                recent.icon
-              }}</span>
               <span
                 class="line-clamp-2 min-w-0 leading-tight sm:line-clamp-1"
                 >{{ recent.label }}</span
@@ -605,7 +599,7 @@
                 data-testid="legacy-category"
               >
                 <span :class="[BADGE, BADGE_IDLE, 'text-sm']">
-                  {{ cat.icon || cat.name.charAt(0).toUpperCase() }}
+                  {{ cat.name.charAt(0).toUpperCase() }}
                 </span>
                 <span class="min-w-0">
                   <span
@@ -642,13 +636,13 @@
                   <span
                     :class="[
                       BADGE,
-                      cat.icon ? 'text-lg' : 'text-sm',
+                      'text-sm',
                       openCategoryId === cat.id
                         ? 'bg-primary-100 text-primary-700 dark:bg-primary-500/20 dark:text-primary-400'
                         : BADGE_IDLE,
                     ]"
                   >
-                    {{ cat.icon || cat.name.charAt(0).toUpperCase() }}
+                    {{ cat.name.charAt(0).toUpperCase() }}
                   </span>
                   <span
                     class="line-clamp-2 min-w-0 text-sm leading-tight font-medium text-gray-700 dark:text-gray-300"
@@ -722,7 +716,6 @@
                     :data-testid="`pick-subcategory-${sub.id}`"
                     @click="file(cat.id, sub.id)"
                   >
-                    <span v-if="sub.icon">{{ sub.icon }}</span>
                     {{ sub.name }}
                     <!-- On a phone each badge pushed its chip onto a line of
                          its own: the names alone fit two or three a line. -->

@@ -62,7 +62,7 @@
     <div>
       <p
         id="plan-source-label"
-        class="block text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-2"
+        class="block text-xs font-semibold text-gray-500 dark:text-gray-400 mb-2"
       >
         Comment initialiser les montants ?
       </p>
@@ -157,9 +157,11 @@
             "
           >
             <span
-              class="inline-block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform duration-200"
+              class="inline-block h-3.5 w-3.5 rounded-full transition-transform duration-200"
               :class="
-                deductReimbursements ? 'translate-x-4' : 'translate-x-0.5'
+                deductReimbursements
+                  ? 'translate-x-4 bg-on-primary'
+                  : 'translate-x-0.5 bg-white'
               "
             />
           </span>
@@ -187,11 +189,11 @@
             "
           >
             <span
-              class="inline-block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform duration-200"
+              class="inline-block h-3.5 w-3.5 rounded-full transition-transform duration-200"
               :class="
                 deductPendingReimbursements
-                  ? 'translate-x-4'
-                  : 'translate-x-0.5'
+                  ? 'translate-x-4 bg-on-primary'
+                  : 'translate-x-0.5 bg-white'
               "
             />
           </span>

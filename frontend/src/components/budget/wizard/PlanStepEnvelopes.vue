@@ -72,7 +72,7 @@
     <div>
       <div class="flex items-center justify-between mb-2 gap-3">
         <p
-          class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 flex items-center gap-2"
+          class="text-xs font-semibold text-gray-500 dark:text-gray-400 flex items-center gap-2"
         >
           Montants
           <span
@@ -257,9 +257,6 @@
                and the figure + field share a second line: the name never
                shrinks to « Ali… » behind three badges and a field. -->
           <span class="flex min-w-0 flex-1 items-center gap-2 sm:contents">
-            <span v-if="row.category.categoryIcon" class="text-base shrink-0">
-              {{ row.category.categoryIcon }}
-            </span>
             <span
               class="min-w-0 flex-1 truncate text-gray-700 dark:text-gray-300"
               :title="row.category.categoryName"

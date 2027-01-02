@@ -138,7 +138,7 @@
 
 <template>
   <PageShell>
-    <BackLink to="/accounts" class="mb-4">Comptes</BackLink>
+    <BackLink to="/accounts" class="mb-4">Comptes et banques</BackLink>
     <PageHeader
       title="Historique des imports"
       :subtitle="
@@ -160,7 +160,6 @@
     <!-- Loading State -->
     <BaseCard
       v-if="isLoading"
-      variant="raised"
       padding="none"
       class="flex items-center justify-center p-12"
     >
@@ -180,12 +179,7 @@
     </InlineAlert>
 
     <!-- Empty State -->
-    <BaseCard
-      v-else-if="!hasHistories"
-      variant="raised"
-      padding="none"
-      class="p-12 text-center"
-    >
+    <BaseCard v-else-if="!hasHistories" padding="none" class="p-12 text-center">
       <svg
         class="mx-auto h-16 w-16 text-gray-500 dark:text-gray-400"
         fill="none"
@@ -213,12 +207,7 @@
 
     <!-- History List -->
     <div v-else class="space-y-4">
-      <BaseCard
-        v-for="history in histories"
-        :key="history.id"
-        variant="raised"
-        class="transition-shadow hover:shadow-xl dark:hover:shadow-slate-900/40"
-      >
+      <BaseCard v-for="history in histories" :key="history.id">
         <!-- Date Header -->
         <div
           class="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 dark:border-slate-700 pb-4"

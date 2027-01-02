@@ -843,7 +843,7 @@
           <h3
             v-if="configured && unlinkedAccounts.length > 0"
             data-testid="unlinked-accounts-title"
-            class="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400"
+            class="mb-3 text-sm font-semibold text-gray-500 dark:text-gray-400"
           >
             Comptes sans banque
           </h3>

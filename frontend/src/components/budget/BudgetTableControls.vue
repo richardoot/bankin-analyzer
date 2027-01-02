@@ -51,7 +51,7 @@
       <div class="min-w-0">
         <h2
           id="budget-envelopes-title"
-          class="scroll-mt-20 text-lg font-semibold text-gray-900 dark:text-gray-100"
+          class="scroll-mt-4 text-lg font-semibold text-gray-900 dark:text-gray-100"
         >
           Les enveloppes
         </h2>

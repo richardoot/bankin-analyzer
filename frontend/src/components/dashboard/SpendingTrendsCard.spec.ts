@@ -492,7 +492,7 @@ describe('SpendingTrendsCard', () => {
     // The running month is not here: the card says where it reads.
     const scope = wrapper.find('[data-testid="trends-scope"]')
     expect(scope.text().replace(/\s+/g, ' ')).toBe(
-      'Seuls les mois clos se comparent. Le mois en cours se lit sur le Dashboard'
+      "Seuls les mois clos se comparent. Le mois en cours se lit sur l'Accueil"
     )
     expect(scope.classes()).toContain('text-xs')
   })
@@ -1093,12 +1093,6 @@ describe('SpendingTrendsCard', () => {
           label: 'Picard · 6 mois de référence',
         },
       ])
-      // A merchant without an icon of its own still shows a sign.
-      expect(
-        wrapper
-          .find('[data-testid="trend-frequency"] [data-testid="trend-icon"]')
-          .text()
-      ).toBe('🏪')
     })
 
     it('opens a recurring charge by its series, and the recurrences screen beside it', async () => {
@@ -1236,7 +1230,6 @@ describe('SpendingTrendsCard', () => {
         },
       ])
       const tile = wrapper.find('[data-testid="trend-savings"]')
-      expect(tile.find('[data-testid="trend-icon"]').text()).toBe('💰')
       expect(tile.find('[data-testid="trend-month-link"]').text()).toBe(
         'Transactions'
       )

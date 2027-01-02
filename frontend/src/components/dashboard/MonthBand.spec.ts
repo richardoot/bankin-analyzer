@@ -144,25 +144,23 @@ describe('MonthBand', () => {
       expect(nearBadge.attributes('data-tone')).toBe('neutral')
     })
 
-    it('colours a figure by its nature, never by its state, and never red', () => {
+    it('keeps the figures in ink: the badge says the state', () => {
       const wrapper = mountBand({
         data: { ...OCTOBER, spent: 3000 },
       })
 
-      // Blue for what goes out, green for what comes in, violet for what
-      // stays: the hue says which tile is which, the badge says the state.
       expect(
         wrapper.get('[data-testid="month-value-spent"]').classes()
-      ).toContain('text-blue-700')
+      ).toContain('text-gray-900')
       expect(
         wrapper.get('[data-testid="month-value-upcoming"]').classes()
-      ).toContain('text-blue-700')
+      ).toContain('text-gray-900')
       expect(
         wrapper.get('[data-testid="month-value-income"]').classes()
-      ).toContain('text-green-700')
+      ).toContain('text-gray-900')
       expect(
         wrapper.get('[data-testid="month-value-remaining"]').classes()
-      ).toContain('text-violet-700')
+      ).toContain('text-gray-900')
       expect(wrapper.html()).not.toMatch(/(text|bg|border)-red-/)
     })
 
@@ -414,7 +412,7 @@ describe('MonthBand', () => {
       expect(grid.className).toContain('md:grid-cols-4')
       const value = wrapper.get('[data-testid="month-value-spent"]')
       expect(value.classes()).toEqual(
-        expect.arrayContaining(['text-[22px]', 'sm:text-2xl'])
+        expect.arrayContaining(['text-[22px]', 'sm:text-[28px]'])
       )
       expect(
         wrapper.get('[data-testid="month-detail-spent"]').classes()

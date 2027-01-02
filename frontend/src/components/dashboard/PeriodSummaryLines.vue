@@ -195,11 +195,11 @@
           class="flex h-2 w-full overflow-hidden rounded-full bg-gray-100 sm:max-w-60 dark:bg-slate-800"
         >
           <div
-            class="h-full bg-blue-400"
+            class="h-full bg-data"
             :style="{ width: `${sourcesBar.first * 100}%` }"
           />
           <div
-            class="h-full bg-blue-200 dark:bg-blue-300/60"
+            class="h-full bg-data-soft"
             :style="{ width: `${sourcesBar.rest * 100}%` }"
           />
         </div>
@@ -241,7 +241,7 @@
         ref="eventsToggle"
         type="button"
         data-testid="events-toggle"
-        class="relative rounded text-xs font-medium text-primary-700 pointer-coarse:before:absolute pointer-coarse:before:-inset-x-1 pointer-coarse:before:-inset-y-3 pointer-coarse:before:content-[''] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-primary-400"
+        class="relative rounded text-xs font-medium text-primary-700 pointer-coarse:before:absolute pointer-coarse:before:-inset-x-1 pointer-coarse:before:-inset-y-3 pointer-coarse:before:content-[''] underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-primary-400"
         :aria-expanded="eventsOpen"
         aria-controls="events-panel-region"
         @click="eventsOpen = !eventsOpen"
@@ -282,7 +282,7 @@
       </p>
       <RouterLink
         to="/tags"
-        class="relative rounded text-xs font-medium text-primary-700 pointer-coarse:before:absolute pointer-coarse:before:-inset-x-1 pointer-coarse:before:-inset-y-3 pointer-coarse:before:content-[''] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-primary-400"
+        class="relative rounded text-xs font-medium text-primary-700 pointer-coarse:before:absolute pointer-coarse:before:-inset-x-1 pointer-coarse:before:-inset-y-3 pointer-coarse:before:content-[''] underline underline-offset-[3px] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-primary-400"
         data-testid="episodes-link"
       >
         Les familles →

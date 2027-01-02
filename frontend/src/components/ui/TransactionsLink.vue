@@ -40,7 +40,7 @@
   )
 
   const classes = computed(() => [
-    'relative inline-flex shrink-0 items-center gap-0.5 rounded font-medium text-primary-700 transition-colors hover:text-primary-800 dark:text-primary-400 dark:hover:text-primary-300',
+    'relative inline-flex shrink-0 items-center gap-0.5 rounded font-medium text-primary-700 underline underline-offset-[3px] transition-colors hover:text-primary-800 dark:text-primary-400 dark:hover:text-primary-300',
     'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900',
     "pointer-coarse:before:absolute pointer-coarse:before:-inset-x-1 pointer-coarse:before:-inset-y-3 pointer-coarse:before:content-['']",
     props.size === 'md' ? 'text-sm' : 'text-xs',

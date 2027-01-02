@@ -5,7 +5,8 @@
    * One choice among a few, all visible: a period, a reading mode, a
    * theme. Five screens drew this five ways (a gradient pill, a black
    * pill, a white tab on grey, an indigo card, a flat primary tab); this
-   * is the one way. The selection is primary, the rest is quiet text.
+   * is the one way. The selection is filled with ink, the rest
+   * is quiet text in a ruled box.
    *
    * Semantically a radio group: arrow keys move the selection, Tab enters
    * and leaves the group as one stop, and each option says whether it is
@@ -66,8 +67,8 @@
   const groupRef = ref<HTMLElement | null>(null)
 
   const SIZES: Record<NonNullable<typeof props.size>, string> = {
-    sm: 'px-2.5 py-1 text-xs',
-    md: 'px-3 py-1.5 text-sm',
+    sm: 'px-2.5 py-1.5 text-xs',
+    md: 'px-3.5 py-2 text-sm',
   }
 
   const selectedIndex = computed(() =>
@@ -159,10 +160,10 @@
     :aria-label="label"
     :aria-labelledby="labelledBy"
     :aria-disabled="disabled ? true : undefined"
-    class="rounded-lg bg-gray-100 p-1 dark:bg-slate-700/50"
+    class="rounded-lg border border-gray-200 bg-white dark:border-slate-700 dark:bg-slate-900"
     :class="[
       scrollable
-        ? 'relative flex max-w-full flex-nowrap overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden after:pointer-events-none after:sticky after:right-0 after:-ml-6 after:w-6 after:shrink-0 after:bg-gradient-to-l after:from-gray-100 after:to-transparent after:content-[\'\'] dark:after:from-slate-800'
+        ? 'relative flex max-w-full flex-nowrap overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden after:pointer-events-none after:sticky after:right-0 after:-ml-6 after:w-6 after:shrink-0 after:bg-gradient-to-l after:from-white after:to-transparent after:content-[\'\'] dark:after:from-slate-900'
         : fullWidth
           ? 'grid auto-cols-fr grid-flow-col sm:inline-flex sm:flex-wrap'
           : 'inline-flex flex-wrap',
@@ -183,12 +184,12 @@
       :disabled="disabled || option.disabled"
       :data-testid="option.testId"
       :title="option.title"
-      class="min-w-0 rounded-md font-medium whitespace-nowrap transition-colors pointer-coarse:min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed dark:focus-visible:ring-offset-slate-800"
+      class="-m-px min-w-0 rounded-lg font-medium whitespace-nowrap transition-colors pointer-coarse:min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed dark:focus-visible:ring-offset-slate-800"
       :class="[
         SIZES[size],
         isSelected(option)
-          ? 'bg-primary-600 text-white shadow-sm'
-          : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200',
+          ? 'bg-primary-600 text-on-primary'
+          : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-slate-800 dark:hover:text-gray-200',
       ]"
       @click="select(option)"
       @keydown="onKeydown($event, index)"

@@ -79,7 +79,7 @@
 <template>
   <PageShell width="narrow" center>
     <div class="mx-auto w-full max-w-md text-center">
-      <BaseCard variant="raised" padding="lg">
+      <BaseCard padding="lg">
         <!-- Icon -->
         <div
           class="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30"
@@ -158,7 +158,7 @@
         <div class="mt-8">
           <RouterLink
             :to="loginLink"
-            class="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-primary-700 hover:text-primary-800 dark:text-primary-400 dark:hover:text-primary-300"
+            class="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-primary-700 underline underline-offset-[3px] hover:text-primary-800 dark:text-primary-400 dark:hover:text-primary-300"
           >
             <IconArrowLeft class="h-4 w-4" />
             Retour à la connexion

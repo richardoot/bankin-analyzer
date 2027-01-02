@@ -1,6 +1,6 @@
 <script setup lang="ts">
   import { computed } from 'vue'
-  import { DATA_HUE, STATE_COLORS } from '@/lib/stateTints'
+  import { DATA_HUE, RUNNING_HUE, STATE_COLORS } from '@/lib/stateTints'
 
   /**
    * A budget row's months against its envelope: one column per month, the
@@ -82,9 +82,6 @@
       }
     })
   })
-
-  /** blue-300: the data hue, lighter, for a month not finished yet. */
-  const RUNNING_HUE = '#93c5fd'
 
   /** A column's fill: above the envelope first, then running, then data. */
   function fillOf(col: { over: boolean; running: boolean }): string {

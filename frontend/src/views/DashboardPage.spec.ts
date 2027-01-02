@@ -249,7 +249,7 @@ describe('DashboardPage', () => {
 
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Dashboard')
+    expect(wrapper.text()).toContain('Accueil')
     expect(wrapper.text()).toContain("Vue d'ensemble de vos finances")
   })
 
@@ -600,7 +600,7 @@ describe('DashboardPage', () => {
       )
     })
 
-    it('draws the list in one blue, with no donut dot by the name', async () => {
+    it('draws the list in one hue, with no donut dot by the name', async () => {
       vi.mocked(api.getDashboardSummary).mockResolvedValue(summaryWithEvents)
       const wrapper = mount(DashboardPage, { global: { plugins: [router] } })
       await flushPromises()
@@ -612,7 +612,7 @@ describe('DashboardPage', () => {
         wrapper
           .get('[data-testid="category-share-fill-Logement"]')
           .attributes('style')
-      ).toContain('background-color: #60a5fa')
+      ).toContain('background-color: var(--color-data)')
     })
 
     it('has no filters card: the reading in the header, the period in its section', async () => {

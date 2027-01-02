@@ -612,25 +612,3 @@ export function trendReferenceLink(
  */
 export const hasTrendReference = (insight: TrendInsightDto): boolean =>
   insight.kind !== 'uncategorized' && insight.unit.type !== 'recurrence'
-
-/**
- * The unit's own icon — a merchant's or a series' is the one of the
- * category it is filed in, as on the recurrences screen — or a sign for
- * what has none.
- */
-export function fallbackIcon(insight: TrendInsightDto): string {
-  switch (insight.unit.type) {
-    case 'uncategorized':
-      return '🏷️'
-    case 'structure':
-      return '📊'
-    case 'merchant':
-      return '🏪'
-    case 'recurrence':
-      return '🔁'
-    case 'savings':
-      return '💰'
-    default:
-      return '•'
-  }
-}

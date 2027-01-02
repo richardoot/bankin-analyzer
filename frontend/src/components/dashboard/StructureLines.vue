@@ -210,7 +210,7 @@
           :data-testid="`structure-track-${item.key}`"
         >
           <div
-            class="h-full rounded-full bg-blue-400"
+            class="h-full rounded-full bg-data"
             :data-testid="`structure-fill-${item.key}`"
             :style="{ width: `${item.left.share * 100}%` }"
           />
@@ -285,7 +285,7 @@
       ·
       <RouterLink
         to="/recurrences"
-        class="font-medium text-primary-700 hover:underline dark:text-primary-400"
+        class="font-medium text-primary-700 underline underline-offset-[3px] dark:text-primary-400"
         data-testid="recurring-link"
       >
         la liste →

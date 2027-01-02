@@ -1,6 +1,6 @@
 <script setup lang="ts">
   /**
-   * The small uppercase caption that names a group of controls or a block
+   * The small grey caption that names a group of controls or a block
    * of figures. Twenty-odd places spelled it by hand at three sizes; the
    * size and colour live here now. `as` picks the element — a heading when
    * the group is a section of the page, a paragraph (with an id, to name a
@@ -18,7 +18,7 @@
 <template>
   <component
     :is="as"
-    class="text-xs font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400"
+    class="text-[13px] font-medium text-gray-500 dark:text-gray-400"
   >
     <slot />
   </component>

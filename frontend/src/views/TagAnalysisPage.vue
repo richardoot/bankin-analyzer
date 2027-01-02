@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { DATA_HUE } from '@/lib/stateTints'
   import PageShell from '@/components/ui/PageShell.vue'
   import { computed, ref, watch } from 'vue'
   import { RouterLink, useRoute, useRouter } from 'vue-router'
@@ -354,7 +355,7 @@
                   name: 'tag-family',
                   params: { id: analysis.tag.family.id },
                 }"
-                class="inline-flex min-h-[44px] items-center font-medium text-primary-700 hover:underline sm:min-h-0 dark:text-primary-400"
+                class="inline-flex min-h-[44px] items-center font-medium text-primary-700 underline underline-offset-[3px] sm:min-h-0 dark:text-primary-400"
                 data-testid="tag-family-link"
               >
                 Famille {{ analysis.tag.family.name }}
@@ -580,7 +581,7 @@
                 name: 'tag-analysis',
                 params: { id: comparison.previous.id },
               }"
-              class="font-medium text-primary-700 hover:underline dark:text-primary-400"
+              class="font-medium text-primary-700 underline underline-offset-[3px] dark:text-primary-400"
               data-testid="tag-previous-edition"
               >{{ comparison.previous.name }}</RouterLink>,
             <span
@@ -606,7 +607,7 @@
               >{{ formatCurrency(comparison.average) }}</span>.
             <RouterLink
               :to="{ name: 'tag-family', params: { id: comparison.family.id } }"
-              class="font-medium text-primary-700 hover:underline dark:text-primary-400"
+              class="font-medium text-primary-700 underline underline-offset-[3px] dark:text-primary-400"
               data-testid="tag-compare-link"
               >Comparer les éditions</RouterLink
             >
@@ -646,7 +647,7 @@
               <MonthlyBarChart
                 :data="monthlyExpenses"
                 title="Dépenses par mois"
-                color="#ef4444"
+                :color="DATA_HUE"
                 :months="monthKeys"
                 @select-month="openMonth"
               />
@@ -676,7 +677,6 @@
                 <span
                   class="flex min-w-0 items-center gap-2 text-sm text-gray-700 dark:text-gray-300"
                 >
-                  <span v-if="cat.categoryIcon">{{ cat.categoryIcon }}</span>
                   <span class="truncate">{{ cat.categoryName }}</span>
                   <span class="shrink-0 text-xs text-gray-400"
                     >({{ cat.transactionCount }})</span
@@ -693,7 +693,7 @@
                   class="shrink-0 text-sm font-medium tabular-nums"
                   :class="
                     cat.type === 'EXPENSE'
-                      ? 'text-red-600 dark:text-red-400'
+                      ? 'text-gray-900 dark:text-gray-100'
                       : 'text-green-700 dark:text-green-400'
                   "
                 >
@@ -759,9 +759,6 @@
                     <span
                       class="flex items-center gap-2 text-gray-700 dark:text-gray-300"
                     >
-                      <span v-if="cat.categoryIcon">{{
-                        cat.categoryIcon
-                      }}</span>
                       {{ cat.categoryName }}
                       <span class="text-xs text-gray-400"
                         >({{ cat.transactionCount }})</span
@@ -779,7 +776,7 @@
                     class="px-4 py-2 text-right font-medium whitespace-nowrap"
                     :class="
                       cat.type === 'EXPENSE'
-                        ? 'text-red-600 dark:text-red-400'
+                        ? 'text-gray-900 dark:text-gray-100'
                         : 'text-green-700 dark:text-green-400'
                     "
                   >
@@ -871,7 +868,7 @@
                   class="text-sm font-semibold"
                   :class="
                     tx.type === 'EXPENSE'
-                      ? 'text-red-600 dark:text-red-400'
+                      ? 'text-gray-900 dark:text-gray-100'
                       : 'text-green-700 dark:text-green-400'
                   "
                 >

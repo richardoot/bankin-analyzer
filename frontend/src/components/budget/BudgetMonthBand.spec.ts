@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
+import { DATA_HUE, STATE_COLORS } from '@/lib/stateTints'
 import { ref } from 'vue'
 import { mount, enableAutoUnmount } from '@vue/test-utils'
 import {
@@ -131,10 +132,10 @@ describe('BudgetMonthBand', () => {
     expect(text(tile.get('[data-testid="budget-detail-spent"]').text())).toBe(
       '1 373 € d’enveloppe au 23 · 1 850 € pour le mois'
     )
-    // The figure wears the spending's blue, never a state colour.
+    // The figure stays in ink, never in a state colour.
     expect(
       tile.get('[data-testid="budget-month-value-spent"]').classes()
-    ).toContain('text-blue-700')
+    ).toContain('text-gray-900')
   })
 
   it('draws the plan months, the envelope as reference', () => {
@@ -144,8 +145,8 @@ describe('BudgetMonthBand', () => {
       data: [1790, 1940, 1650, 1029],
       reference: 1850,
       baseline: 'zero',
-      color: '#60a5fa',
-      endColor: '#14b8a6',
+      color: DATA_HUE,
+      endColor: STATE_COLORS.under,
     })
   })
 

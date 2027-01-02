@@ -8,7 +8,6 @@
     arrowOf,
     badgeLabel,
     badgeText,
-    fallbackIcon,
     hasTrendReference,
     hueOf,
     tileOf,
@@ -21,7 +20,6 @@
   import TransactionsLink from '@/components/ui/TransactionsLink.vue'
   import SparklineChart from '@/components/budget/SparklineChart.vue'
   import IconChevronDown from '@/components/icons/IconChevronDown.vue'
-  import CategoryIcon from '@/components/CategoryIcon.vue'
 
   /**
    * One trend of « Ce qui change » as a tile: the unit, the month's figure
@@ -81,18 +79,6 @@
     :data-place="`trend-${key}`"
   >
     <div class="relative flex items-center gap-3">
-      <span
-        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-base dark:bg-slate-800"
-        aria-hidden="true"
-        data-testid="trend-icon"
-      >
-        <CategoryIcon
-          v-if="insight.unit.icon"
-          :icon="insight.unit.icon"
-          :name="insight.unit.name"
-        />
-        <template v-else>{{ fallbackIcon(insight) }}</template>
-      </span>
       <div class="min-w-0 flex-1">
         <div class="flex items-center justify-between gap-2">
           <h4
@@ -257,7 +243,7 @@
         <RouterLink
           v-if="insight.unit.type === 'recurrence'"
           to="/recurrences"
-          class="text-xs font-medium text-primary-700 underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-primary-400"
+          class="text-xs font-medium text-primary-700 underline underline-offset-[3px] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-primary-400"
           :aria-label="`Voir ${insight.unit.name} dans les récurrences`"
           data-testid="trend-recurrences-link"
         >

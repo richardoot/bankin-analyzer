@@ -338,7 +338,7 @@
       <button
         type="button"
         data-testid="settlement-toggle-filters"
-        class="inline-flex min-h-[40px] items-center text-primary-700 hover:underline sm:min-h-0 dark:text-primary-400"
+        class="inline-flex min-h-[40px] items-center text-primary-700 underline underline-offset-[3px] sm:min-h-0 dark:text-primary-400"
         @click="showFilters = !showFilters"
       >
         {{ showFilters ? 'Masquer les filtres' : 'Plus de filtres' }}
@@ -455,9 +455,7 @@
 
     <div v-else class="space-y-4">
       <section v-if="suggestions.length > 0">
-        <h3
-          class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-2"
-        >
+        <h3 class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-2">
           Suggestions
         </h3>
         <div class="space-y-2">
@@ -510,7 +508,7 @@
           v-if="hiddenSuggestionCount > 0"
           type="button"
           data-testid="settlement-more-suggestions"
-          class="mt-2 inline-flex min-h-[40px] items-center text-sm text-primary-700 hover:underline sm:min-h-0 dark:text-primary-400"
+          class="mt-2 inline-flex min-h-[40px] items-center text-sm text-primary-700 underline underline-offset-[3px] sm:min-h-0 dark:text-primary-400"
           @click="showAllSuggestions = true"
         >
           Voir les {{ hiddenSuggestionCount }} autres suggestions
@@ -518,9 +516,7 @@
       </section>
 
       <section v-if="otherTransactions.length > 0">
-        <h3
-          class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-2"
-        >
+        <h3 class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-2">
           Toutes les transactions reçues
         </h3>
         <!-- Bounded on every screen: a hundred rows of 80px under the recap is where a phone lost the recap. -->

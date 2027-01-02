@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { STATE_COLORS } from '@/lib/stateTints'
 import type { TrendInsightDto, TrendKind, TrendUnitDto } from '@/lib/api'
 import {
   BADGE_CLASSES,
@@ -7,7 +8,6 @@ import {
   TREND_GROUPS,
   badgeLabel,
   badgeText,
-  fallbackIcon,
   hasTrendReference,
   hueOf,
   tileEuros,
@@ -521,7 +521,7 @@ describe('the badge', () => {
       expect(classes).not.toMatch(/(red|green|emerald|sky)-/)
     }
     expect(Object.values(SPARK_COLORS)).toEqual(
-      expect.arrayContaining(['#14b8a6', '#f59e0b', '#9ca3af'])
+      expect.arrayContaining(Object.values(STATE_COLORS))
     )
   })
 
@@ -547,6 +547,5 @@ describe('the badge', () => {
       false
     )
     expect(hasTrendReference(trend('uncategorized'))).toBe(false)
-    expect(fallbackIcon(trend('frequency', { unit: merchant }))).toBe('🏪')
   })
 })

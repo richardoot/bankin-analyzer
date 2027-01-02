@@ -9,8 +9,8 @@
    * « À faire » (agent-os/product/dashboard-refonte.md, lot 3): one line per
    * thing to do, its sentence on the left, « Voir → » on the right, the
    * whole line a link — 44px high, so a thumb takes it anywhere. Four lines,
-   * then « et N autres » unfolds the rest in place. Amber is the title's
-   * only: the one colour of the card. Nothing to do, nothing rendered — the
+   * then « et N autres » unfolds the rest in place. The title is under the
+   * highlighter, the one colour of the card. Nothing to do, nothing rendered — the
    * page never has to ask.
    */
   const props = defineProps<{
@@ -40,11 +40,8 @@
     data-testid="todo-card"
     aria-labelledby="todo-card-title"
   >
-    <h2
-      id="todo-card-title"
-      class="mb-2 text-lg font-semibold text-amber-700 dark:text-amber-400"
-    >
-      À faire
+    <h2 id="todo-card-title" class="mb-2 text-lg font-semibold">
+      <span class="highlight px-1">À faire</span>
     </h2>
 
     <ul :id="listId" class="divide-y divide-gray-100 dark:divide-slate-800">
@@ -56,7 +53,7 @@
         >
           <span class="min-w-0 tabular-nums">{{ todo.text }}</span>
           <span
-            class="inline-flex shrink-0 items-center gap-0.5 text-xs font-medium text-primary-700 group-hover:underline underline-offset-2 dark:text-primary-400"
+            class="inline-flex shrink-0 items-center gap-0.5 text-xs font-medium text-primary-700 group-underline underline-offset-[3px] dark:text-primary-400"
           >
             Voir
             <IconArrowRight class="h-3.5 w-3.5" aria-hidden="true" />
@@ -68,7 +65,7 @@
     <button
       v-if="hiddenCount > 0"
       type="button"
-      class="mt-1 inline-flex min-h-11 items-center rounded text-sm font-medium text-primary-700 hover:underline underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-primary-400"
+      class="mt-1 inline-flex min-h-11 items-center rounded text-sm font-medium text-primary-700 underline underline-offset-[3px] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-primary-400"
       :aria-expanded="expanded"
       :aria-controls="listId"
       data-testid="todo-more"

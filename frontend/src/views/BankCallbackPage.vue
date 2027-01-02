@@ -77,7 +77,7 @@
 <template>
   <PageShell width="narrow" center>
     <div class="mx-auto w-full max-w-md text-center">
-      <BaseCard variant="raised" padding="lg">
+      <BaseCard padding="lg">
         <div
           v-if="state === 'working'"
           role="status"

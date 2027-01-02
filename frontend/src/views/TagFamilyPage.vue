@@ -246,9 +246,7 @@
         data-testid="family-envelope"
         class="mb-4 rounded-xl border border-primary-200 bg-primary-50 p-4 dark:border-primary-800 dark:bg-primary-900/20"
       >
-        <p
-          class="text-xs font-medium uppercase tracking-wide text-primary-800 dark:text-primary-300"
-        >
+        <p class="text-xs font-medium text-primary-800 dark:text-primary-300">
           Enveloppe annuelle
           <strong class="tabular-nums">{{
             formatCurrency(envelope.budget)
@@ -334,7 +332,7 @@
         <BaseCard padding="sm">
           <p class="text-xs text-gray-500 dark:text-gray-400">Dépensé</p>
           <p
-            class="mt-1 text-xl font-bold tabular-nums text-red-600 dark:text-red-400"
+            class="mt-1 text-xl font-bold tabular-nums text-gray-900 dark:text-gray-100"
             data-testid="family-total"
           >
             {{ formatCurrency(analysis.totalExpenses) }}
@@ -480,7 +478,7 @@
                 <span class="flex min-w-0 items-center gap-2">
                   <RouterLink
                     :to="{ name: 'tag-analysis', params: { id: tag.id } }"
-                    class="truncate text-sm font-medium text-primary-700 hover:underline dark:text-primary-400"
+                    class="truncate text-sm font-medium text-primary-700 underline underline-offset-[3px] dark:text-primary-400"
                   >
                     {{ tag.name }}
                   </RouterLink>
@@ -542,7 +540,7 @@
                     <span class="flex items-center gap-2">
                       <RouterLink
                         :to="{ name: 'tag-analysis', params: { id: tag.id } }"
-                        class="font-medium text-primary-700 hover:underline dark:text-primary-400"
+                        class="font-medium text-primary-700 underline underline-offset-[3px] dark:text-primary-400"
                         :data-testid="`family-edition-link-${tag.id}`"
                       >
                         {{ tag.name }}
@@ -633,7 +631,6 @@
                 <span
                   class="flex min-w-0 items-center gap-2 text-sm text-gray-700 dark:text-gray-300"
                 >
-                  <span v-if="cat.categoryIcon">{{ cat.categoryIcon }}</span>
                   <span class="truncate">{{ cat.categoryName }}</span>
                   <span class="shrink-0 text-xs text-gray-400"
                     >({{ cat.transactionCount }})</span
@@ -649,7 +646,7 @@
                   class="shrink-0 text-sm font-medium tabular-nums"
                   :class="
                     cat.type === 'EXPENSE'
-                      ? 'text-red-600 dark:text-red-400'
+                      ? 'text-gray-900 dark:text-gray-100'
                       : 'text-green-700 dark:text-green-400'
                   "
                 >

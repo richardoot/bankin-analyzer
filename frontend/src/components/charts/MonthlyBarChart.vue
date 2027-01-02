@@ -4,6 +4,7 @@
   import '@/lib/apexcharts-features'
   import type { ApexOptions } from 'apexcharts'
   import { useChartTheme } from '@/composables/useChartTheme'
+  import { STATE_COLORS, chartHex } from '@/lib/stateTints'
   import { useIsMobile } from '@/composables/useMediaQuery'
   import { formatCompactCurrency, formatCurrency } from '@/lib/formatters'
 
@@ -38,7 +39,7 @@
       overlay?: { values: number[]; label: string } | undefined
     }>(),
     {
-      negativeColor: '#22c55e', // green for reimbursements/credits
+      negativeColor: STATE_COLORS.under, // what came back
       months: undefined,
       reference: undefined,
       overlay: undefined,
@@ -66,7 +67,7 @@
   // Compute colors array based on positive/negative values
   const barColors = computed(() =>
     props.data.values.map(value =>
-      value < 0 ? props.negativeColor : props.color
+      chartHex(value < 0 ? props.negativeColor : props.color, isDark.value)
     )
   )
 

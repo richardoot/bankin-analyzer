@@ -94,7 +94,7 @@
 
 <template>
   <PageShell width="narrow">
-    <BackLink to="/accounts" class="mb-4">Comptes</BackLink>
+    <BackLink to="/accounts" class="mb-4">Comptes et banques</BackLink>
     <StepIndicator
       class="mb-4 sm:mb-8"
       :steps="['Dépôt', 'Aperçu', 'Doublons', 'Récapitulatif']"
@@ -278,20 +278,20 @@
       >
         <RouterLink
           to="/accounts"
-          class="inline-flex min-h-[44px] items-center font-medium text-primary-700 hover:underline sm:min-h-0 dark:text-primary-400"
+          class="inline-flex min-h-[44px] items-center font-medium text-primary-700 underline underline-offset-[3px] sm:min-h-0 dark:text-primary-400"
         >
           Retour aux comptes
         </RouterLink>
         <RouterLink
           to="/import"
-          class="inline-flex min-h-[44px] items-center font-medium text-primary-700 hover:underline sm:min-h-0 dark:text-primary-400"
+          class="inline-flex min-h-[44px] items-center font-medium text-primary-700 underline underline-offset-[3px] sm:min-h-0 dark:text-primary-400"
           data-testid="recap-new-import"
         >
           Nouvel import
         </RouterLink>
         <RouterLink
           to="/import/history"
-          class="inline-flex min-h-[44px] items-center font-medium text-primary-700 hover:underline sm:min-h-0 dark:text-primary-400"
+          class="inline-flex min-h-[44px] items-center font-medium text-primary-700 underline underline-offset-[3px] sm:min-h-0 dark:text-primary-400"
           data-testid="recap-history"
         >
           Historique des imports

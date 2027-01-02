@@ -60,7 +60,7 @@
         >
           <RouterLink
             :to="{ name: 'tag-analysis', params: { id: tag.id } }"
-            class="rounded hover:text-primary-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:hover:text-primary-400"
+            class="rounded hover:text-primary-700 underline underline-offset-[3px] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:hover:text-primary-400"
             >{{ tag.name }}</RouterLink
           >
         </h3>
@@ -127,7 +127,7 @@
     <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
       <RouterLink
         :to="{ name: 'tag-analysis', params: { id: tag.id } }"
-        class="inline-flex min-h-[44px] items-center gap-1 text-sm font-medium text-primary-700 hover:underline sm:min-h-0 dark:text-primary-400"
+        class="inline-flex min-h-[44px] items-center gap-1 text-sm font-medium text-primary-700 underline underline-offset-[3px] sm:min-h-0 dark:text-primary-400"
         :data-testid="`analyse-tag-${tag.name}`"
       >
         {{

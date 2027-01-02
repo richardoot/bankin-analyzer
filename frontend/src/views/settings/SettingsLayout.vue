@@ -50,13 +50,13 @@
       aria-label="Sections des réglages"
     >
       <ul
-        class="inline-flex gap-1 rounded-xl border border-gray-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-900"
+        class="inline-flex rounded-lg border border-gray-200 bg-white dark:border-slate-700 dark:bg-slate-900"
       >
         <li v-for="tab in tabs" :key="tab.to">
           <RouterLink
             :to="tab.to"
             :data-testid="tab.testId"
-            class="flex min-h-[44px] items-center whitespace-nowrap rounded-lg px-4 py-2 text-sm font-medium transition-colors sm:min-h-0"
+            class="-m-px flex min-h-[44px] items-center whitespace-nowrap rounded-lg px-4 py-2 text-sm font-medium transition-colors sm:min-h-0"
             :aria-current="
               isActive(tab.to)
                 ? route.path === tab.to
@@ -66,7 +66,7 @@
             "
             :class="
               isActive(tab.to)
-                ? 'bg-primary-600 text-white'
+                ? 'bg-primary-600 text-on-primary'
                 : 'text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-slate-800'
             "
           >

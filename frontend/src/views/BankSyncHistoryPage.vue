@@ -124,7 +124,7 @@
 
 <template>
   <PageShell>
-    <BackLink to="/accounts" class="mb-4">Comptes</BackLink>
+    <BackLink to="/accounts" class="mb-4">Comptes et banques</BackLink>
     <PageHeader
       title="Historique des synchronisations"
       :subtitle="
@@ -158,7 +158,6 @@
     <!-- Loading State -->
     <BaseCard
       v-if="isLoading"
-      variant="raised"
       padding="none"
       class="flex items-center justify-center p-12"
     >
@@ -180,7 +179,6 @@
     <!-- Empty State -->
     <BaseCard
       v-else-if="!hasRuns"
-      variant="raised"
       padding="none"
       class="p-12 text-center"
       data-testid="bank-sync-history-empty"
@@ -212,13 +210,7 @@
 
     <!-- History List -->
     <div v-else class="space-y-4">
-      <BaseCard
-        v-for="run in runs"
-        :key="run.id"
-        variant="raised"
-        class="transition-shadow hover:shadow-xl dark:hover:shadow-slate-900/40"
-        data-testid="bank-sync-run"
-      >
+      <BaseCard v-for="run in runs" :key="run.id" data-testid="bank-sync-run">
         <!-- Date Header -->
         <div
           class="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 dark:border-slate-700 pb-4"

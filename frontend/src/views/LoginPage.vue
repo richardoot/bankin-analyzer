@@ -127,7 +127,7 @@
 <template>
   <PageShell width="narrow" center>
     <div class="mx-auto w-full max-w-md">
-      <BaseCard variant="raised" padding="lg">
+      <BaseCard padding="lg">
         <!-- Header -->
         <div class="mb-6 text-center">
           <h1 class="text-2xl font-bold text-gray-900 dark:text-gray-100">
@@ -222,7 +222,7 @@
               v-if="!isSignUp"
               :to="{ path: '/forgot-password', state: { email } }"
               data-testid="login-forgot-password"
-              class="inline-flex min-h-[44px] items-center text-sm text-primary-700 hover:text-primary-800 sm:min-h-0 dark:text-primary-400 dark:hover:text-primary-300"
+              class="inline-flex min-h-[44px] items-center text-sm text-primary-700 underline underline-offset-[3px] hover:text-primary-800 sm:min-h-0 dark:text-primary-400 dark:hover:text-primary-300"
             >
               Mot de passe oublié ?
             </RouterLink>
@@ -292,7 +292,7 @@
           <button
             type="button"
             data-testid="login-toggle-mode-button"
-            class="inline-flex min-h-[44px] items-center text-sm text-primary-700 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-300"
+            class="inline-flex min-h-[44px] items-center text-sm text-primary-700 underline underline-offset-[3px] dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-300"
             @click="toggleMode"
           >
             {{

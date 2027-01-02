@@ -12,7 +12,7 @@
 </script>
 
 <template>
-  <BaseCard as="section" variant="raised" padding="lg">
+  <BaseCard as="section" padding="lg">
     <div class="mb-5 flex flex-wrap items-start justify-between gap-4 sm:mb-6">
       <div>
         <h2 class="text-xl font-semibold text-gray-900 dark:text-gray-100">

@@ -146,7 +146,7 @@
         class="min-h-[44px] rounded-md px-2 text-xs font-medium transition-colors"
         :class="
           mode === option.key
-            ? 'bg-primary-600 text-white'
+            ? 'bg-primary-600 text-on-primary'
             : 'text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-slate-800'
         "
         @click="mode = option.key as Mode"

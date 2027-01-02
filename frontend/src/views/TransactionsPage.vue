@@ -2267,7 +2267,7 @@
 <template>
   <PageShell width="wide">
     <PageHeader
-      title="Transactions"
+      title="Opérations"
       subtitle="Gérez vos transactions, modifiez les catégories et assignez des remboursements"
     />
 
@@ -2296,7 +2296,7 @@
         </div>
       </template>
 
-      <!-- Filter groups: each control carries an uppercase label so the
+      <!-- Filter groups: each control carries a small label so the
              different filters can be told apart at a glance. The everyday
              ones, on one row of a desk; the others are in #more below. -->
       <div
@@ -3148,7 +3148,7 @@
                   class="relative hidden rounded-lg px-3 py-1.5 text-sm transition-colors pointer-coarse:before:absolute pointer-coarse:before:inset-x-0 pointer-coarse:before:-inset-y-1.5 pointer-coarse:before:content-[''] sm:inline-block"
                   :class="
                     page === currentPage
-                      ? 'bg-primary-600 text-white'
+                      ? 'bg-primary-600 text-on-primary'
                       : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700'
                   "
                   @click="goToPage(page)"

@@ -71,8 +71,6 @@
     categoriesWithoutEnvelope,
   } from '@/lib/budgetTodo'
 
-  /** What the sticky navbar covers, in pixels (`h-16`). */
-  const NAVBAR_HEIGHT = 64
   const USER_SCROLL = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const
 
   const filtersStore = useFiltersStore()
@@ -1590,7 +1588,7 @@
   function keepPosition(): void {
     const row = [
       ...document.querySelectorAll<HTMLElement>('[id^="budget-row-"]'),
-    ].find(el => el.getBoundingClientRect().bottom > NAVBAR_HEIGHT)
+    ].find(el => el.getBoundingClientRect().bottom > 0)
     if (!row || window.scrollY === 0) return
     const budgetLeftAt: LeftPosition = {
       rowId: row.id,
@@ -1852,7 +1850,7 @@
            the draft's figures, the edit bar's total. -->
       <BudgetPlanningBand
         v-if="isEditing"
-        class="mb-6 scroll-mt-20"
+        class="mb-6 scroll-mt-4"
         :plan-name="plan.name"
         :month-count="plan.monthCount"
         :reference-income="referenceIncomeInput"
@@ -1906,7 +1904,6 @@
       <BaseCard
         v-if="showChartCard && statistics?.monthLabels"
         as="section"
-        bordered
         padding="none"
         class="mb-6"
         data-testid="budget-chart-card"
@@ -1972,7 +1969,7 @@
       </BaseCard>
 
       <!-- Expense category list -->
-      <BaseCard bordered>
+      <BaseCard>
         <BudgetTableControls
           v-model:sort-order="sortOrder"
           :editing="isEditing"
@@ -1996,7 +1993,7 @@
         >
           <div
             data-testid="budget-table-header"
-            class="hidden sm:grid sm:col-span-full sm:grid-cols-subgrid px-4 pb-3 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-slate-700"
+            class="hidden sm:grid sm:col-span-full sm:grid-cols-subgrid px-4 pb-3 text-xs font-semibold text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-slate-700"
           >
             <span>Catégorie</span>
             <span v-if="showHistoricalColumn" class="text-right">

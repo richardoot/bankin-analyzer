@@ -76,12 +76,7 @@
 <template>
   <PageShell width="narrow">
     <!-- After the deletion: what is gone, and what may not be. -->
-    <BaseCard
-      v-if="isGone"
-      variant="raised"
-      padding="lg"
-      data-testid="account-deleted"
-    >
+    <BaseCard v-if="isGone" padding="lg" data-testid="account-deleted">
       <h1
         ref="endHeading"
         tabindex="-1"
@@ -145,7 +140,7 @@
         </template>
       </PageHeader>
 
-      <BaseCard variant="raised" padding="lg">
+      <BaseCard padding="lg">
         <div class="flex items-center gap-4">
           <div
             aria-hidden="true"

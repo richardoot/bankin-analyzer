@@ -161,34 +161,20 @@
   )
 
   /**
-   * Red for spending, green for earning, grey for money merely moving —
-   * the amount, the mobile icon and the desktop pill all say the same.
+   * Ink for spending, green for earning, grey for money merely moving.
    */
   const amountClass = computed(() =>
     isTransfer.value
       ? 'text-gray-500 dark:text-gray-400'
       : isExpense.value
-        ? 'text-red-600 dark:text-red-400'
+        ? 'text-gray-900 dark:text-gray-100'
         : 'text-green-700 dark:text-green-400'
   )
-  const iconClass = computed(() =>
-    !props.transaction.categoryName
-      ? 'bg-gray-100 dark:bg-slate-700 text-gray-500 dark:text-gray-400'
-      : isTransfer.value
-        ? 'bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-gray-200'
-        : isExpense.value
-          ? 'bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400'
-          : 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400'
-  )
-  /** The desktop category pill, in the same palette as the mobile icon. */
-  const categoryPillClass = computed(() =>
-    !props.transaction.categoryName
-      ? 'bg-gray-100 dark:bg-slate-700 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-slate-600'
-      : isTransfer.value
-        ? 'bg-gray-100 dark:bg-slate-700 text-gray-800 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-slate-600'
-        : isExpense.value
-          ? 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 hover:bg-red-200 dark:hover:bg-red-900/50'
-          : 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 hover:bg-green-200 dark:hover:bg-green-900/50'
+  /** A category is a name, not a colour: one quiet ground for all. */
+  const categoryClass = computed(() =>
+    props.transaction.categoryName
+      ? 'bg-gray-100 text-gray-800 dark:bg-slate-700 dark:text-gray-200'
+      : 'bg-gray-100 text-gray-500 dark:bg-slate-700 dark:text-gray-400'
   )
 
   const reimbursementSummary = computed(() => {
@@ -274,8 +260,8 @@
       : 'ACTIVE'
   })
   /**
-   * The line's left edge, the subscription's first: blue for a running
-   * subscription, teal for a running smoothing (the Budget page's colour
+   * The line's left edge, the subscription's first: ink for a running
+   * subscription, green for a running smoothing (the Budget page's colour
    * for it), grey once either has ended.
    */
   const edgeClass = computed(() => {
@@ -283,7 +269,7 @@
     const status = recurrence ?? smoothingStatus.value
     if (status === 'STOPPED') return 'border-l-gray-300 dark:border-l-slate-600'
     if (recurrence === 'ACTIVE')
-      return 'border-l-blue-400 dark:border-l-blue-500'
+      return 'border-l-gray-900 dark:border-l-gray-100'
     if (status === 'ACTIVE') return 'border-l-teal-400 dark:border-l-teal-500'
     return 'border-l-transparent'
   })
@@ -472,15 +458,12 @@
           v-else
           type="button"
           class="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm transition-colors pointer-coarse:before:absolute pointer-coarse:before:-inset-1 pointer-coarse:before:content-['']"
-          :class="iconClass"
+          :class="categoryClass"
           :aria-label="`Catégorie : ${categoryLabel}, modifier`"
           @click="emit('open-category')"
         >
           {{
-            transaction.categoryIcon ||
-            (transaction.categoryName
-              ? transaction.categoryName.charAt(0)
-              : '?')
+            transaction.categoryName ? transaction.categoryName.charAt(0) : '?'
           }}
         </button>
 
@@ -759,14 +742,11 @@
         <button
           type="button"
           class="inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-1"
-          :class="categoryPillClass"
+          :class="[categoryClass, 'hover:bg-gray-200 dark:hover:bg-slate-600']"
           :title="`${categoryLabel} — modifier`"
           @click="emit('open-category')"
         >
-          <span class="truncate"
-            >{{ transaction.categoryIcon ? transaction.categoryIcon + ' ' : ''
-            }}{{ categoryLabel }}</span
-          >
+          <span class="truncate">{{ categoryLabel }}</span>
           <IconPencil class="h-3 w-3 shrink-0 opacity-50" />
         </button>
       </div>

@@ -132,7 +132,7 @@ describe('MonthlyBarChart', () => {
       expect(options.chart?.stacked).toBeUndefined()
       expect(options.plotOptions?.bar?.distributed).toBe(true)
       expect(options.legend?.show).toBe(false)
-      expect(options.colors).toEqual(['#ef4444', '#22c55e', '#ef4444'])
+      expect(options.colors).toEqual(['#ef4444', '#17663f', '#ef4444'])
       expect(options.annotations).toBeUndefined()
       expect(options.fill).toBeUndefined()
       expect(options.tooltip?.shared).toBeUndefined()

@@ -23,25 +23,25 @@
     <style>
       :root {
         color-scheme: light dark;
-        --bg: #f9fafb;
+        --bg: #ffffff;
         --card: #ffffff;
-        --text: #111827;
-        --muted: #6b7280;
-        --accent: #059669;
-        --border: #d1d5db;
-        --code-bg: #111827;
-        --code-text: #f3f4f6;
+        --text: #15202b;
+        --muted: #54616d;
+        --accent: #15202b;
+        --border: #dce2e6;
+        --code-bg: #15202b;
+        --code-text: #eef2f4;
       }
       @media (prefers-color-scheme: dark) {
         :root {
-          --bg: #1e293b;
-          --card: #0f172a;
-          --text: #f1f5f9;
-          --muted: #94a3b8;
-          --accent: #10b981;
-          --border: #334155;
-          --code-bg: #020617;
-          --code-text: #e2e8f0;
+          --bg: #10171e;
+          --card: #10171e;
+          --text: #eef2f4;
+          --muted: #a3b0bb;
+          --accent: #eef2f4;
+          --border: #2c3944;
+          --code-bg: #0a0f14;
+          --code-text: #eef2f4;
         }
       }
       * {
@@ -57,7 +57,11 @@
         background: var(--bg);
         color: var(--text);
         font-family:
-          ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
       }
       .card {
         width: 100%;
@@ -114,7 +118,7 @@
         border: 0;
         border-radius: 0.5rem;
         background: var(--accent);
-        color: #fff;
+        color: var(--card);
         font-size: 0.875rem;
         font-weight: 600;
         cursor: pointer;
@@ -139,11 +143,13 @@
       const error = params.get('error')
       const content = document.getElementById('content')
 
-      const escape = s => String(s).replace(/[<>&"]/g, c => `&#${c.charCodeAt(0)};`)
+      const escape = s =>
+        String(s).replace(/[<>&"]/g, c => `&#${c.charCodeAt(0)};`)
 
       if (code) {
         const command =
-          'pnpm ts-node src/scripts/spike-enable-banking-fetch.ts --code ' + code
+          'pnpm ts-node src/scripts/spike-enable-banking-fetch.ts --code ' +
+          code
         content.innerHTML = `
           <h1>Banque autorisée</h1>
           <p>Code d'autorisation à usage unique et de courte durée&nbsp;:
@@ -162,7 +168,9 @@
         for (const button of content.querySelectorAll('[data-copy]')) {
           button.addEventListener('click', async () => {
             const target = document.getElementById(button.dataset.copy)
-            await navigator.clipboard.writeText(target.value ?? target.textContent)
+            await navigator.clipboard.writeText(
+              target.value ?? target.textContent
+            )
             const original = button.textContent
             button.textContent = 'Copié !'
             setTimeout(() => (button.textContent = original), 2000)

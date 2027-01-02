@@ -94,7 +94,7 @@
           :label="group.label"
         >
           <option v-for="cat in group.items" :key="cat.id" :value="cat.id">
-            {{ cat.icon ? cat.icon + ' ' : '' }}{{ cat.name }}
+            {{ cat.name }}
           </option>
         </optgroup>
       </BaseField>

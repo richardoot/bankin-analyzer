@@ -42,7 +42,7 @@
 
 <template>
   <div
-    class="flex flex-col rounded-xl bg-white p-4 shadow-sm dark:bg-slate-900 dark:shadow-slate-900/20"
+    class="flex flex-col rounded-lg border border-gray-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900"
   >
     <div v-if="$slots.search">
       <slot name="search" />
@@ -86,7 +86,7 @@
         <span
           v-if="count > 0"
           data-testid="filter-disclosure-count"
-          class="rounded-full bg-primary-600 px-1.5 text-xs font-semibold tabular-nums text-white"
+          class="rounded-full bg-primary-600 px-1.5 text-xs font-semibold tabular-nums text-on-primary"
         >
           {{ count }}
         </span>
@@ -130,7 +130,7 @@
           <span
             v-if="moreCount > 0"
             data-testid="filter-disclosure-more-count"
-            class="rounded-full bg-primary-600 px-1.5 text-xs font-semibold tabular-nums text-white"
+            class="rounded-full bg-primary-600 px-1.5 text-xs font-semibold tabular-nums text-on-primary"
           >
             {{ moreCount }}
           </span>

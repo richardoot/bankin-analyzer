@@ -34,11 +34,7 @@
   import TodoCard from '@/components/dashboard/TodoCard.vue'
   import StructureLines from '@/components/dashboard/StructureLines.vue'
   import PeriodSummaryLines from '@/components/dashboard/PeriodSummaryLines.vue'
-  import {
-    DATA_HUE,
-    NATURE_FIGURE_CLASSES,
-    STATE_BADGE_CLASSES,
-  } from '@/lib/stateTints'
+  import { DATA_HUE, STATE_BADGE_CLASSES } from '@/lib/stateTints'
   import BudgetMonthBand from '@/components/budget/BudgetMonthBand.vue'
   import BudgetReviewBand from '@/components/budget/BudgetReviewBand.vue'
   import BudgetPlanningBand from '@/components/budget/BudgetPlanningBand.vue'
@@ -90,71 +86,61 @@
     {
       hue: 'primary',
       cls: 'bg-primary-600',
-      use: 'Action et sélection : boutons, liens, segment ou ligne choisis, progression, anneaux de focus. Plein en 600 (survol 700), texte en 700 / 400 en sombre.',
+      use: 'Action et sélection, à l’encre : bouton plein (600, texte on-primary), segment ou ligne choisis, anneaux de focus. Un lien est en 700 et souligné.',
       never:
-        'une donnée positive (c’est green) ; un chiffre ou un statut du budget (encre).',
-      sample:
-        'bg-primary-50 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300',
+        'text-white sur un fond primary (il s’inverse en sombre) ; un lien sans soulignement.',
+      sample: 'bg-primary-600 text-on-primary',
       sampleLabel: 'Sélectionné',
     },
     {
-      hue: 'red',
-      cls: 'bg-red-600',
-      use: 'Danger et négatif : destruction, erreurs, dépenses hors tableau de bord et budget.',
+      hue: 'mark',
+      cls: 'bg-mark',
+      use: 'Le surligneur : ce qui attend une action, et la seule chose à voir d’un écran (classe highlight).',
       never:
-        'réinitialiser un filtre ou un brouillon, réessayer ; un chiffre ou un dépassement du tableau de bord ou du budget (teintes d’état).',
-      sample: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300',
-      sampleLabel: 'Supprimer',
-    },
-    {
-      hue: 'green',
-      cls: 'bg-green-600',
-      use: 'Donnée positive : revenus, argent reçu, dette réglée, épargne ou marge positive, import réussi, succès.',
-      never:
-        'une action (« Valider », « Pointer » sont primary) ; un chiffre du tableau de bord ou du budget (teintes d’état).',
-      sample:
-        'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300',
-      sampleLabel: 'Réglé',
-    },
-    {
-      hue: 'amber',
-      cls: 'bg-amber-500',
-      use: 'Avertissement (InlineAlert warning, « À migrer », doublons à trancher) et donnée exceptionnelle : événements, projets, leur surcoût, mois en cours.',
-      never: 'une action, un anneau de focus, un réglage neutre.',
-      sample:
-        'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300',
-      sampleLabel: 'Exceptionnel',
-    },
-    {
-      hue: 'teal',
-      cls: 'bg-teal-500',
-      use: 'Tableau de bord : l’état « sous l’habitude » ou une baisse (teintes d’état). Ailleurs : un achat lissé, ses tranches.',
-      never: 'une action ; un chiffre lui-même (il reste à l’encre du texte).',
-      sample: STATE_BADGE_CLASSES.under,
-      sampleLabel: '−17 %',
+        'un bouton, une sélection, un décor ; plus d’un ou deux par écran.',
+      sample: 'highlight',
+      sampleLabel: 'À faire',
     },
     {
       hue: 'debt',
-      cls: 'bg-debt-500',
-      use: 'Donnée de remboursement : montant dû, avatar de la personne, « Partiel », badge en attente. Alias d’amber.',
-      never: 'une action ; une dette réglée (green).',
+      cls: 'bg-debt-200',
+      use: 'Un remboursement encore dû : avatar de la personne, « Partiel ». Le surligneur en fond, l’encre en texte.',
+      never: 'une dette réglée (green).',
       sample:
         'bg-debt-100 text-debt-700 dark:bg-debt-900/30 dark:text-debt-300',
       sampleLabel: 'Partiel',
     },
     {
-      hue: 'indigo',
-      cls: 'bg-indigo-500',
-      use: 'Une teinte de la palette des catégories, plus un rôle : l’historique du budget est à l’encre, sa comparaison en gris.',
-      never: 'une action, une sélection, un statut.',
+      hue: 'amber',
+      cls: 'bg-amber-700',
+      use: 'Rouille : au-dessus de l’habitude, dépassement, avertissement, exceptionnel.',
+      never: 'une action, un anneau de focus.',
       sample:
-        'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300',
-      sampleLabel: 'Historique',
+        'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300',
+      sampleLabel: '+16 %',
+    },
+    {
+      hue: 'red',
+      cls: 'bg-red-700',
+      use: 'La même rouille : ce qui détruit, ce qui échoue.',
+      never:
+        'un montant de dépense (encre) ; réinitialiser un filtre, réessayer.',
+      sample: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300',
+      sampleLabel: 'Supprimer',
+    },
+    {
+      hue: 'green',
+      cls: 'bg-green-700',
+      use: 'Le positif : argent reçu, dette réglée, succès. teal a les mêmes valeurs et dit « sous l’habitude ».',
+      never: 'une action (« Valider », « Pointer » sont primary).',
+      sample:
+        'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300',
+      sampleLabel: 'Réglé',
     },
     {
       hue: 'blue',
       cls: 'bg-blue-600',
-      use: 'Information : messages info, comptes ni bons ni mauvais, statut factuel (« À venir », « Auto », type de compte), abonnement sur une transaction.',
+      use: 'Information, en gris froid : messages info, statut factuel (« À venir », « Auto », type de compte). indigo a les mêmes valeurs.',
       never: 'une action.',
       sample:
         'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300',
@@ -163,7 +149,7 @@
     {
       hue: 'gray',
       cls: 'bg-gray-400',
-      use: 'Tout le reste : textes, bordures, un virement (l’argent qui ne fait que bouger), un réglage (« Hors budget »).',
+      use: 'Tout le reste : textes, filets, un virement, un réglage.',
       never:
         'text-slate-* (le sombre pose ses surfaces en slate, le texte reste gray).',
       sample: 'bg-gray-100 text-gray-700 dark:bg-slate-700 dark:text-gray-300',
@@ -176,9 +162,9 @@
     {
       cls: 'bg-slate-800',
       name: 'slate-800',
-      use: 'Page (PageShell), champ, panneau dans une carte',
+      use: 'Menu latéral, champ, panneau dans une carte',
     },
-    { cls: 'bg-slate-900', name: 'slate-900', use: 'Carte (BaseCard), modale' },
+    { cls: 'bg-slate-900', name: 'slate-900', use: 'Page, carte, modale' },
     {
       cls: 'bg-slate-700',
       name: 'slate-700',
@@ -190,12 +176,12 @@
     {
       name: 'wide',
       px: '1 280 px',
-      use: 'Dashboard, Transactions, Budget, Remboursements — tableaux et grilles denses',
+      use: 'Accueil, Opérations, Budget, Remboursements — tableaux et grilles denses',
     },
     {
       name: 'default',
       px: '1 024 px',
-      use: 'Comptes, Récurrences, Étiquettes, Réglages, historiques — listes',
+      use: 'Comptes et banques, Récurrences, Étiquettes, Réglages, historiques — listes',
     },
     {
       name: 'narrow',
@@ -391,7 +377,7 @@
         <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">
           Cette page est dans un
           <code class="font-mono text-xs">PageShell</code>
-          (fond, padding vertical, hauteur sous la navbar). Trois largeurs, pas
+          (fond, padding vertical, hauteur de la fenêtre). Trois largeurs, pas
           une de plus :
         </p>
         <dl class="mb-6 grid gap-3 sm:grid-cols-3">
@@ -408,19 +394,12 @@
             </dd>
           </div>
         </dl>
-        <div class="grid gap-4 bg-gray-50 p-4 sm:grid-cols-2 dark:bg-slate-800">
+        <div class="grid gap-4 sm:grid-cols-2">
           <BaseCard>
-            <SectionLabel class="mb-2">Carte par défaut</SectionLabel>
+            <SectionLabel class="mb-2">Carte</SectionLabel>
             <p class="text-sm text-gray-600 dark:text-gray-400">
-              <code class="font-mono text-xs">rounded-xl shadow-sm</code>,
-              padding <code class="font-mono text-xs">p-4 sm:p-6</code>.
-            </p>
-          </BaseCard>
-          <BaseCard variant="raised" padding="lg">
-            <SectionLabel as="h3" class="mb-2">Carte « raised »</SectionLabel>
-            <p class="text-sm text-gray-600 dark:text-gray-400">
-              La carte qui <em>est</em> la page (connexion, réglages, import) :
-              <code class="font-mono text-xs">rounded-2xl shadow-lg</code>.
+              Un filet, un angle de 4 px, aucune ombre. Une page qui ne fait que
+              lister n'en a pas besoin.
             </p>
           </BaseCard>
         </div>
@@ -525,8 +504,8 @@
           SegmentedControl
         </h2>
         <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">
-          Un groupe radio : flèches pour changer, un seul arrêt Tab, sélection
-          en primary, 44 px sous le pouce.
+          Un groupe radio : flèches pour changer, un seul arrêt Tab, sélection à
+          l'encre, 44 px sous le pouce.
           <code class="font-mono text-xs">fullWidth</code> étale les options sur
           un téléphone.
         </p>
@@ -833,16 +812,18 @@
       <!-- Mobile navigation -->
       <BaseCard as="section" padding="lg" data-testid="design-tab-bar">
         <h2 class="mb-1 text-xl font-semibold text-gray-900 dark:text-gray-100">
-          Navigation mobile · AppTabBar
+          Navigation · SideNav · AppTabBar · MoreMenu
         </h2>
         <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">
-          Sous <code class="font-mono text-xs">lg</code>, sur les pages
-          connectées (pas la vitrine, la connexion, les pages légales ni le
-          retour bancaire ; <code class="font-mono text-xs">meta.tabBar</code> à
-          <code class="font-mono text-xs">false</code> pour en exclure une) :
-          Dashboard · Transactions · Budget · Récurrences · Plus. « Plus » ouvre
-          le menu, en feuille posée sur la barre ; le hamburger du haut ne reste
-          que là où la barre n'est pas.
+          Sur les pages connectées (pas la vitrine, la connexion, les pages
+          légales ni le retour bancaire ;
+          <code class="font-mono text-xs">meta.tabBar</code> à
+          <code class="font-mono text-xs">false</code> pour en exclure une) : le
+          menu latéral dès <code class="font-mono text-xs">lg</code>, la barre
+          d'onglets en dessous (Accueil · Opérations · Budget · Récurrences ·
+          Plus). « Plus » ouvre les autres pages en plein écran. Les entrées
+          viennent de <code class="font-mono text-xs">lib/navigation</code>. Les
+          autres pages gardent la barre du haut.
         </p>
         <ul
           class="list-disc space-y-1 pl-5 text-sm text-gray-700 dark:text-gray-300"
@@ -854,8 +835,8 @@
             sur <code class="font-mono text-xs">bottom-0</code> seul.
           </li>
           <li>
-            Un mode qui apporte sa propre barre basse (sélection de
-            Transactions, édition du Budget) prend la place de la barre :
+            Un mode qui apporte sa propre barre basse (sélection d'Opérations,
+            édition du Budget) prend la place de la barre :
             <code class="font-mono text-xs">useSuppressTabBar(mode)</code>.
           </li>
           <li>
@@ -872,44 +853,13 @@
           Teintes d'état
         </h2>
         <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">
-          Sur le tableau de bord et le budget, un chiffre d'une tuile porte la
-          teinte de sa nature (bleu pour une dépense, vert pour un revenu,
-          violet pour une épargne), les autres chiffres sont à l'encre du texte
-          ; l'état ne se dit que dans le badge, en trois teintes tirées de
-          <code class="font-mono text-xs">lib/stateTints</code>. L'ambre sert
-          aussi « À faire » et un manque sur un chiffre, et rien d'autre ;
-          jamais de rouge. La donnée elle-même (une barre, la ligne d'une
-          sparkline) a une seule teinte.
+          Un chiffre est à l'encre, quelle que soit sa nature : son titre dit
+          s'il sort ou s'il rentre. L'état ne se dit que dans le badge, en trois
+          teintes tirées de
+          <code class="font-mono text-xs">lib/stateTints</code> ; un manque
+          passe aussi le chiffre en rouille. La donnée elle-même (une barre, la
+          ligne d'une sparkline) a une seule teinte, l'encre.
         </p>
-        <ul
-          class="mb-4 grid gap-3 text-sm sm:grid-cols-3"
-          data-testid="design-nature-hues"
-        >
-          <li class="flex items-baseline gap-2">
-            <span
-              class="text-xl font-semibold tabular-nums"
-              :class="NATURE_FIGURE_CLASSES.expense"
-              >1 850 €</span
-            >
-            <span class="text-gray-700 dark:text-gray-300">dépense</span>
-          </li>
-          <li class="flex items-baseline gap-2">
-            <span
-              class="text-xl font-semibold tabular-nums"
-              :class="NATURE_FIGURE_CLASSES.income"
-              >3 200 €</span
-            >
-            <span class="text-gray-700 dark:text-gray-300">revenu</span>
-          </li>
-          <li class="flex items-baseline gap-2">
-            <span
-              class="text-xl font-semibold tabular-nums"
-              :class="NATURE_FIGURE_CLASSES.savings"
-              >1 350 €</span
-            >
-            <span class="text-gray-700 dark:text-gray-300">épargne</span>
-          </li>
-        </ul>
         <ul class="grid gap-3 text-sm sm:grid-cols-2">
           <li class="flex items-center gap-3">
             <span
@@ -918,7 +868,7 @@
               >−17 %</span
             >
             <span class="text-gray-700 dark:text-gray-300"
-              >teal : sous l'habitude, une baisse</span
+              >vert : sous l'habitude, une baisse</span
             >
           </li>
           <li class="flex items-center gap-3">
@@ -928,7 +878,7 @@
               >+16 %</span
             >
             <span class="text-gray-700 dark:text-gray-300"
-              >ambre : au-dessus, une hausse, un dépassement, « À faire »</span
+              >rouille : au-dessus, une hausse, un dépassement</span
             >
           </li>
           <li class="flex items-center gap-3">
@@ -947,7 +897,7 @@
               :style="{ backgroundColor: DATA_HUE }"
             ></span>
             <span class="text-gray-700 dark:text-gray-300"
-              ><code class="font-mono text-xs">blue-400</code> : la donnée, les
+              ><code class="font-mono text-xs">data</code> : la donnée, les
               événements en hachures de la même teinte</span
             >
           </li>

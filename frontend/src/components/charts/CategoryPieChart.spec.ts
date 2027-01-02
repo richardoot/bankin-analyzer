@@ -216,7 +216,7 @@ describe('CategoryPieChart', () => {
       })
       const { colors } = getApexProps(wrapper)
       // Last color is the gray for Autres
-      expect(colors[colors.length - 1]).toBe('#9ca3af')
+      expect(colors[colors.length - 1]).toBe('#dce2e6')
     })
   })
 

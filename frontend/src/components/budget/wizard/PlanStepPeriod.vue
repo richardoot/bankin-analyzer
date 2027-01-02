@@ -48,7 +48,7 @@
     <div>
       <p
         id="plan-range-label"
-        class="block text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-2"
+        class="block text-xs font-semibold text-gray-500 dark:text-gray-400 mb-2"
       >
         Plage
       </p>

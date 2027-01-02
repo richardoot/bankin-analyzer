@@ -98,7 +98,7 @@
       </caption>
       <thead>
         <tr
-          class="border-b border-gray-200 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:border-slate-700 dark:text-gray-400"
+          class="border-b border-gray-200 text-left text-xs font-semibold text-gray-500 dark:border-slate-700 dark:text-gray-400"
         >
           <th scope="col" class="py-1.5 pr-3 font-semibold">Étiquette</th>
           <th
@@ -167,7 +167,7 @@
           <td class="py-1.5 pr-1 text-right">
             <RouterLink
               :to="`/tags/${event.id}`"
-              class="inline-flex min-h-11 items-center justify-end text-xs font-medium whitespace-nowrap text-primary-700 hover:underline sm:min-h-0 dark:text-primary-400"
+              class="inline-flex min-h-11 items-center justify-end text-xs font-medium whitespace-nowrap text-primary-700 underline underline-offset-[3px] sm:min-h-0 dark:text-primary-400"
               :aria-label="`Analyse de ${event.name}`"
               :data-testid="`events-panel-analysis-${event.id}`"
             >
@@ -202,7 +202,7 @@
       </p>
       <RouterLink
         to="/tags"
-        class="text-xs font-medium text-primary-700 hover:underline dark:text-primary-400"
+        class="text-xs font-medium text-primary-700 underline underline-offset-[3px] dark:text-primary-400"
         data-testid="events-panel-year-link"
       >
         Tout l'exceptionnel de l'année →

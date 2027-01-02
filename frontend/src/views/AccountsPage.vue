@@ -330,7 +330,7 @@
 <template>
   <PageShell>
     <PageHeader
-      title="Comptes"
+      title="Comptes et banques"
       subtitle="Vos comptes, groupés par ce qui les alimente"
     >
       <template #actions>
@@ -645,19 +645,19 @@
       >
         <RouterLink
           to="/bank-sync/history"
-          class="inline-flex min-h-[44px] items-center font-medium text-primary-700 hover:underline sm:min-h-0 dark:text-primary-400"
+          class="inline-flex min-h-[44px] items-center font-medium text-primary-700 underline underline-offset-[3px] sm:min-h-0 dark:text-primary-400"
         >
           Historique des synchronisations
         </RouterLink>
         <RouterLink
           to="/import/history"
-          class="inline-flex min-h-[44px] items-center font-medium text-primary-700 hover:underline sm:min-h-0 dark:text-primary-400"
+          class="inline-flex min-h-[44px] items-center font-medium text-primary-700 underline underline-offset-[3px] sm:min-h-0 dark:text-primary-400"
         >
           Historique des imports
         </RouterLink>
         <RouterLink
           to="/settings/accounts"
-          class="inline-flex min-h-[44px] items-center font-medium text-primary-700 hover:underline sm:min-h-0 dark:text-primary-400"
+          class="inline-flex min-h-[44px] items-center font-medium text-primary-700 underline underline-offset-[3px] sm:min-h-0 dark:text-primary-400"
         >
           Réglages des comptes
         </RouterLink>

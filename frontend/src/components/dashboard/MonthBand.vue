@@ -5,7 +5,6 @@
   import { DASHBOARD_THRESHOLDS } from '@/lib/dashboardThresholds'
   import {
     DATA_HUE,
-    NATURE_FIGURE_CLASSES,
     STATE_BADGE_CLASSES,
     STATE_COLORS,
     gapOf,
@@ -25,11 +24,9 @@
    * at this point of the month, the income, what is still to come, what is
    * left to live on.
    *
-   * Each figure wears its nature's hue (`NATURE_FIGURE_CLASSES`: blue for
-   * what goes out, green for what comes in, violet for what stays); the
-   * badge carries the state alone: teal under the habit, amber over it,
-   * grey within ±5 % or when there is nothing to compare. Never red. An
-   * overspent « Reste à vivre » takes the state's amber on its figure.
+   * Each figure is in ink; the badge carries the state alone: green under
+   * the habit, rust over it, grey within ±5 % or when there is nothing to
+   * compare. An overspent « Reste à vivre » takes the rust on its figure.
    * Presentational: the page owns the
    * request (`useMonthData`) and a failure stays here, with its retry.
    */
@@ -45,6 +42,8 @@
   )
 
   const emit = defineEmits<{ retry: [] }>()
+
+  const FIGURE_INK = 'text-gray-900 dark:text-gray-100'
 
   const PERCENT = new Intl.NumberFormat('fr-FR', {
     style: 'percent',
@@ -244,7 +243,7 @@
       La lecture du mois n'a pas pu être chargée ·
       <button
         type="button"
-        class="font-medium text-primary-700 underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-primary-400"
+        class="font-medium text-primary-700 underline underline-offset-[3px] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-primary-400"
         data-testid="month-retry"
         :disabled="isLoading"
         @click="emit('retry')"
@@ -279,8 +278,8 @@
           />
         </div>
         <p
-          class="text-[22px] leading-tight font-semibold sm:text-2xl tabular-nums"
-          :class="NATURE_FIGURE_CLASSES.expense"
+          class="text-[22px] leading-tight font-figure sm:text-[28px] tabular-nums"
+          :class="FIGURE_INK"
           data-testid="month-value-spent"
         >
           {{ euros(data.spent) }}
@@ -338,8 +337,8 @@
           />
         </div>
         <p
-          class="text-[22px] leading-tight font-semibold sm:text-2xl tabular-nums"
-          :class="NATURE_FIGURE_CLASSES.income"
+          class="text-[22px] leading-tight font-figure sm:text-[28px] tabular-nums"
+          :class="FIGURE_INK"
           data-testid="month-value-income"
         >
           {{ euros(data.incomeReceived) }}
@@ -382,8 +381,8 @@
           À venir
         </h3>
         <p
-          class="text-[22px] leading-tight font-semibold sm:text-2xl tabular-nums"
-          :class="NATURE_FIGURE_CLASSES.expense"
+          class="text-[22px] leading-tight font-figure sm:text-[28px] tabular-nums"
+          :class="FIGURE_INK"
           data-testid="month-value-upcoming"
         >
           {{ euros(data.upcomingTotal) }}
@@ -420,7 +419,7 @@
         </ul>
         <RouterLink
           to="/recurrences"
-          class="relative mt-auto self-start pt-1 text-xs font-medium text-primary-700 pointer-coarse:before:absolute pointer-coarse:before:-inset-x-1 pointer-coarse:before:-inset-y-3 pointer-coarse:before:content-[''] underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-primary-400"
+          class="relative mt-auto self-start pt-1 text-xs font-medium text-primary-700 pointer-coarse:before:absolute pointer-coarse:before:-inset-x-1 pointer-coarse:before:-inset-y-3 pointer-coarse:before:content-[''] underline underline-offset-[3px] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-primary-400"
           data-testid="month-link-recurrences"
         >
           Les récurrences →
@@ -437,11 +436,11 @@
           Reste à vivre
         </h3>
         <p
-          class="text-[22px] leading-tight font-semibold sm:text-2xl tabular-nums"
+          class="text-[22px] leading-tight font-figure sm:text-[28px] tabular-nums"
           :class="
             remainingTile.overspent
               ? 'text-amber-700 dark:text-amber-400'
-              : NATURE_FIGURE_CLASSES.savings
+              : FIGURE_INK
           "
           data-testid="month-value-remaining"
         >

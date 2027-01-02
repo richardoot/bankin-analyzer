@@ -406,7 +406,7 @@
   <div
     :id="`budget-row-${category.categoryId}`"
     :data-testid="`budget-row-${category.categoryName}`"
-    class="scroll-mt-20 sm:col-span-full sm:grid sm:grid-cols-subgrid"
+    class="scroll-mt-4 sm:col-span-full sm:grid sm:grid-cols-subgrid"
   >
     <!-- Row. Tracking on a phone: the name, the figure on its right, the
          link; the historical figure under them. Editing on a phone: the
@@ -431,9 +431,6 @@
           class="h-4 w-4 text-gray-500 dark:text-gray-400 shrink-0 transition-transform"
           :class="{ 'rotate-90': expanded }"
         />
-        <span v-if="category.categoryIcon" class="text-lg shrink-0">
-          {{ category.categoryIcon }}
-        </span>
         <!-- On a phone the name wraps and the badge goes under it: beside
              it, « Transport » was down to « Tr… » on the very row to read. -->
         <span
@@ -482,8 +479,7 @@
             : 'col-span-3 row-start-2 flex items-baseline justify-between gap-2'
         "
       >
-        <span
-          class="block text-xs uppercase tracking-wide text-gray-500 sm:hidden dark:text-gray-400"
+        <span class="block text-xs text-gray-500 sm:hidden dark:text-gray-400"
           >Historique</span
         >
         <span
@@ -512,8 +508,7 @@
         <div
           class="col-span-full row-start-2 text-right sm:col-span-1 sm:row-start-auto"
         >
-          <span
-            class="block text-xs uppercase tracking-wide text-gray-500 sm:hidden dark:text-gray-400"
+          <span class="block text-xs text-gray-500 sm:hidden dark:text-gray-400"
             >Enveloppe</span
           >
           <div class="relative inline-block w-full sm:w-auto">
@@ -567,8 +562,7 @@
           class="row-start-3 text-sm tabular-nums leading-tight sm:col-start-auto sm:row-start-auto sm:text-right"
           :class="showHistorical ? 'col-start-2' : 'col-start-1'"
         >
-          <span
-            class="block text-xs uppercase tracking-wide text-gray-500 sm:hidden dark:text-gray-400"
+          <span class="block text-xs text-gray-500 sm:hidden dark:text-gray-400"
             >Réel</span
           >
           <span

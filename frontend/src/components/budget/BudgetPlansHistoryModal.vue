@@ -246,7 +246,7 @@
     <!-- Desk: the table -->
     <table v-else class="w-full text-sm">
       <thead
-        class="bg-gray-50 text-xs font-semibold tracking-wide text-gray-500 uppercase dark:bg-slate-800/40 dark:text-gray-400"
+        class="bg-gray-50 text-xs font-semibold text-gray-500 dark:bg-slate-800/40 dark:text-gray-400"
       >
         <tr>
           <th class="px-3 py-2 text-left">Nom</th>

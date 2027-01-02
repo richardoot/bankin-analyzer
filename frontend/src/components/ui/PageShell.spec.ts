@@ -3,11 +3,13 @@ import { mount } from '@vue/test-utils'
 import PageShell from './PageShell.vue'
 
 describe('PageShell', () => {
-  it('fills the viewport under the navbar with the page background', () => {
+  it('fills the viewport under the top bar, if any, with the page background', () => {
     const wrapper = mount(PageShell, { slots: { default: '<p>Contenu</p>' } })
     const shell = wrapper.find('div')
-    expect(shell.classes()).toContain('min-h-[calc(100vh-4rem)]')
-    expect(shell.classes()).toContain('bg-gray-50')
+    expect(shell.classes()).toContain(
+      'min-h-[calc(100vh-var(--top-bar-space))]'
+    )
+    expect(shell.classes()).toContain('bg-white')
     expect(wrapper.text()).toBe('Contenu')
   })
 

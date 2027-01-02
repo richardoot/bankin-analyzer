@@ -176,12 +176,12 @@
         <thead>
           <tr>
             <th
-              class="sticky left-0 z-10 bg-white dark:bg-slate-900 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 pb-2 pl-4 pr-3 sm:pl-0"
+              class="sticky left-0 z-10 bg-white dark:bg-slate-900 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 pb-2 pl-4 pr-3 sm:pl-0"
             >
               Catégorie
             </th>
             <th
-              class="text-right text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 pb-2 px-2 sm:px-3 whitespace-nowrap"
+              class="text-right text-xs font-semibold text-gray-500 dark:text-gray-400 pb-2 px-2 sm:px-3 whitespace-nowrap"
             >
               Budget
             </th>
@@ -192,7 +192,7 @@
             >
               <span
                 :data-testid="`matrix-header-${month.ym}`"
-                class="inline-block text-xs font-semibold uppercase tracking-wide rounded px-1.5 py-0.5"
+                class="inline-block text-xs font-semibold rounded px-1.5 py-0.5"
                 :class="
                   selectedMonth === month.ym
                     ? 'bg-gray-200 text-gray-900 dark:bg-slate-700 dark:text-gray-100'
@@ -220,9 +220,6 @@
               class="sticky left-0 z-10 bg-white dark:bg-slate-900 py-1.5 pl-4 pr-3 max-w-[8rem] sm:pl-0 sm:max-w-[14rem]"
             >
               <span class="flex items-center gap-1.5 min-w-0">
-                <span v-if="row.categoryIcon" class="shrink-0">
-                  {{ row.categoryIcon }}
-                </span>
                 <span class="truncate text-gray-900 dark:text-gray-100">
                   {{ row.categoryName }}
                 </span>

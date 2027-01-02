@@ -662,7 +662,6 @@
               <h2
                 class="text-sm font-semibold text-gray-800 dark:text-gray-200"
               >
-                <span v-if="group.icon" class="mr-1">{{ group.icon }}</span>
                 {{ group.title }}
               </h2>
               <span

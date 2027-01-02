@@ -173,7 +173,7 @@
 
 <template>
   <PageShell width="narrow" center>
-    <BaseCard variant="raised" padding="lg" class="mx-auto w-full max-w-lg">
+    <BaseCard padding="lg" class="mx-auto w-full max-w-lg">
       <h1
         ref="heading"
         tabindex="-1"
